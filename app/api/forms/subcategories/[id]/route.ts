@@ -6,6 +6,7 @@ import { countCatalogUsage } from "@/lib/catalog/overviewQuery";
 import { lockCategoryItems, rewriteEntryNames } from "@/lib/catalog/rewriteEntryNames";
 import { invalidateCatalogOverviewCache, invalidateCategoryTreeCache } from "@/lib/cache/invalidate";
 import { db } from "@/lib/db/client";
+import { withWriteTimeouts } from "@/lib/db/guard";
 import { categories, subcategories } from "@/lib/db/schema";
 import { ERROR_CODES } from "@/lib/errors/codes";
 import { handleDbError } from "@/lib/errors/db";
@@ -70,7 +71,7 @@ export const PATCH = withApiRoute<RouteCtx>(async ({ request, requestId }, conte
     // name as text, so a catalog-only rename strands every historical entry
     // under a name the catalog no longer has. The lock also makes the sibling
     // collision check race-free against a concurrent rename or merge.
-    const outcome = await db.transaction(async (tx) => {
+    const outcome = await withWriteTimeouts(async (tx) => {
       const items = await lockCategoryItems(tx, row.categoryId);
       const current = items.find((i) => i.subcategoryId === id);
       if (!current) return { kind: "not_found" as const };

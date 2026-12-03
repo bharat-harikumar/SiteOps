@@ -8,14 +8,23 @@ import {
   NetworkOnly,
   Serwist,
   StaleWhileRevalidate,
+  type NetworkFirstOptions,
   type PrecacheEntry,
+  type StrategyHandler,
 } from "serwist";
 
+import { NAVIGATION_DEADLINE_MS, withDeadline } from "../lib/pwa/deadline";
 import {
   classifyReplayStatus,
   describeRejectedWrite,
 } from "../lib/pwa/replayOutcome";
 import { isLiveToolPath } from "../lib/pwa/toolRequests";
+import {
+  ANONYMOUS_USER,
+  API_CACHE,
+  PAGE_CACHE,
+  USER_DATA_CACHES,
+} from "../lib/pwa/userCaches";
 
 declare global {
   interface WorkerGlobalScope {
@@ -25,10 +34,71 @@ declare global {
 
 declare const self: ServiceWorkerGlobalScope;
 
-const API_CACHE = "siteops-api-v1";
-const PAGE_CACHE = "siteops-pages-v1";
+// NetworkFirst waits on the network for ever when nothing is cached (its
+// networkTimeoutSeconds only switches to a cached copy if one exists). On a
+// stalled connection that kept the installed app on its splash screen. This
+// variant stops waiting after `deadlineMs`: it serves a cached copy if there is
+// one, otherwise fails, so the fallback plugin serves the /~offline page (which
+// offers Try again). The network fetch keeps running and still refreshes the
+// cache for the next attempt.
+class NetworkFirstWithDeadline extends NetworkFirst {
+  private readonly deadlineMs: number;
 
-let currentUserId = "anon";
+  constructor(deadlineMs: number, options?: NetworkFirstOptions) {
+    super(options);
+    this.deadlineMs = deadlineMs;
+  }
+
+  async _handle(request: Request, handler: StrategyHandler): Promise<Response> {
+    const response = await withDeadline(
+      super._handle(request, handler),
+      this.deadlineMs,
+      () => handler.cacheMatch(request),
+    );
+    if (!response) throw new Error(`No response within ${this.deadlineMs}ms`);
+    return response;
+  }
+}
+
+// The signed-in user the caches belong to. Persisted, because the browser
+// stops idle workers: an in-memory value reset to "anon" on every restart, so
+// API answers cached right after a restart went under the wrong key, and a
+// restart could not tell a real user switch from the same user coming back.
+const USER_META_CACHE = "siteops-meta-v1";
+const USER_META_KEY = "/__siteops/current-user";
+
+let currentUserId: Promise<string> | null = null;
+
+async function loadUserId(): Promise<string> {
+  const cache = await caches.open(USER_META_CACHE);
+  const stored = await cache.match(USER_META_KEY);
+  return stored ? await stored.text() : ANONYMOUS_USER;
+}
+
+function getUserId(): Promise<string> {
+  currentUserId ??= loadUserId().catch(() => ANONYMOUS_USER);
+  return currentUserId;
+}
+
+// A different user (or sign-out) must never see the previous user's pages, RSC
+// payloads or API answers on a shared phone, online or offline. Runs one at a
+// time: a quick sign-out + sign-in must not interleave its read and write.
+let switching: Promise<void> = Promise.resolve();
+
+function switchUser(nextUserId: string): Promise<void> {
+  currentUserId = Promise.resolve(nextUserId);
+  switching = switching.then(() => applyUserSwitch(nextUserId)).catch(() => {});
+  return switching;
+}
+
+async function applyUserSwitch(nextUserId: string) {
+  const cache = await caches.open(USER_META_CACHE);
+  const stored = await cache.match(USER_META_KEY);
+  const previous = stored ? await stored.text() : null; // null: unknown owner
+  if (previous === nextUserId) return;
+  await Promise.all(USER_DATA_CACHES.map((name) => caches.delete(name)));
+  await cache.put(USER_META_KEY, new Response(nextUserId));
+}
 
 // PWA4 — offline write outbox. Field workers on bad signal expect a log or
 // transfer submitted offline to send once they reconnect. Failed POSTs to the
@@ -108,7 +178,7 @@ const isQueueableWrite = (url: URL, method: string) =>
 const userScopedCachePlugin = {
   cacheKeyWillBeUsed: async ({ request }: { request: Request }) => {
     const url = new URL(request.url);
-    url.searchParams.set("_u", currentUserId || "anon");
+    url.searchParams.set("_u", await getUserId());
     return new Request(url.toString(), request);
   },
 };
@@ -160,8 +230,17 @@ const serwist = new Serwist({
       }),
     },
     {
+      // Admin answers (users, exports, audit) are never kept on the device.
+      // Without this they fell through to defaultCache's 24h "apis" cache.
+      matcher: ({ request, sameOrigin, url }) =>
+        sameOrigin &&
+        request.method === "GET" &&
+        url.pathname.startsWith("/api/admin"),
+      handler: new NetworkOnly(),
+    },
+    {
       matcher: ({ request }) => request.mode === "navigate",
-      handler: new NetworkFirst({
+      handler: new NetworkFirstWithDeadline(NAVIGATION_DEADLINE_MS, {
         cacheName: PAGE_CACHE,
         networkTimeoutSeconds: 3,
         plugins: [
@@ -170,6 +249,30 @@ const serwist = new Serwist({
             maxAgeSeconds: 60 * 60 * 24,
           }),
         ],
+      }),
+    },
+    // Client-side navigations fetch RSC payloads. Same rules and cache names as
+    // defaultCache's two RSC entries (which these shadow), plus the deadline,
+    // so a stalled link cannot leave a screen on its loading skeleton for ever.
+    {
+      matcher: ({ request, url: { pathname }, sameOrigin }) =>
+        request.headers.get("RSC") === "1" &&
+        request.headers.get("Next-Router-Prefetch") === "1" &&
+        sameOrigin &&
+        !pathname.startsWith("/api/"),
+      handler: new NetworkFirstWithDeadline(NAVIGATION_DEADLINE_MS, {
+        cacheName: "pages-rsc-prefetch",
+        plugins: [new ExpirationPlugin({ maxEntries: 32, maxAgeSeconds: 24 * 60 * 60 })],
+      }),
+    },
+    {
+      matcher: ({ request, url: { pathname }, sameOrigin }) =>
+        request.headers.get("RSC") === "1" &&
+        sameOrigin &&
+        !pathname.startsWith("/api/"),
+      handler: new NetworkFirstWithDeadline(NAVIGATION_DEADLINE_MS, {
+        cacheName: "pages-rsc",
+        plugins: [new ExpirationPlugin({ maxEntries: 32, maxAgeSeconds: 24 * 60 * 60 })],
       }),
     },
     ...defaultCache,
@@ -210,21 +313,7 @@ self.addEventListener("message", (event) => {
     | undefined;
   if (!data || data.type !== "AUTH_CHANGED") return;
 
-  const nextUserId = data.userId ?? "anon";
-  if (nextUserId === currentUserId) return;
-
-  currentUserId = nextUserId;
-
-  event.waitUntil(
-    (async () => {
-      const cacheNames = await caches.keys();
-      await Promise.all(
-        cacheNames
-          .filter((name) => name === API_CACHE)
-          .map((name) => caches.delete(name)),
-      );
-    })(),
-  );
+  event.waitUntil(switchUser(data.userId ?? ANONYMOUS_USER));
 });
 
 // PWA6 — show pushes sent by lib/push/webPush.ts and route clicks to the link.

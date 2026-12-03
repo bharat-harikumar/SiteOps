@@ -4,10 +4,12 @@ import { z } from "zod";
 import { can } from "@/lib/auth/capabilities";
 import { requireCapability, requireSiteAccess } from "@/lib/auth/guards";
 import { db } from "@/lib/db/client";
+import { withWriteTimeouts } from "@/lib/db/guard";
 import { sites } from "@/lib/db/schema";
 import { measureDbQuery } from "@/lib/db/timing";
 import { handleDbError } from "@/lib/errors/db";
 import { errorResponse, successResponse } from "@/lib/errors/response";
+import { insertOnce, readIdempotencyKey } from "@/lib/http/idempotency";
 import { parseJsonBody, validateBody } from "@/lib/http/request";
 import { withApi } from "@/lib/http/withApi";
 
@@ -76,6 +78,8 @@ export const POST = withApi(async ({ request, requestId }) => {
 
   const parsed = await parseJsonBody(request, requestId);
   if (!parsed.ok) return parsed.response;
+  const idem = readIdempotencyKey(request, requestId);
+  if (!idem.ok) return idem.response;
   const validation = validateBody(createSiteSchema, parsed.data, requestId);
   if (!validation.ok) return validation.response;
 
@@ -87,27 +91,41 @@ export const POST = withApi(async ({ request, requestId }) => {
         ? validation.data.supervisorId ?? session.user.id
         : session.user.id;
 
-    const inserted = await measureDbQuery(requestId, "sites.create", () =>
-      db
-        .insert(sites)
-        .values({
-          name: validation.data.name,
-          location: validation.data.location,
-          status: validation.data.status ?? "In Progress",
-          budget:
-            typeof validation.data.budget === "number"
-              ? String(validation.data.budget)
-              : null,
-          currentProgress: validation.data.currentProgress ?? null,
-          currentPhase: validation.data.currentPhase ?? null,
-          supervisorId,
-          createdByUserId: session.user.id,
-          updatedByUserId: session.user.id,
-        })
-        .returning()
-    );
+    const { row } = await insertOnce({
+      key: idem.key,
+      constraint: "sites_site_id_unique",
+      findExisting: async (id) =>
+        (await db.select().from(sites).where(eq(sites.siteId, id)).limit(1))[0],
+      ownerOf: (r) => r.createdByUserId,
+      ownerId: session.user.id,
+      insert: async (siteId) => {
+        const inserted = await measureDbQuery(requestId, "sites.create", () =>
+          withWriteTimeouts((tx) =>
+            tx
+              .insert(sites)
+              .values({
+                siteId,
+                name: validation.data.name,
+                location: validation.data.location,
+                status: validation.data.status ?? "In Progress",
+                budget:
+                  typeof validation.data.budget === "number"
+                    ? String(validation.data.budget)
+                    : null,
+                currentProgress: validation.data.currentProgress ?? null,
+                currentPhase: validation.data.currentPhase ?? null,
+                supervisorId,
+                createdByUserId: session.user.id,
+                updatedByUserId: session.user.id,
+              })
+              .returning(),
+          ),
+        );
+        return inserted[0];
+      },
+    });
 
-    return successResponse(inserted[0], 201, requestId);
+    return successResponse(row, 201, requestId);
   } catch (dbError) {
     const handled = handleDbError(dbError, requestId);
     if (handled) return handled;

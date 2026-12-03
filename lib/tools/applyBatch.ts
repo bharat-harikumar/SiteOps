@@ -1,5 +1,6 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/lib/db/client";
+import { withWriteTimeouts } from "@/lib/db/guard";
 import { sites, toolAssignments, toolMovements, tools } from "@/lib/db/schema";
 import { diffAssignments, type AssignmentDiff } from "./diff";
 import { validateDistribution } from "./invariant";
@@ -193,7 +194,7 @@ export async function applyLockedTool(tx: Tx, lockedState: LockedToolState, payl
 // single-connection is deliberate: parallel txs would multiply connection
 // demand and risk the pooler exhaustion this codebase already fought.
 export async function applyOneTool(payload: ToolPayload, actorUserId: string): Promise<ApplyResult> {
-  return db.transaction(async (tx) => {
+  return withWriteTimeouts(async (tx) => {
     // Observe before locking: never acquire site locks after a tool lock.
     const observed = await readAssignments(tx, payload.toolId);
     const siteIds = [...new Set([...observed, ...(payload.assignments ?? [])].map(a => a.siteId))].sort();

@@ -7,6 +7,7 @@ import { getOrSetJson } from "@/lib/cache/getOrSetJson";
 import { invalidateSiteCache } from "@/lib/cache/invalidate";
 import { siteCacheKey } from "@/lib/cache/keys";
 import { db } from "@/lib/db/client";
+import { withWriteTimeouts } from "@/lib/db/guard";
 import { sites } from "@/lib/db/schema";
 import { ERROR_CODES } from "@/lib/errors/codes";
 import { handleDbError } from "@/lib/errors/db";
@@ -133,7 +134,7 @@ export const DELETE = withApiRoute<RouteCtx>(async ({ request, requestId }, cont
   if (permanent) {
     // Same tx: flip is_deleted AND auto-return any tools this site holds to the
     // warehouse (ledgered) so no assignment is orphaned (case 8).
-    await db.transaction(async (tx) => {
+    await withWriteTimeouts(async (tx) => {
       await tx
         .update(sites)
         .set({ isDeleted: true, updatedAt: new Date() })
@@ -149,7 +150,7 @@ export const DELETE = withApiRoute<RouteCtx>(async ({ request, requestId }, cont
   }
 
   // Same tx: set archived_at AND auto-return this site's tools (ledgered).
-  await db.transaction(async (tx) => {
+  await withWriteTimeouts(async (tx) => {
     await tx
       .update(sites)
       .set({ archivedAt: new Date(), updatedAt: new Date() })

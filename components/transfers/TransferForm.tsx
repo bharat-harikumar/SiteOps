@@ -8,6 +8,7 @@ import { notifyError } from '@/lib/ui/toast';
 
 import { UnitSelect, type UnitOption } from '@/components/logs/UnitSelect';
 import { requestJson } from '@/lib/http/client';
+import { createIdempotencyKeys, IDEMPOTENCY_HEADER } from '@/lib/http/idempotencyKey';
 import { useCatalogNames } from '@/lib/catalog/useCatalogNames';
 import { filterToAllowedCanonical } from '@/lib/catalog/selectors';
 import { labourDefaultTypes, materialDefaultTypes } from '@/lib/validation/schemas';
@@ -29,6 +30,8 @@ type ResourceType = 'Labour' | 'Materials';
 
 export function TransferForm({ sites, defaultFromSiteId, onSuccess }: Props) {
   const router = useNavRouter();
+  // One Idempotency-Key per submission: a retry of the same data cannot save twice.
+  const [idemKeys] = useState(createIdempotencyKeys);
   const [isLoading, setIsLoading] = useState(false);
 
   // Live catalog instead of hardcoded option lists, so transfers stay in sync
@@ -110,10 +113,11 @@ export function TransferForm({ sites, defaultFromSiteId, onSuccess }: Props) {
     }
 
     setIsLoading(true);
+    const body = JSON.stringify(payload);
     const res = await requestJson<{ transferId: string }>('/api/transfers', {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(payload),
+      headers: { 'content-type': 'application/json', [IDEMPOTENCY_HEADER]: idemKeys.keyFor(body) },
+      body,
     });
     setIsLoading(false);
 
@@ -121,6 +125,7 @@ export function TransferForm({ sites, defaultFromSiteId, onSuccess }: Props) {
       notifyError(res);
       return;
     }
+    idemKeys.clear();
 
     toast.success('Transfer request submitted');
     if (onSuccess) onSuccess();

@@ -6,6 +6,7 @@ import { useNavRouter } from '@/lib/nav/useNavRouter';
 import { toast } from "sonner";
 
 import { requestJson } from "@/lib/http/client";
+import { createIdempotencyKeys, IDEMPOTENCY_HEADER } from "@/lib/http/idempotencyKey";
 import { useApiResult } from "@/lib/http/useApiQuery";
 import { friendlyErrorMessage } from "@/lib/ui/toastMessages";
 import { DatePicker } from "@/components/ui/DatePicker";
@@ -45,6 +46,8 @@ export function DynamicEntryForm({ categoryId, categoryName, siteId }: Props) {
   const router = useNavRouter();
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [values, setValues] = useState<Record<string, string>>({});
+  // One Idempotency-Key per submission: a retry of the same data cannot save twice.
+  const [idemKeys] = useState(createIdempotencyKeys);
   const [submitting, setSubmitting] = useState(false);
 
   // Cached category tree (dedupes + instant on revisit). Field definitions are
@@ -96,15 +99,18 @@ export function DynamicEntryForm({ categoryId, categoryName, siteId }: Props) {
     let created = 0;
     for (const { field, raw } of filled) {
       const value = field.fieldType === "Number" ? Number(raw) : raw;
+      const body = JSON.stringify({
+        siteId,
+        date,
+        fieldDefinitionId: field.fieldDefinitionId,
+        value,
+      });
+      // Per-field key: after a partial failure, retrying skips the fields
+      // already saved (the server returns them) instead of duplicating them.
       const res = await requestJson("/api/entries/dynamic", {
         method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          siteId,
-          date,
-          fieldDefinitionId: field.fieldDefinitionId,
-          value,
-        }),
+        headers: { "content-type": "application/json", [IDEMPOTENCY_HEADER]: idemKeys.keyFor(body) },
+        body,
       });
       if (!res.ok) {
         setSubmitting(false);
@@ -121,6 +127,7 @@ export function DynamicEntryForm({ categoryId, categoryName, siteId }: Props) {
       created += 1;
     }
     setSubmitting(false);
+    idemKeys.clear();
     toast.success(`Logged ${created} field${created === 1 ? "" : "s"} for ${categoryName}`);
     router.replace(siteId ? `/app/sites/${siteId}` : "/app/dashboard");
   }

@@ -3,10 +3,12 @@ import { eq } from "drizzle-orm";
 import { requireSiteAccess } from "@/lib/auth/guards";
 import { assertSiteWritable } from "@/lib/auth/siteWritable";
 import { db } from "@/lib/db/client";
+import { withWriteTimeouts } from "@/lib/db/guard";
 import { fieldDefinitions, genericEntries } from "@/lib/db/schema";
 import { ERROR_CODES } from "@/lib/errors/codes";
 import { handleDbError } from "@/lib/errors/db";
 import { errorResponse, successResponse } from "@/lib/errors/response";
+import { insertOnce, readIdempotencyKey } from "@/lib/http/idempotency";
 import { parseJsonBody, validateBody } from "@/lib/http/request";
 import { withApi } from "@/lib/http/withApi";
 import { dynamicEntrySchema } from "@/lib/validation/schemas";
@@ -19,6 +21,8 @@ export const POST = withApi(async ({ request, requestId }) => {
 
   const parsed = await parseJsonBody(request, requestId);
   if (!parsed.ok) return parsed.response;
+  const idem = readIdempotencyKey(request, requestId);
+  if (!idem.ok) return idem.response;
   const validation = validateBody(dynamicEntrySchema, parsed.data, requestId);
   if (!validation.ok) return validation.response;
 
@@ -61,18 +65,32 @@ export const POST = withApi(async ({ request, requestId }) => {
   }
 
   try {
-    const inserted = await db
-      .insert(genericEntries)
-      .values({
-        siteId,
-        date,
-        fieldDefinitionId,
-        value,
-        createdBy: writable.session.user.id,
-      })
-      .returning();
+    const { row } = await insertOnce({
+      key: idem.key,
+      constraint: "generic_entries_generic_entry_id_unique",
+      findExisting: async (id) =>
+        (await db.select().from(genericEntries).where(eq(genericEntries.genericEntryId, id)).limit(1))[0],
+      ownerOf: (r) => r.createdBy,
+      ownerId: writable.session.user.id,
+      insert: async (genericEntryId) => {
+        const inserted = await withWriteTimeouts((tx) =>
+          tx
+            .insert(genericEntries)
+            .values({
+              genericEntryId,
+              siteId,
+              date,
+              fieldDefinitionId,
+              value,
+              createdBy: writable.session.user.id,
+            })
+            .returning(),
+        );
+        return inserted[0];
+      },
+    });
 
-    return successResponse(inserted[0], 201, requestId);
+    return successResponse(row, 201, requestId);
   } catch (dbError) {
     const handled = handleDbError(dbError, requestId);
     if (handled) return handled;

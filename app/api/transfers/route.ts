@@ -5,10 +5,12 @@ import { can } from "@/lib/auth/capabilities";
 import { requireSiteAccess } from "@/lib/auth/guards";
 import { checkOwnership } from "@/lib/auth/ownership";
 import { db } from "@/lib/db/client";
+import { withWriteTimeouts } from "@/lib/db/guard";
 import { resourceTransfers } from "@/lib/db/schema";
 import { ERROR_CODES } from "@/lib/errors/codes";
 import { handleDbError } from "@/lib/errors/db";
 import { errorResponse, successResponse } from "@/lib/errors/response";
+import { insertOnce, readIdempotencyKey } from "@/lib/http/idempotency";
 import { parseJsonBody, validateBody } from "@/lib/http/request";
 import { withApi } from "@/lib/http/withApi";
 import { MAX_QUANTITY } from "@/lib/validation/constants";
@@ -63,6 +65,8 @@ export const POST = withApi(async ({ request, requestId }) => {
 
   const parsed = await parseJsonBody(request, requestId);
   if (!parsed.ok) return parsed.response;
+  const idem = readIdempotencyKey(request, requestId);
+  if (!idem.ok) return idem.response;
   const validation = validateBody(transferSchema, parsed.data, requestId);
   if (!validation.ok) return validation.response;
 
@@ -99,29 +103,43 @@ export const POST = withApi(async ({ request, requestId }) => {
   }
 
   try {
-    const inserted = await db
-      .insert(resourceTransfers)
-      .values({
-        fromSiteId: data.fromSiteId,
-        toSiteId: data.toSiteId,
-        requestedByUserId: auth.session.user.id,
-        resourceType: data.resourceType,
-        workTypeMode: data.workTypeMode ?? null,
-        workTypeEnum: data.workTypeEnum ?? null,
-        workTypeCustomId: data.workTypeCustomId ?? null,
-        materialTypeMode: data.materialTypeMode ?? null,
-        materialTypeEnum: data.materialTypeEnum ?? null,
-        materialTypeCustomId: data.materialTypeCustomId ?? null,
-        unitMode: data.unitMode ?? null,
-        unitMasterId: data.unitMasterId ?? null,
-        unitCustomId: data.unitCustomId ?? null,
-        quantity: String(data.quantity),
-        remarks: data.remarks ?? null,
-        status: "Pending",
-      })
-      .returning();
+    const { row } = await insertOnce({
+      key: idem.key,
+      constraint: "resource_transfers_transfer_id_unique",
+      findExisting: async (id) =>
+        (await db.select().from(resourceTransfers).where(eq(resourceTransfers.transferId, id)).limit(1))[0],
+      ownerOf: (r) => r.requestedByUserId,
+      ownerId: auth.session.user.id,
+      insert: async (transferId) => {
+        const inserted = await withWriteTimeouts((tx) =>
+          tx
+            .insert(resourceTransfers)
+            .values({
+              transferId,
+              fromSiteId: data.fromSiteId,
+              toSiteId: data.toSiteId,
+              requestedByUserId: auth.session.user.id,
+              resourceType: data.resourceType,
+              workTypeMode: data.workTypeMode ?? null,
+              workTypeEnum: data.workTypeEnum ?? null,
+              workTypeCustomId: data.workTypeCustomId ?? null,
+              materialTypeMode: data.materialTypeMode ?? null,
+              materialTypeEnum: data.materialTypeEnum ?? null,
+              materialTypeCustomId: data.materialTypeCustomId ?? null,
+              unitMode: data.unitMode ?? null,
+              unitMasterId: data.unitMasterId ?? null,
+              unitCustomId: data.unitCustomId ?? null,
+              quantity: String(data.quantity),
+              remarks: data.remarks ?? null,
+              status: "Pending",
+            })
+            .returning(),
+        );
+        return inserted[0];
+      },
+    });
 
-    return successResponse(inserted[0], 201, requestId);
+    return successResponse(row, 201, requestId);
   } catch (dbError) {
     const handled = handleDbError(dbError, requestId);
     if (handled) return handled;

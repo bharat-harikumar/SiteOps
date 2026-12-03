@@ -2,7 +2,7 @@ import { inArray } from "drizzle-orm";
 import { can } from "@/lib/auth/capabilities";
 import { checkOwnership } from "@/lib/auth/ownership";
 import type { Role } from "@/lib/auth/roles";
-import { db } from "@/lib/db/client";
+import { withWriteTimeouts } from "@/lib/db/guard";
 import { sites } from "@/lib/db/schema";
 import { applyLockedTool, loadToolForUpdate, ToolNotFound, type FreshTool } from "./applyBatch";
 import type { MovementAction } from "./contracts";
@@ -26,7 +26,7 @@ export async function executeMovement(input: {
   const stock = action.kind === "add_stock" || action.kind === "remove_stock";
   if (!can(actor.role, stock ? "tool:manage" : "site_tool:move"))
     throw new MovementError("forbidden_site");
-  return db.transaction(async (tx) => {
+  return withWriteTimeouts(async (tx) => {
     const siteIds = [...new Set([
         ...("fromSiteId" in action ? [action.fromSiteId] : []),
         ...("targetSiteId" in action ? [action.targetSiteId] : []),

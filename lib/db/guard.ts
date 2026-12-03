@@ -36,3 +36,28 @@ export async function withStatementTimeout<T>(
     return fn(tx);
   });
 }
+
+// Ceilings for user-facing WRITE transactions. A save waiting on a row an admin
+// rename/merge holds fails after 10s (lock_timeout) and any single statement
+// after 15s, instead of hanging for the pooler's 2min. Both sit well under the
+// client's request limit (lib/http/client.ts), so the user gets a real
+// "server is busy, try again" (handleDbError maps 57014/55P03 to a 503) rather
+// than a "Saving…" that never ends. set_config(..., true) is the function form
+// of SET LOCAL: one round-trip, scoped to this transaction, honoured by the
+// pooler (verified live: 15s inside, back to 2min after commit).
+export const WRITE_STATEMENT_TIMEOUT_MS = 15_000;
+export const WRITE_LOCK_TIMEOUT_MS = 10_000;
+
+export async function applyWriteTimeouts(tx: Tx): Promise<void> {
+  await tx.execute(
+    sql`select set_config('statement_timeout', ${String(WRITE_STATEMENT_TIMEOUT_MS)}, true), set_config('lock_timeout', ${String(WRITE_LOCK_TIMEOUT_MS)}, true)`,
+  );
+}
+
+// db.transaction with the write ceilings applied first.
+export async function withWriteTimeouts<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
+  return db.transaction(async (tx) => {
+    await applyWriteTimeouts(tx);
+    return fn(tx);
+  });
+}

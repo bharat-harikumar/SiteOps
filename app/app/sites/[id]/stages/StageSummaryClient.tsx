@@ -7,6 +7,7 @@ import { useState } from "react";
 
 import { formatCurrency } from "@/components/operations/entryFormat";
 import type { StageSummaryRow } from "@/lib/catalog/stageSummaryView";
+import { requestJson } from "@/lib/http/client";
 import type { StageCompositionRow, StageEntryType } from "@/lib/db/queries/stageSummary";
 
 const TYPE_LABELS: Record<StageEntryType, string> = {
@@ -86,13 +87,13 @@ export default function StageSummaryClient({
 
     setLoadingKey(row.key);
     try {
-      const res = await fetch(
+      // requestJson unwraps the { success, data } envelope and gives up after
+      // REQUEST_TIMEOUT_MS, so a stalled connection can't spin forever.
+      const res = await requestJson<{ rows?: StageCompositionRow[] }>(
         `/api/sites/${siteId}/stages/${encodeURIComponent(row.key)}`,
       );
-      if (!res.ok) throw new Error(String(res.status));
-      // API responses are enveloped: { success, data, meta }.
-      const body = (await res.json()) as { data?: { rows?: StageCompositionRow[] } };
-      setDetail((d) => ({ ...d, [row.key]: body.data?.rows ?? [] }));
+      if (!res.ok) throw new Error(res.message);
+      setDetail((d) => ({ ...d, [row.key]: res.data?.rows ?? [] }));
     } catch {
       // Leave the key unset so a retry re-fetches rather than caching a failure.
       setDetail((d) => {

@@ -3,12 +3,11 @@ import { NextResponse } from "next/server";
 import { CatalogChangedError } from "@/lib/catalog/lockCatalogMembers";
 import { ERROR_CODES } from "@/lib/errors/codes";
 import { errorResponse } from "@/lib/errors/response";
+import { constraintOf, pgErrorOf } from "@/lib/errors/pg";
+import { IdempotencyKeyReusedError } from "@/lib/http/idempotency";
 import { logWarn } from "@/lib/logging/log";
 
-interface PgError extends Error {
-  code?: string;
-  constraint?: string;
-}
+export { isUniqueViolation, pgErrorOf } from "@/lib/errors/pg";
 
 export function handleDbError(
   dbError: unknown,
@@ -21,7 +20,12 @@ export function handleDbError(
     return errorResponse(ERROR_CODES.CONFLICT, dbError.message, 409, undefined, requestId);
   }
 
-  const err = dbError as PgError;
+  if (dbError instanceof IdempotencyKeyReusedError) {
+    return errorResponse(ERROR_CODES.CONFLICT, dbError.message, 409, undefined, requestId);
+  }
+
+  const err = pgErrorOf(dbError);
+  if (!err) return null;
 
   const constraintMessages: Record<string, string> = {
     labour_entries_site_id_fk: "Site not found",
@@ -43,29 +47,29 @@ export function handleDbError(
   switch (err.code) {
     case "23503":
       logWarn(requestId ?? "unknown", "FK violation", {
-        constraint: err.constraint,
+        constraint: constraintOf(err),
       });
       return errorResponse(
         ERROR_CODES.CONFLICT,
-        constraintMessages[err.constraint ?? ""] || "Referenced record not found",
+        constraintMessages[constraintOf(err) ?? ""] || "Referenced record not found",
         409,
         undefined,
         requestId
       );
     case "23505":
       logWarn(requestId ?? "unknown", "Unique violation", {
-        constraint: err.constraint,
+        constraint: constraintOf(err),
       });
       return errorResponse(
         ERROR_CODES.CONFLICT,
-        constraintMessages[err.constraint ?? ""] || "Duplicate entry",
+        constraintMessages[constraintOf(err) ?? ""] || "Duplicate entry",
         409,
         undefined,
         requestId
       );
     case "23502":
       logWarn(requestId ?? "unknown", "Not-null violation", {
-        constraint: err.constraint,
+        constraint: constraintOf(err),
       });
       return errorResponse(
         ERROR_CODES.VALIDATION_ERROR,
@@ -76,7 +80,7 @@ export function handleDbError(
       );
     case "23514":
       logWarn(requestId ?? "unknown", "Check violation", {
-        constraint: err.constraint,
+        constraint: constraintOf(err),
       });
       return errorResponse(
         ERROR_CODES.VALIDATION_ERROR,
@@ -93,6 +97,16 @@ export function handleDbError(
         ERROR_CODES.VALIDATION_ERROR,
         "Value is too large",
         400,
+        undefined,
+        requestId
+      );
+    case "57014": // statement_timeout cancelled the query
+    case "55P03": // lock_timeout: another transaction held the row too long
+      logWarn(requestId ?? "unknown", "DB write timed out", { pgCode: err.code });
+      return errorResponse(
+        ERROR_CODES.SERVICE_UNAVAILABLE,
+        "The server is busy, please try again",
+        503,
         undefined,
         requestId
       );

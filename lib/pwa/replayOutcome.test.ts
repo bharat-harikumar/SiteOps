@@ -28,7 +28,7 @@ describe("classifyReplayStatus", () => {
 describe("describeRejectedWrite", () => {
   it("names the entry type, date and the server's reason, and tells the user to re-enter it", () => {
     const text = describeRejectedWrite({
-      pathname: "/api/entries/material",
+      pathname: "/api/entries/materials", // the real route (entryEndpointFor)
       body: { date: "2026-10-12", materialType: "Cement" },
       serverMessage: 'Invalid Work Stage: "Lintel Level"',
     });
@@ -56,5 +56,16 @@ describe("describeRejectedWrite", () => {
     expect(describeRejectedWrite({ pathname: "/api/entries/other", body: null, serverMessage: null })).toContain(
       "Offline entry was not saved",
     );
+  });
+
+  // Labels are keyed by the real route paths (entryEndpointFor), so a queued
+  // material entry is named, not reported as a generic "entry".
+  it.each([
+    ["/api/entries/materials", "Material entry"],
+    ["/api/entries/dynamic", "Custom field entry"],
+  ])("names %s as %s", (pathname, label) => {
+    expect(
+      describeRejectedWrite({ pathname, body: { date: "2026-12-01" }, serverMessage: "nope" }),
+    ).toBe(`Offline ${label} for 2026-12-01 was not saved: nope. Please enter it again.`);
   });
 });

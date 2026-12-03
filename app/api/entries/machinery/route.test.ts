@@ -18,6 +18,7 @@ vi.mock("@/lib/db/client", () => ({
 }));
 vi.mock("@/lib/db/queries/entries", () => ({
   insertMachineryEntry: mockInsertMachinery,
+  findMachineryEntryByPublicId: vi.fn(),
   // findMatchingMachineryEntry / mergeMachineryEntry intentionally absent:
   // if the route still imports them, this mock throws at import → test fails.
 }));

@@ -5,6 +5,7 @@ import { useState } from 'react';
 
 import { ApiUnavailableBanner } from '@/components/ui/ApiUnavailableBanner';
 import { requestJson, type ClientResult } from '@/lib/http/client';
+import { createIdempotencyKeys, IDEMPOTENCY_HEADER } from '@/lib/http/idempotencyKey';
 import { useApiResult } from '@/lib/http/useApiQuery';
 import { toastClientError, toastSuccess } from '@/lib/ui/toast';
 import { friendlyErrorMessage } from '@/lib/ui/toastMessages';
@@ -58,6 +59,8 @@ export function ResourceRequestsPageClient({
   const { data: result, mutate } = useApiResult<ResourceRequest[]>('/api/requests/resource', {
     fallbackData: { ok: true, data: initialRequests, status: 200 } as ClientResult<ResourceRequest[]>,
   });
+  // One Idempotency-Key per submission: a retry of the same data cannot save twice.
+  const [idemKeys] = useState(createIdempotencyKeys);
   const [pendingId, setPendingId] = useState<string | null>(null);
 
   async function load() {
@@ -68,18 +71,20 @@ export function ResourceRequestsPageClient({
     e.preventDefault();
     const form = e.currentTarget;
     const fd = new FormData(form);
+    const body = JSON.stringify({
+      siteId: String(fd.get('siteId') ?? ''),
+      type: String(fd.get('type') ?? ''),
+      details: String(fd.get('details') ?? ''),
+      reason: String(fd.get('reason') ?? ''),
+    });
     const next = await requestJson<ResourceRequest>('/api/requests/resource', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        siteId: String(fd.get('siteId') ?? ''),
-        type: String(fd.get('type') ?? ''),
-        details: String(fd.get('details') ?? ''),
-        reason: String(fd.get('reason') ?? ''),
-      }),
+      headers: { 'Content-Type': 'application/json', [IDEMPOTENCY_HEADER]: idemKeys.keyFor(body) },
+      body,
     });
 
     if (next.ok) {
+      idemKeys.clear();
       toastSuccess('Request submitted');
       form.reset();
       await load();

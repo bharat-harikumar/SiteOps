@@ -58,6 +58,7 @@ import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 
 import { getSupabaseBrowserClient } from '@/lib/auth/browserClient';
+import { requestJson } from '@/lib/http/client';
 import { toastSuccess } from '@/lib/ui/toast';
 
 export default function SignUpPage() {
@@ -70,11 +71,9 @@ export default function SignUpPage() {
   const supabase = getSupabaseBrowserClient();
 
   async function ensureProfileExists() {
-    try {
-      await fetch('/api/auth/create-profile', { method: 'POST' });
-    } catch {
-      // non-blocking
-    }
+    // Best-effort; requestJson never throws and gives up after
+    // REQUEST_TIMEOUT_MS, so a stalled connection can't block sign-up.
+    await requestJson('/api/auth/create-profile', { method: 'POST' });
   }
 
   const handleSubmit = async (e: React.FormEvent) => {

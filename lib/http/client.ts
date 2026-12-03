@@ -69,6 +69,12 @@ function extractApiCode(payload: unknown) {
   return typeof maybeError.error?.code === 'string' ? maybeError.error.code : undefined;
 }
 
+// Upper bound for one request, headers AND body. Without it a stalled mobile
+// connection (signal drops mid-request) leaves fetch pending for minutes and the
+// form stuck on "Saving…". Server-side write ceilings (lib/db/guard.ts) are
+// lower, so a slow-but-alive server answers before this fires.
+export const REQUEST_TIMEOUT_MS = 30_000;
+
 export async function requestJson<T>(
   endpoint: string,
   init: RequestInit = {},
@@ -78,26 +84,62 @@ export async function requestJson<T>(
   const method = getMethod(init);
   const resolvedCacheMode = cacheMode ?? init.cache ?? (method === "GET" ? "no-store" : "default");
 
-  let response: Response;
-  try {
-    response = await fetchImpl(endpoint, {
-      cache: resolvedCacheMode,
-      ...init,
-    });
-  } catch (cause: any) {
-    // Caller-driven AbortController cancellations must not surface as errors.
-    const isAbort =
-      cause?.name === 'AbortError' || init.signal?.aborted === true;
-    return {
-      ok: false,
-      kind: 'network_error',
-      message: isAbort ? 'Request aborted' : cause?.message ?? 'Unable to reach the server',
-      endpoint,
-      method,
-    };
-  }
+  // One controller carries both the caller's abort and our time limit (no
+  // AbortSignal.any: older Android WebViews / iOS < 17.4 lack it).
+  const controller = new AbortController();
+  const callerSignal = init.signal ?? undefined;
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, REQUEST_TIMEOUT_MS);
+  const onCallerAbort = () => controller.abort();
+  if (callerSignal?.aborted) controller.abort();
+  else callerSignal?.addEventListener('abort', onCallerAbort, { once: true });
 
-  const payload = await readResponseBody(response);
+  const timeoutResult = (): ClientResult<T> => ({
+    ok: false,
+    kind: 'network_error',
+    code: 'TIMEOUT',
+    message: 'Request timed out',
+    endpoint,
+    method,
+  });
+
+  let response: Response;
+  let payload: unknown;
+  try {
+    try {
+      response = await fetchImpl(endpoint, {
+        cache: resolvedCacheMode,
+        ...init,
+        signal: controller.signal,
+      });
+    } catch (cause: any) {
+      if (timedOut) return timeoutResult();
+      // Caller-driven AbortController cancellations must not surface as errors.
+      const isAbort =
+        cause?.name === 'AbortError' || callerSignal?.aborted === true;
+      return {
+        ok: false,
+        kind: 'network_error',
+        message: isAbort ? 'Request aborted' : cause?.message ?? 'Unable to reach the server',
+        endpoint,
+        method,
+      };
+    }
+
+    payload = await readResponseBody(response);
+    // A body cut off by the limit or a caller abort reads as null; never report
+    // that as a success with no data.
+    if (timedOut) return timeoutResult();
+    if (controller.signal.aborted) {
+      return { ok: false, kind: 'network_error', message: 'Request aborted', endpoint, method };
+    }
+  } finally {
+    clearTimeout(timer);
+    callerSignal?.removeEventListener('abort', onCallerAbort);
+  }
 
   if (
     (response.status === 404 || response.status === 405) &&

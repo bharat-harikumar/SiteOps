@@ -23,7 +23,9 @@ import {
 // it: that is what makes "validated, then renamed, then saved with the old name"
 // impossible. Real concurrency is proven separately against Postgres.
 describe("entry writes lock their catalog values in the writing transaction", () => {
+  const execute = vi.fn();
   const tx = {
+    execute, // write timeouts, set by withWriteTimeouts before anything else
     insert: () => ({ values: (v: unknown) => ({ returning: () => insertSpy(v) }) }),
     update: () => ({ set: (v: unknown) => ({ where: () => ({ returning: () => updateSpy(v) }) }) }),
   };
@@ -44,6 +46,12 @@ describe("entry writes lock their catalog values in the writing transaction", ()
     });
     expect(lock).toHaveBeenCalledWith(tx, [["Work Stage", "Lintel Level Ground"]]);
     expect(lock.mock.invocationCallOrder[0]).toBeLessThan(insertSpy.mock.invocationCallOrder[0]);
+  });
+
+  it("sets the write timeouts before taking the catalog lock", async () => {
+    await insertLabourEntry({ ...base, workType: "Mason", peopleCount: 1, wagePerHead: "1", remarks: null, workStage: null });
+    expect(execute).toHaveBeenCalledTimes(1);
+    expect(execute.mock.invocationCallOrder[0]).toBeLessThan(lock.mock.invocationCallOrder[0]);
   });
 
   it("labour: locks Work Stage (null when untagged)", async () => {

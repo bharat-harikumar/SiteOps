@@ -1,10 +1,11 @@
 import { requireSiteAccess } from "@/lib/auth/guards";
 import { assertSiteWritable } from "@/lib/auth/siteWritable";
 import { invalidateAdminAnalyticsCache } from "@/lib/cache/invalidate";
-import { insertLabourEntry } from "@/lib/db/queries/entries";
+import { findLabourEntryByPublicId, insertLabourEntry } from "@/lib/db/queries/entries";
 import { ERROR_CODES } from "@/lib/errors/codes";
 import { handleDbError } from "@/lib/errors/db";
 import { errorResponse, successResponse } from "@/lib/errors/response";
+import { insertOnce, readIdempotencyKey } from "@/lib/http/idempotency";
 import { parseJsonBody, validateBody } from "@/lib/http/request";
 import { withApi } from "@/lib/http/withApi";
 import { runNonCritical } from "@/lib/services/nonCritical";
@@ -21,6 +22,8 @@ export const POST = withApi(async ({ request, requestId }) => {
     return errorResponse(auth.error, "Authentication required", auth.status, undefined, requestId);
   }
   if (!parsed.ok) return parsed.response;
+  const idem = readIdempotencyKey(request, requestId);
+  if (!idem.ok) return idem.response;
 
   const validation = validateBody(labourEntrySchema, parsed.data, requestId);
   if (!validation.ok) return validation.response;
@@ -58,31 +61,40 @@ export const POST = withApi(async ({ request, requestId }) => {
   if (!writable.ok) return writable.response;
 
   try {
-    const entry = await insertLabourEntry({
-      siteId,
-      date,
-      workType,
-      workTypeMode: "workTypeMode" in validation.data ? validation.data.workTypeMode : "default_enum",
-      workTypeEnum: "workTypeEnum" in validation.data ? validation.data.workTypeEnum : null,
-      workTypeCustomId: "workTypeCustomId" in validation.data ? validation.data.workTypeCustomId : null,
-      peopleCount: "peopleCount" in validation.data ? validation.data.peopleCount : 0,
-      wagePerHead: "wagePerHead" in validation.data ? String(validation.data.wagePerHead) : "0",
-      salaryAmount,
-      masonCount: splitLabour && "masonCount" in validation.data ? validation.data.masonCount : null,
-      masonSalaryAmount:
-        splitLabour && "masonSalaryAmount" in validation.data
-          ? String(validation.data.masonSalaryAmount)
-          : null,
-      helperCount: splitLabour && "helperCount" in validation.data ? validation.data.helperCount : null,
-      helperSalaryAmount:
-        splitLabour && "helperSalaryAmount" in validation.data
-          ? String(validation.data.helperSalaryAmount)
-          : null,
-      otTotalAmount:
-        validation.data.otTotalAmount != null ? String(validation.data.otTotalAmount) : null,
-      remarks: remarks || null,
-      workStage: canonicalWorkStage,
-      createdBy: writable.session.user.id,
+    const { row: entry } = await insertOnce({
+      key: idem.key,
+      constraint: "labour_entries_labour_entry_id_unique",
+      findExisting: findLabourEntryByPublicId,
+      ownerOf: (row) => row.createdBy,
+      ownerId: writable.session.user.id,
+      insert: (labourEntryId) =>
+        insertLabourEntry({
+          labourEntryId,
+          siteId,
+          date,
+          workType,
+          workTypeMode: "workTypeMode" in validation.data ? validation.data.workTypeMode : "default_enum",
+          workTypeEnum: "workTypeEnum" in validation.data ? validation.data.workTypeEnum : null,
+          workTypeCustomId: "workTypeCustomId" in validation.data ? validation.data.workTypeCustomId : null,
+          peopleCount: "peopleCount" in validation.data ? validation.data.peopleCount : 0,
+          wagePerHead: "wagePerHead" in validation.data ? String(validation.data.wagePerHead) : "0",
+          salaryAmount,
+          masonCount: splitLabour && "masonCount" in validation.data ? validation.data.masonCount : null,
+          masonSalaryAmount:
+            splitLabour && "masonSalaryAmount" in validation.data
+              ? String(validation.data.masonSalaryAmount)
+              : null,
+          helperCount: splitLabour && "helperCount" in validation.data ? validation.data.helperCount : null,
+          helperSalaryAmount:
+            splitLabour && "helperSalaryAmount" in validation.data
+              ? String(validation.data.helperSalaryAmount)
+              : null,
+          otTotalAmount:
+            validation.data.otTotalAmount != null ? String(validation.data.otTotalAmount) : null,
+          remarks: remarks || null,
+          workStage: canonicalWorkStage,
+          createdBy: writable.session.user.id,
+        }),
     });
 
     runNonCritical(

@@ -3,10 +3,11 @@ import { assertSiteWritable } from "@/lib/auth/siteWritable";
 import { invalidateAdminAnalyticsCache } from "@/lib/cache/invalidate";
 import { db } from "@/lib/db/client";
 import { createNotification, getAllAdmins } from "@/lib/db/queries/notifications";
-import { insertIncidentReport } from "@/lib/db/queries/entries";
+import { findIncidentReportByPublicId, insertIncidentReport } from "@/lib/db/queries/entries";
 import { ERROR_CODES } from "@/lib/errors/codes";
 import { handleDbError } from "@/lib/errors/db";
 import { errorResponse, successResponse } from "@/lib/errors/response";
+import { insertOnce, readIdempotencyKey } from "@/lib/http/idempotency";
 import { parseJsonBody, validateBody } from "@/lib/http/request";
 import { withApi } from "@/lib/http/withApi";
 import { runNonCritical } from "@/lib/services/nonCritical";
@@ -23,6 +24,8 @@ export const POST = withApi(async ({ request, requestId }) => {
     return errorResponse(auth.error, "Authentication required", auth.status, undefined, requestId);
   }
   if (!parsed.ok) return parsed.response;
+  const idem = readIdempotencyKey(request, requestId);
+  if (!idem.ok) return idem.response;
 
   const validation = validateBody(incidentEntrySchema, parsed.data, requestId);
   if (!validation.ok) return validation.response;
@@ -52,14 +55,26 @@ export const POST = withApi(async ({ request, requestId }) => {
   if (!writable.ok) return writable.response;
 
   try {
-    const incident = await insertIncidentReport({
-      siteId,
-      incidentType: typeCheck.value,
-      severity: canonicalSeverity,
-      description,
-      durationEstimate: durationEstimate ?? null,
-      reportedBy: writable.session.user.id,
+    const { row: incident, created } = await insertOnce({
+      key: idem.key,
+      constraint: "incident_reports_incident_report_id_unique",
+      findExisting: findIncidentReportByPublicId,
+      ownerOf: (row) => row.reportedBy,
+      ownerId: writable.session.user.id,
+      insert: (incidentReportId) =>
+        insertIncidentReport({
+          incidentReportId,
+          siteId,
+          incidentType: typeCheck.value,
+          severity: canonicalSeverity,
+          description,
+          durationEstimate: durationEstimate ?? null,
+          reportedBy: writable.session.user.id,
+        }),
     });
+
+    // A retry that got the earlier report back must not notify admins twice.
+    if (!created) return successResponse(incident, 201, requestId);
 
     const admins = await getAllAdmins();
     runNonCritical(

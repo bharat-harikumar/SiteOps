@@ -17,11 +17,12 @@ export function classifyReplayStatus(status: number): ReplayOutcome {
 }
 
 const WRITE_LABELS: Record<string, string> = {
-  "/api/entries/material": "Material entry",
+  "/api/entries/materials": "Material entry",
   "/api/entries/labour": "Labour entry",
   "/api/entries/machinery": "Machinery entry",
   "/api/entries/expenses": "Expense entry",
   "/api/entries/incidents": "Incident report",
+  "/api/entries/dynamic": "Custom field entry",
   "/api/transfers": "Transfer",
 };
 

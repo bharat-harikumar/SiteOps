@@ -23,7 +23,7 @@ vi.mock("@/lib/db/client", () => ({
     select: () => ({ from: () => ({ where: mockSelectWhere }) }),
   },
 }));
-vi.mock("@/lib/db/queries/entries", () => ({ insertMaterialEntry: mockInsertMaterial }));
+vi.mock("@/lib/db/queries/entries", () => ({ insertMaterialEntry: mockInsertMaterial, findMaterialEntryByPublicId: vi.fn() }));
 vi.mock("@/lib/db/queries/materialUnitRule", () => ({ materialUnitRuleFor: mockUnitRuleFor }));
 vi.mock("@/lib/cache/invalidate", () => ({ invalidateAdminAnalyticsCache: vi.fn() }));
 vi.mock("@/lib/services/nonCritical", () => ({ runNonCritical: vi.fn() }));

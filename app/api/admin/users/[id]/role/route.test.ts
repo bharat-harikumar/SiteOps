@@ -41,6 +41,7 @@ function makeTx(admins: unknown[], target: unknown[], updateSpy = vi.fn()) {
     limit: () => Promise.resolve(queue.shift()),
   };
   return {
+    execute: vi.fn(), // write timeouts (withWriteTimeouts)
     select: () => builder,
     update: () => ({ set: () => ({ where: updateSpy }) }),
   };

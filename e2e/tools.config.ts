@@ -14,7 +14,9 @@ if (!isDisposableTestDatabase(database))
   );
 export default defineConfig({
   testDir: ".",
-  testMatch: production ? "tools-pwa.spec.ts" : "tools-inventory.spec.ts",
+  testMatch: production
+    ? ["tools-pwa.spec.ts", "pwa-resilience.spec.ts"]
+    : "tools-inventory.spec.ts",
   fullyParallel: false,
   workers: 1,
   timeout: 60000,

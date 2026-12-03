@@ -154,7 +154,7 @@ function patchReq(body: unknown) {
 }
 
 describe("PATCH subcategory (rename / activate)", () => {
-  const tx = { update: mockUpdate };
+  const tx = { update: mockUpdate, execute: vi.fn() }; // execute: write timeouts
   // 1st select: the row (for its category). 2nd: the category's name.
   function mockPatchReads(categoryName = "Work Stage") {
     mockSelect
