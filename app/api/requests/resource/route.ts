@@ -1,12 +1,15 @@
+import { eq } from "drizzle-orm";
 import { requireSiteAccess } from "@/lib/auth/guards";
 import { checkOwnership } from "@/lib/auth/ownership";
 import { db } from "@/lib/db/client";
+import { withWriteTimeouts } from "@/lib/db/guard";
 import { resourceRequests } from "@/lib/db/schema";
 import { createNotification, getAllAdmins } from "@/lib/db/queries/notifications";
 import { getResourceRequestsFor } from "@/lib/db/queries/resourceRequests";
 import { ERROR_CODES } from "@/lib/errors/codes";
 import { handleDbError } from "@/lib/errors/db";
 import { errorResponse, successResponse } from "@/lib/errors/response";
+import { insertOnce, readIdempotencyKey } from "@/lib/http/idempotency";
 import { parseJsonBody, validateBody } from "@/lib/http/request";
 import { withApi } from "@/lib/http/withApi";
 import { runNonCritical } from "@/lib/services/nonCritical";
@@ -20,6 +23,8 @@ export const POST = withApi(async ({ request, requestId }) => {
 
   const parsed = await parseJsonBody(request, requestId);
   if (!parsed.ok) return parsed.response;
+  const idem = readIdempotencyKey(request, requestId);
+  if (!idem.ok) return idem.response;
   const validation = validateBody(resourceRequestSchema, parsed.data, requestId);
   if (!validation.ok) return validation.response;
 
@@ -39,16 +44,33 @@ export const POST = withApi(async ({ request, requestId }) => {
   }
 
   try {
-    const inserted = await db
-      .insert(resourceRequests)
-      .values({
-        siteId,
-        requestType: type,
-        details,
-        reason,
-        requestedBy: auth.session.user.id,
-      })
-      .returning();
+    const { row, created } = await insertOnce({
+      key: idem.key,
+      constraint: "resource_requests_request_id_unique",
+      findExisting: async (id) =>
+        (await db.select().from(resourceRequests).where(eq(resourceRequests.requestId, id)).limit(1))[0],
+      ownerOf: (r) => r.requestedBy,
+      ownerId: auth.session.user.id,
+      insert: async (requestId) => {
+        const inserted = await withWriteTimeouts((tx) =>
+          tx
+            .insert(resourceRequests)
+            .values({
+              requestId,
+              siteId,
+              requestType: type,
+              details,
+              reason,
+              requestedBy: auth.session.user.id,
+            })
+            .returning(),
+        );
+        return inserted[0];
+      },
+    });
+
+    // A retry that got the earlier request back must not notify admins twice.
+    if (!created) return successResponse(row, 201, requestId);
 
     const admins = await getAllAdmins();
     runNonCritical(
@@ -68,7 +90,7 @@ export const POST = withApi(async ({ request, requestId }) => {
       { siteId },
     );
 
-    return successResponse(inserted[0], 201, requestId);
+    return successResponse(row, 201, requestId);
   } catch (dbError) {
     const handled = handleDbError(dbError, requestId);
     if (handled) return handled;

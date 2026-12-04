@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { formatDeployed } from "@/components/operations/categoryView";
+import { requestJson } from "@/lib/http/client";
 import type { LabourProgress } from "@/lib/db/queries/labourTargets";
 
 type Props = { siteId: string; workType: string; initial: LabourProgress };
@@ -35,20 +36,23 @@ export default function ManpowerProgress({ siteId, workType, initial }: Props) {
     setSaving(true);
     setError(null);
     try {
-      const res = await fetch(`/api/sites/${siteId}/labour-target`, {
+      // requestJson, not raw fetch: it gives up after REQUEST_TIMEOUT_MS so a
+      // stalled connection cannot leave the button on "Saving…".
+      const res = await requestJson<{ target: typeof target }>(`/api/sites/${siteId}/labour-target`, {
         method: "PUT",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ workType, masonTarget: toPayload(mason), helperTarget: toPayload(helper) }),
       });
-      const json = await res.json().catch(() => null);
       if (!res.ok) {
-        setError(json?.error?.message ?? "Could not save the target. Try again.");
+        setError(
+          res.kind === "network_error"
+            ? "Could not save the target. Check your connection and try again."
+            : res.message || "Could not save the target. Try again.",
+        );
         return;
       }
-      setTarget(json.data.target);
+      setTarget(res.data.target);
       setEditing(false);
-    } catch {
-      setError("Could not save the target. Check your connection and try again.");
     } finally {
       setSaving(false);
     }

@@ -16,6 +16,8 @@ const FRIENDLY_COPY: Record<string, string> = {
   [ERROR_CODES.INTERNAL_ERROR]: 'Something went wrong — please try again.',
   [ERROR_CODES.DATABASE_ERROR]: 'Something went wrong — please try again.',
   [ERROR_CODES.UNKNOWN_ERROR]: 'Something went wrong — please try again.',
+  [ERROR_CODES.SERVICE_UNAVAILABLE]: 'The server is busy — please try again in a moment.',
+  [ERROR_CODES.TIMEOUT]: 'The connection is too slow right now — check your signal and try again.',
 };
 
 export const GENERIC_ERROR_COPY = 'Something went wrong — please try again.';

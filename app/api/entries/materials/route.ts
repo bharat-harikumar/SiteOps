@@ -4,14 +4,13 @@ import { requireSiteAccess } from "@/lib/auth/guards";
 import { assertSiteWritable } from "@/lib/auth/siteWritable";
 import { invalidateAdminAnalyticsCache } from "@/lib/cache/invalidate";
 import { db } from "@/lib/db/client";
-import {
-  insertMaterialEntry,
-} from "@/lib/db/queries/entries";
+import { findMaterialEntryByPublicId, insertMaterialEntry } from "@/lib/db/queries/entries";
 import { materialUnitRuleFor } from "@/lib/db/queries/materialUnitRule";
 import { unitMaster } from "@/lib/db/schema";
 import { ERROR_CODES } from "@/lib/errors/codes";
 import { handleDbError } from "@/lib/errors/db";
 import { errorResponse, successResponse } from "@/lib/errors/response";
+import { insertOnce, readIdempotencyKey } from "@/lib/http/idempotency";
 import { parseJsonBody, validateBody } from "@/lib/http/request";
 import { withApi } from "@/lib/http/withApi";
 import { resolveMaterialUnit } from "@/lib/services/entries";
@@ -29,6 +28,8 @@ export const POST = withApi(async ({ request, requestId }) => {
     return errorResponse(auth.error, "Authentication required", auth.status, undefined, requestId);
   }
   if (!parsed.ok) return parsed.response;
+  const idem = readIdempotencyKey(request, requestId);
+  if (!idem.ok) return idem.response;
 
   const validation = validateBody(materialEntrySchema, parsed.data, requestId);
   if (!validation.ok) return validation.response;
@@ -83,24 +84,33 @@ export const POST = withApi(async ({ request, requestId }) => {
       return errorResponse(ERROR_CODES.VALIDATION_ERROR, resolved.message, 400, undefined, requestId);
     }
 
-    const entry = await insertMaterialEntry({
-      siteId,
-      date,
-      materialType,
-      materialTypeMode:
-        "materialTypeMode" in validation.data ? validation.data.materialTypeMode : "default_enum",
-      materialTypeEnum: "materialTypeEnum" in validation.data ? validation.data.materialTypeEnum : null,
-      materialTypeCustomId:
-        "materialTypeCustomId" in validation.data ? validation.data.materialTypeCustomId : null,
-      quantity: String(quantity),
-      unitMode: "master",
-      unitMasterId: resolved.unitId,
-      unitCustomId: null,
-      unit: resolved.unitName,
-      workStage: canonicalWorkStage,
-      cost: cost != null ? String(cost) : null,
-      remarks: remarks || null,
-      createdBy: writable.session.user.id,
+    const { row: entry } = await insertOnce({
+      key: idem.key,
+      constraint: "material_entries_material_entry_id_unique",
+      findExisting: findMaterialEntryByPublicId,
+      ownerOf: (row) => row.createdBy,
+      ownerId: writable.session.user.id,
+      insert: (materialEntryId) =>
+        insertMaterialEntry({
+          materialEntryId,
+          siteId,
+          date,
+          materialType,
+          materialTypeMode:
+            "materialTypeMode" in validation.data ? validation.data.materialTypeMode : "default_enum",
+          materialTypeEnum: "materialTypeEnum" in validation.data ? validation.data.materialTypeEnum : null,
+          materialTypeCustomId:
+            "materialTypeCustomId" in validation.data ? validation.data.materialTypeCustomId : null,
+          quantity: String(quantity),
+          unitMode: "master",
+          unitMasterId: resolved.unitId,
+          unitCustomId: null,
+          unit: resolved.unitName,
+          workStage: canonicalWorkStage,
+          cost: cost != null ? String(cost) : null,
+          remarks: remarks || null,
+          createdBy: writable.session.user.id,
+        }),
     });
 
     runNonCritical(

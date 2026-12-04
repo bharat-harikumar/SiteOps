@@ -9,7 +9,7 @@ import { invalidateUserClaims } from "@/lib/auth/refreshClaims";
 import { revokeUserSessions } from "@/lib/auth/sessions";
 import { ROLES, ROLES_TUPLE, type Role } from "@/lib/auth/roles";
 import { invalidateUserProfileCache } from "@/lib/cache/invalidate";
-import { db } from "@/lib/db/client";
+import { withWriteTimeouts } from "@/lib/db/guard";
 import { userProfiles } from "@/lib/db/schema";
 import { ERROR_CODES } from "@/lib/errors/codes";
 import { handleDbError } from "@/lib/errors/db";
@@ -49,7 +49,7 @@ export const PATCH = withApiRoute<RouteCtx>(async ({ request, requestId }, conte
 
   let outcome: RoleChangeOutcome;
   try {
-    outcome = await db.transaction(async (tx) => {
+    outcome = await withWriteTimeouts(async (tx) => {
       // Lock all Admin rows so concurrent demotions serialize and cannot both
       // pass a stale count and leave zero admins (§8.2 / §8.3).
       const admins = await tx

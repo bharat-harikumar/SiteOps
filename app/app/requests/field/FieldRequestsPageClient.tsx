@@ -5,6 +5,7 @@ import { useState } from 'react';
 
 import { ApiUnavailableBanner } from '@/components/ui/ApiUnavailableBanner';
 import { requestJson, type ClientResult } from '@/lib/http/client';
+import { createIdempotencyKeys, IDEMPOTENCY_HEADER } from '@/lib/http/idempotencyKey';
 import { useApiResult } from '@/lib/http/useApiQuery';
 import { toastClientError, toastSuccess } from '@/lib/ui/toast';
 import { friendlyErrorMessage } from '@/lib/ui/toastMessages';
@@ -49,6 +50,8 @@ export function FieldRequestsPageClient({
   const { data: result, mutate } = useApiResult<FieldRequest[]>('/api/requests/field', {
     fallbackData: { ok: true, data: initialRequests, status: 200 } as ClientResult<FieldRequest[]>,
   });
+  // One Idempotency-Key per submission: a retry of the same data cannot save twice.
+  const [idemKeys] = useState(createIdempotencyKeys);
   const [pendingId, setPendingId] = useState<string | null>(null);
 
   async function load() {
@@ -68,13 +71,15 @@ export function FieldRequestsPageClient({
     const subcategoryId = String(fd.get('subcategoryId') ?? '').trim();
     if (subcategoryId) payload.subcategoryId = subcategoryId;
 
+    const body = JSON.stringify(payload);
     const next = await requestJson<FieldRequest>('/api/requests/field', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
+      headers: { 'Content-Type': 'application/json', [IDEMPOTENCY_HEADER]: idemKeys.keyFor(body) },
+      body,
     });
 
     if (next.ok) {
+      idemKeys.clear();
       toastSuccess('Field request submitted');
       form.reset();
       await load();

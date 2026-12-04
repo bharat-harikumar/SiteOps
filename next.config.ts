@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import type { NextConfig } from "next";
 import withSerwist from "@serwist/next";
 
@@ -37,6 +39,13 @@ const withPWA = withSerwist({
   swSrc: "app/sw.ts",
   swDest: "public/sw.js",
   disable: process.env.NODE_ENV === "development",
+  // The offline fallback (app/sw.ts `fallbacks`) is served from the precache,
+  // but @serwist/next only precaches static files, so without this entry the
+  // fallback never existed and offline loads hit the browser's error page. The
+  // revision changes every deploy so a new build refreshes the cached copy.
+  additionalPrecacheEntries: [
+    { url: "/~offline", revision: process.env.VERCEL_GIT_COMMIT_SHA ?? randomUUID() },
+  ],
 });
 
 export default withPWA(nextConfig);

@@ -3,8 +3,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const {
   mockRequireSiteAccess, mockCheckOwnership, mockFindSite,
-  mockInsertLabour, mockAssertCatalog,
+  mockInsertLabour, mockAssertCatalog, mockFindByPublicId,
 } = vi.hoisted(() => ({
+  mockFindByPublicId: vi.fn(),
   mockRequireSiteAccess: vi.fn(),
   mockCheckOwnership: vi.fn(),
   mockFindSite: vi.fn(),
@@ -19,6 +20,7 @@ vi.mock("@/lib/db/client", () => ({
 }));
 vi.mock("@/lib/db/queries/entries", () => ({
   insertLabourEntry: mockInsertLabour,
+  findLabourEntryByPublicId: mockFindByPublicId,
   // findMatchingLabourEntry / mergeLabourEntry intentionally absent:
   // if the route still imports them, this mock throws at import → test fails.
 }));
@@ -28,10 +30,10 @@ vi.mock("@/lib/validation/catalogList", () => ({ assertInCatalogList: mockAssert
 
 import { POST } from "./route";
 
-function req(body: unknown) {
+function req(body: unknown, headers: Record<string, string> = {}) {
   return new NextRequest("http://localhost/api/entries/labour", {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", ...headers },
     body: JSON.stringify(body),
   });
 }
@@ -118,6 +120,42 @@ describe("POST labour — overtime amount", () => {
 
   it("rejects an over-cap OT amount with a 400 instead of reaching the database", async () => {
     const res = await POST(req({ ...base, otTotalAmount: 10_000_000 }));
+    expect(res.status).toBe(400);
+    expect(mockInsertLabour).not.toHaveBeenCalled();
+  });
+});
+
+describe("POST labour — Idempotency-Key (no duplicate on retry)", () => {
+  const KEY = "3f0c8a52-6a0e-4c1b-9a59-2b7c1d8e4f10";
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockRequireSiteAccess.mockResolvedValue({ session: { user: { id: "u1", role: "supervisor" } } });
+    mockAssertCatalog.mockResolvedValue({ ok: true, value: "Basement Level" });
+    mockFindSite.mockResolvedValue({ supervisorId: "u1", archivedAt: null });
+    mockCheckOwnership.mockReturnValue(true);
+  });
+
+  it("saves the row under the key", async () => {
+    mockInsertLabour.mockImplementation(async (d: any) => ({ ...d, createdBy: "u1" }));
+    const res = await POST(req(base, { "Idempotency-Key": KEY }));
+    expect(res.status).toBe(201);
+    expect(mockInsertLabour).toHaveBeenCalledWith(expect.objectContaining({ labourEntryId: KEY }));
+  });
+
+  it("returns the first save's row when the same key is retried", async () => {
+    const saved = { labourEntryId: KEY, createdBy: "u1", peopleCount: 2 };
+    mockInsertLabour.mockRejectedValue(
+      Object.assign(new Error("dup"), { code: "23505", constraint_name: "labour_entries_labour_entry_id_unique" }),
+    );
+    mockFindByPublicId.mockResolvedValue(saved);
+    const res = await POST(req(base, { "Idempotency-Key": KEY }));
+    expect(res.status).toBe(201);
+    expect((await res.json()).data).toEqual(saved);
+  });
+
+  it("rejects a malformed key before writing anything", async () => {
+    const res = await POST(req(base, { "Idempotency-Key": "nope" }));
     expect(res.status).toBe(400);
     expect(mockInsertLabour).not.toHaveBeenCalled();
   });

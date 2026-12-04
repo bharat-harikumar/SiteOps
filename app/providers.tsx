@@ -13,6 +13,7 @@ import { ConfirmHost } from "@/lib/ui/confirm";
 import { InstallPrompt } from "@/components/pwa/InstallPrompt";
 import { SyncStatus } from "@/components/pwa/SyncStatus";
 import { isToolDataKey } from "@/lib/client/tools";
+import { USER_DATA_CACHES } from "@/lib/pwa/userCaches";
 
 function ToolAuthCacheBridge() {
   const { mutate } = useSWRConfig();
@@ -89,14 +90,10 @@ export default function Providers({ children }: { children: ReactNode }) {
       });
 
       if (session?.user) return;
-      void (async () => {
-        const cacheKeys = await caches.keys();
-        await Promise.all(
-          cacheKeys
-            .filter((name) => name.includes("siteops-api"))
-            .map((name) => caches.delete(name)),
-        );
-      })();
+      // Signed out: drop every cache that can hold the last user's pages or
+      // data (not only API answers). Done here as well as in the worker, since
+      // the worker may not control this page yet.
+      void Promise.all(USER_DATA_CACHES.map((name) => caches.delete(name))).catch(() => {});
     });
 
     return () => {

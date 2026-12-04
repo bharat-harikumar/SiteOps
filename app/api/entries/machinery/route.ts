@@ -1,10 +1,11 @@
 import { requireSiteAccess } from "@/lib/auth/guards";
 import { assertSiteWritable } from "@/lib/auth/siteWritable";
 import { invalidateAdminAnalyticsCache } from "@/lib/cache/invalidate";
-import { insertMachineryEntry } from "@/lib/db/queries/entries";
+import { findMachineryEntryByPublicId, insertMachineryEntry } from "@/lib/db/queries/entries";
 import { ERROR_CODES } from "@/lib/errors/codes";
 import { handleDbError } from "@/lib/errors/db";
 import { errorResponse, successResponse } from "@/lib/errors/response";
+import { insertOnce, readIdempotencyKey } from "@/lib/http/idempotency";
 import { parseJsonBody, validateBody } from "@/lib/http/request";
 import { withApi } from "@/lib/http/withApi";
 import { runNonCritical } from "@/lib/services/nonCritical";
@@ -21,6 +22,8 @@ export const POST = withApi(async ({ request, requestId }) => {
     return errorResponse(auth.error, "Authentication required", auth.status, undefined, requestId);
   }
   if (!parsed.ok) return parsed.response;
+  const idem = readIdempotencyKey(request, requestId);
+  if (!idem.ok) return idem.response;
 
   const validation = validateBody(machineryEntrySchema, parsed.data, requestId);
   if (!validation.ok) return validation.response;
@@ -47,23 +50,32 @@ export const POST = withApi(async ({ request, requestId }) => {
   if (!writable.ok) return writable.response;
 
   try {
-    const entry = await insertMachineryEntry({
-      siteId,
-      date,
-      equipmentType,
-      equipmentTypeMode:
-        "equipmentTypeMode" in validation.data ? validation.data.equipmentTypeMode : "default_enum",
-      equipmentTypeCustomId:
-        "equipmentTypeCustomId" in validation.data ? validation.data.equipmentTypeCustomId : null,
-      count,
-      hoursActive:
-        "hoursActive" in validation.data && validation.data.hoursActive != null
-          ? String(validation.data.hoursActive)
-          : null,
-      totalCost: String(totalCost),
-      remarks: remarks || null,
-      workStage: canonicalWorkStage,
-      createdBy: writable.session.user.id,
+    const { row: entry } = await insertOnce({
+      key: idem.key,
+      constraint: "machinery_entries_machinery_entry_id_unique",
+      findExisting: findMachineryEntryByPublicId,
+      ownerOf: (row) => row.createdBy,
+      ownerId: writable.session.user.id,
+      insert: (machineryEntryId) =>
+        insertMachineryEntry({
+          machineryEntryId,
+          siteId,
+          date,
+          equipmentType,
+          equipmentTypeMode:
+            "equipmentTypeMode" in validation.data ? validation.data.equipmentTypeMode : "default_enum",
+          equipmentTypeCustomId:
+            "equipmentTypeCustomId" in validation.data ? validation.data.equipmentTypeCustomId : null,
+          count,
+          hoursActive:
+            "hoursActive" in validation.data && validation.data.hoursActive != null
+              ? String(validation.data.hoursActive)
+              : null,
+          totalCost: String(totalCost),
+          remarks: remarks || null,
+          workStage: canonicalWorkStage,
+          createdBy: writable.session.user.id,
+        }),
     });
 
     runNonCritical(

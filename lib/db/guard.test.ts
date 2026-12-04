@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { expect, it } from "vitest";
 
 import { db } from "@/lib/db/client";
-import { withStatementTimeout } from "@/lib/db/guard";
+import { withStatementTimeout, withWriteTimeouts } from "@/lib/db/guard";
 import { describeDb } from "@/lib/db/testing";
 
 describeDb("withStatementTimeout", () => {
@@ -31,5 +31,19 @@ describeDb("withStatementTimeout", () => {
     await withStatementTimeout(async (tx) => tx.execute(sql`select 1`), 1000).catch(() => {});
     const r = await db.execute<{ n: number }>(sql`select 3 as n`);
     expect(Number(r[0].n)).toBe(3);
+  });
+});
+
+describeDb("withWriteTimeouts", () => {
+  it("sets the write ceilings inside the transaction only", async () => {
+    const inside = await withWriteTimeouts(async (tx) => {
+      const r = await tx.execute<{ s: string; l: string }>(
+        sql`select current_setting('statement_timeout') as s, current_setting('lock_timeout') as l`,
+      );
+      return r[0];
+    });
+    expect(inside).toEqual({ s: "15s", l: "10s" });
+    const after = await db.execute<{ l: string }>(sql`select current_setting('lock_timeout') as l`);
+    expect(after[0].l).toBe("0");
   });
 });

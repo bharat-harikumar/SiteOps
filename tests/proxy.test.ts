@@ -147,6 +147,15 @@ describe("middleware — inbound x-siteops-* header stripping (defense-in-depth)
     expect(mockGetClaims).not.toHaveBeenCalled();
   });
 
+  it("serves the offline page without auth, so the service worker can precache it", async () => {
+    // The worker installs on the sign-in page (logged out). A redirect here
+    // would precache the sign-in page as the "offline" screen.
+    const res = await middleware(forgedRequest("/~offline"));
+    expect(mockGetClaims).not.toHaveBeenCalled();
+    expect(res.headers.get("location")).toBeNull();
+    expect(forwardedHeader(res, "x-siteops-user-id")).toBeNull();
+  });
+
   it("still strips a forged identity header on the CSP report sink", async () => {
     // Public does not mean unguarded: the strip-before-exit invariant applies to
     // every new public prefix, or the sink becomes an identity-injection hole.

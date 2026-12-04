@@ -8,6 +8,7 @@ import { confirmDialog } from "@/lib/ui/confirm";
 import { notifyError, notifyGenericError } from "@/lib/ui/toast";
 
 import { requestJson } from "@/lib/http/client";
+import { createIdempotencyKeys, IDEMPOTENCY_HEADER } from "@/lib/http/idempotencyKey";
 import { useApiResult } from "@/lib/http/useApiQuery";
 import type { MaterialUnitRule } from "@/lib/catalog/units";
 import { pickCategoryIdByName, type CategoryRowLike } from "@/lib/catalog/selectors";
@@ -125,6 +126,8 @@ export function EntryForm({
     }
     return v;
   });
+  // One Idempotency-Key per submission: a retry of the same data cannot save twice.
+  const [idemKeys] = useState(createIdempotencyKeys);
   const [submitting, setSubmitting] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [fieldError, setFieldError] = useState<ValidationFailure | null>(null);
@@ -280,10 +283,15 @@ export function EntryForm({
     const url = isEdit ? `/api/entries/${entryId}?type=${kind}` : entryEndpointFor(kind);
     const method = isEdit ? "PATCH" : "POST";
 
+    const body = JSON.stringify(payload);
     const res = await requestJson<unknown>(url, {
       method,
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(payload),
+      headers: {
+        "content-type": "application/json",
+        // Creates only: PATCH already sets the same values on a retry.
+        ...(isEdit ? {} : { [IDEMPOTENCY_HEADER]: idemKeys.keyFor(body) }),
+      },
+      body,
     });
     setSubmitting(false);
 
@@ -291,6 +299,7 @@ export function EntryForm({
       notifyError(res);
       return;
     }
+    idemKeys.clear();
     toast.success(isEdit ? "Entry updated" : "Entry created");
     if (onSuccess) { onSuccess(); return; }
     const spend = kind === "material" || kind === "expense" || kind === "labour" || kind === "machinery";

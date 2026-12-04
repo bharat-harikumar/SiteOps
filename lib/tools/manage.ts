@@ -1,17 +1,12 @@
 import { and, eq, like, sql } from "drizzle-orm";
 
-import { db } from "@/lib/db/client";
+import { withWriteTimeouts } from "@/lib/db/guard";
+import { isUniqueViolation } from "@/lib/errors/pg";
 import { toolAssignments, toolCategories, toolMovements, tools } from "@/lib/db/schema";
 
 import { nextToolCode, parseSequence } from "./code";
 import { EXTERNAL, WAREHOUSE } from "./types";
 import { type FreshTool } from "./applyBatch";
-
-// Narrow a postgres.js unique-violation on a specific constraint.
-function isUniqueViolation(err: unknown, constraint: string): boolean {
-  const e = err as { code?: string; constraint_name?: string; constraint?: string };
-  return e?.code === "23505" && (e.constraint_name === constraint || e.constraint === constraint);
-}
 
 export type CreateToolInput = {
   name: string;
@@ -37,7 +32,7 @@ export async function createTool(input: CreateToolInput): Promise<FreshTool> {
 
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      return await db.transaction(async (tx) => {
+      return await withWriteTimeouts(async (tx) => {
         // Lock the category row: serializes code minting for its prefix.
         const cat = (
           await tx
@@ -118,7 +113,7 @@ export type UpdateToolInput = {
 // Edit tool identity/metadata only (name/category/icon) — never quantities.
 // Bumps version + updated_by. Returns the fresh tool, or null if not found.
 export async function updateTool(input: UpdateToolInput): Promise<FreshTool | null> {
-  return db.transaction(async (tx) => {
+  return withWriteTimeouts(async (tx) => {
     const tool = (
       await tx
         .select()
@@ -171,7 +166,7 @@ export async function deleteTool(input: {
   force: boolean;
   actorUserId: string;
 }): Promise<DeleteToolResult> {
-  return db.transaction(async (tx) => {
+  return withWriteTimeouts(async (tx) => {
     const tool = (
       await tx
         .select()

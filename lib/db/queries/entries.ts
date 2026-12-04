@@ -2,6 +2,7 @@ import { and, asc, desc, eq, gte, lte, sql, type SQL } from "drizzle-orm";
 
 import { lockCatalogMembers } from "@/lib/catalog/lockCatalogMembers";
 import { db } from "@/lib/db/client";
+import { withWriteTimeouts } from "@/lib/db/guard";
 import { labourOtSumExpr, labourSpendSumExpr } from "@/lib/db/queries/labourSpendSql";
 import {
   expenseEntries,
@@ -40,13 +41,15 @@ async function writeWithCatalogLock<T>(
   pairs: ReadonlyArray<readonly [string, string | null | undefined]>,
   write: (tx: Tx) => Promise<T>,
 ): Promise<T> {
-  return db.transaction(async (tx) => {
+  return withWriteTimeouts(async (tx) => {
     await lockCatalogMembers(tx, pairs);
     return write(tx);
   });
 }
 
 export async function insertLabourEntry(data: {
+  // Client-chosen public id (Idempotency-Key); omitted -> DB default.
+  labourEntryId?: string;
   siteId: string;
   date: string;
   workType: string;
@@ -83,6 +86,8 @@ export async function insertLabourEntry(data: {
 }
 
 export async function insertMaterialEntry(data: {
+  // Client-chosen public id (Idempotency-Key); omitted -> DB default.
+  materialEntryId?: string;
   siteId: string;
   date: string;
   materialType: string;
@@ -116,6 +121,8 @@ export async function insertMaterialEntry(data: {
 }
 
 export async function insertMachineryEntry(data: {
+  // Client-chosen public id (Idempotency-Key); omitted -> DB default.
+  machineryEntryId?: string;
   siteId: string;
   date: string;
   equipmentType: string;
@@ -135,6 +142,8 @@ export async function insertMachineryEntry(data: {
 }
 
 export async function insertExpenseEntry(data: {
+  // Client-chosen public id (Idempotency-Key); omitted -> DB default.
+  expenseEntryId?: string;
   siteId: string;
   date: string;
   description: string;
@@ -151,6 +160,8 @@ export async function insertExpenseEntry(data: {
 }
 
 export async function insertIncidentReport(data: {
+  // Client-chosen public id (Idempotency-Key); omitted -> DB default.
+  incidentReportId?: string;
   siteId: string;
   incidentType: string;
   severity: string;
@@ -163,6 +174,33 @@ export async function insertIncidentReport(data: {
     (tx) => tx.insert(incidentReports).values(data).returning(),
   );
   return result[0];
+}
+
+// Look up a row by its public id, for replaying an Idempotency-Key retry
+// (lib/http/idempotency.ts). Same shape as the insert's .returning().
+export async function findLabourEntryByPublicId(id: string) {
+  const [row] = await db.select().from(labourEntries).where(eq(labourEntries.labourEntryId, id)).limit(1);
+  return row;
+}
+
+export async function findMaterialEntryByPublicId(id: string) {
+  const [row] = await db.select().from(materialEntries).where(eq(materialEntries.materialEntryId, id)).limit(1);
+  return row;
+}
+
+export async function findMachineryEntryByPublicId(id: string) {
+  const [row] = await db.select().from(machineryEntries).where(eq(machineryEntries.machineryEntryId, id)).limit(1);
+  return row;
+}
+
+export async function findExpenseEntryByPublicId(id: string) {
+  const [row] = await db.select().from(expenseEntries).where(eq(expenseEntries.expenseEntryId, id)).limit(1);
+  return row;
+}
+
+export async function findIncidentReportByPublicId(id: string) {
+  const [row] = await db.select().from(incidentReports).where(eq(incidentReports.incidentReportId, id)).limit(1);
+  return row;
 }
 
 export async function findMatchingLabourEntry(siteId: string, date: string, workType: string) {

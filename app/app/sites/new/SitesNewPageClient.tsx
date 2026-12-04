@@ -8,6 +8,7 @@ import { notifyError } from "@/lib/ui/toast";
 
 import { can } from "@/lib/auth/capabilities";
 import { requestJson } from "@/lib/http/client";
+import { createIdempotencyKeys, IDEMPOTENCY_HEADER } from "@/lib/http/idempotencyKey";
 import { Select } from "@/components/ui/Select";
 
 type Supervisor = { userId: string; displayName: string };
@@ -25,6 +26,8 @@ const inputClass =
 
 export function SitesNewPageClient({ role, supervisors }: Props) {
   const router = useNavRouter();
+  // One Idempotency-Key per submission: a retry of the same data cannot save twice.
+  const [idemKeys] = useState(createIdempotencyKeys);
   const [name, setName] = useState("");
   const [location, setLocation] = useState("");
   const [budget, setBudget] = useState("");
@@ -53,10 +56,11 @@ export function SitesNewPageClient({ role, supervisors }: Props) {
     if (can(role, "resource:manage_all") && supervisorId) payload.supervisorId = supervisorId;
 
     setSubmitting(true);
+    const body = JSON.stringify(payload);
     const res = await requestJson<CreatedSite>("/api/sites", {
       method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(payload),
+      headers: { "content-type": "application/json", [IDEMPOTENCY_HEADER]: idemKeys.keyFor(body) },
+      body,
     });
     setSubmitting(false);
 
@@ -64,6 +68,7 @@ export function SitesNewPageClient({ role, supervisors }: Props) {
       notifyError(res);
       return;
     }
+    idemKeys.clear();
     toast.success("Site created");
     router.replace(`/app/sites/${res.data.siteId}`);
   }

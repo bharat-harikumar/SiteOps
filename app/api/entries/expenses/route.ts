@@ -1,12 +1,13 @@
 import { requireSiteAccess } from "@/lib/auth/guards";
 import { assertSiteWritable } from "@/lib/auth/siteWritable";
 import { invalidateAdminAnalyticsCache } from "@/lib/cache/invalidate";
-import { insertExpenseEntry } from "@/lib/db/queries/entries";
+import { findExpenseEntryByPublicId, insertExpenseEntry } from "@/lib/db/queries/entries";
 import { getSiteTrackedSpend } from "@/lib/db/queries/sites";
 import { createNotification, getAllAdmins } from "@/lib/db/queries/notifications";
 import { ERROR_CODES } from "@/lib/errors/codes";
 import { handleDbError } from "@/lib/errors/db";
 import { errorResponse, successResponse } from "@/lib/errors/response";
+import { insertOnce, readIdempotencyKey } from "@/lib/http/idempotency";
 import { parseJsonBody, validateBody } from "@/lib/http/request";
 import { withApi } from "@/lib/http/withApi";
 import { runNonCritical } from "@/lib/services/nonCritical";
@@ -41,6 +42,8 @@ export const POST = withApi(async ({ request, requestId }) => {
     return errorResponse(auth.error, "Authentication required", auth.status, undefined, requestId);
   }
   if (!parsed.ok) return parsed.response;
+  const idem = readIdempotencyKey(request, requestId);
+  if (!idem.ok) return idem.response;
 
   const validation = validateBody(expenseEntrySchema, parsed.data, requestId);
   if (!validation.ok) return validation.response;
@@ -71,14 +74,23 @@ export const POST = withApi(async ({ request, requestId }) => {
   if (!writable.ok) return writable.response;
 
   try {
-    const entry = await insertExpenseEntry({
-      siteId,
-      date,
-      description,
-      amount: String(amount),
-      category,
-      workStage: canonicalWorkStage,
-      createdBy: writable.session.user.id,
+    const { row: entry } = await insertOnce({
+      key: idem.key,
+      constraint: "expense_entries_expense_entry_id_unique",
+      findExisting: findExpenseEntryByPublicId,
+      ownerOf: (row) => row.createdBy,
+      ownerId: writable.session.user.id,
+      insert: (expenseEntryId) =>
+        insertExpenseEntry({
+          expenseEntryId,
+          siteId,
+          date,
+          description,
+          amount: String(amount),
+          category,
+          workStage: canonicalWorkStage,
+          createdBy: writable.session.user.id,
+        }),
     });
 
     const totalSpend = await getSiteTrackedSpend(siteId);

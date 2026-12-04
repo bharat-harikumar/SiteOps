@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { requestJson } from '@/lib/http/client';
+import { REQUEST_TIMEOUT_MS, requestJson } from '@/lib/http/client';
 
 describe('requestJson', () => {
   it('marks a 404 endpoint as unavailable', async () => {
@@ -56,5 +56,90 @@ describe('requestJson', () => {
       expect(result.kind).toBe('network_error');
       expect(result.endpoint).toBe('/api/profile');
     }
+  });
+
+  describe('time limit', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    // A fetch that never settles until its signal aborts — what a stalled mobile
+    // connection looks like to the page.
+    const hangingFetch = (seen: { signal?: AbortSignal }) =>
+      ((_url: RequestInfo | URL, init?: RequestInit) => {
+        seen.signal = init?.signal ?? undefined;
+        return new Promise<Response>((_resolve, reject) => {
+          // Like real fetch: an already-aborted signal rejects at once.
+          if (init?.signal?.aborted) reject(new DOMException('aborted', 'AbortError'));
+          init?.signal?.addEventListener('abort', () =>
+            reject(new DOMException('aborted', 'AbortError')),
+          );
+        });
+      }) as typeof fetch;
+
+    it('gives up after REQUEST_TIMEOUT_MS with a TIMEOUT network error', async () => {
+      vi.useFakeTimers();
+      const seen: { signal?: AbortSignal } = {};
+      const pending = requestJson('/api/entries/labour', { method: 'POST' }, hangingFetch(seen));
+      await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS);
+      const result = await pending;
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.kind).toBe('network_error');
+        expect(result.code).toBe('TIMEOUT');
+      }
+      expect(seen.signal?.aborted).toBe(true); // the request itself is cancelled
+    });
+
+    it('does not time out a request that answers in time', async () => {
+      vi.useFakeTimers();
+      const result = await requestJson('/api/sites', {}, async () =>
+        Response.json({ success: true, data: [1] }),
+      );
+      expect(result).toEqual({ ok: true, data: [1] });
+      expect(vi.getTimerCount()).toBe(0); // timer cleared, nothing left running
+    });
+
+    it('still reports a caller abort as "Request aborted", not a timeout', async () => {
+      const controller = new AbortController();
+      const pending = requestJson('/api/search', { signal: controller.signal }, hangingFetch({}));
+      controller.abort();
+      const result = await pending;
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.message).toBe('Request aborted');
+        expect(result.code).toBeUndefined();
+      }
+    });
+
+    it('honours a signal that was already aborted', async () => {
+      const controller = new AbortController();
+      controller.abort();
+      const result = await requestJson('/api/search', { signal: controller.signal }, hangingFetch({}));
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.message).toBe('Request aborted');
+    });
+
+    it('times out a response whose body stalls instead of reporting success with no data', async () => {
+      vi.useFakeTimers();
+      const stalledBody = ((_url: RequestInfo | URL, init?: RequestInit) =>
+        Promise.resolve(
+          new Response(
+            new ReadableStream({
+              start(controller) {
+                init?.signal?.addEventListener('abort', () =>
+                  controller.error(new DOMException('aborted', 'AbortError')),
+                );
+              },
+            }),
+            { status: 201, headers: { 'content-type': 'application/json' } },
+          ),
+        )) as typeof fetch;
+      const pending = requestJson('/api/entries/labour', { method: 'POST' }, stalledBody);
+      await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS);
+      const result = await pending;
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.code).toBe('TIMEOUT');
+    });
   });
 });

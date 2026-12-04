@@ -7,10 +7,15 @@ export const PUBLIC_ROUTES = ["/", "/auth/sign-in", "/auth/sign-up"];
 // credentials, and a violation can happen on the sign-in page or after a session
 // expires, so it cannot sit behind the JWT verify. It does its own defending
 // instead — bounded body, allowlisted fields, no DB access, no echo.
+//
+// "/~offline" is the static offline screen. The service worker precaches it
+// at install, usually on the sign-in page (logged out); behind auth it would
+// precache the sign-in redirect instead. It renders no user data.
 export const PUBLIC_ROUTE_PREFIXES = [
   "/api/health",
   "/api/webhooks/",
   "/api/csp-report",
+  "/~offline",
 ];
 
 // ROLES moved to lib/auth/roles.ts (single source of truth for roles +

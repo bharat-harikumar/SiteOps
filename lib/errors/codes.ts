@@ -16,4 +16,8 @@ export const ERROR_CODES = {
   INTERNAL_ERROR: "INTERNAL_ERROR",
   DATABASE_ERROR: "DATABASE_ERROR",
   UNKNOWN_ERROR: "UNKNOWN_ERROR",
+  // A write hit its statement/lock timeout (DB busy). Safe to retry.
+  SERVICE_UNAVAILABLE: "SERVICE_UNAVAILABLE",
+  // Client-only: the request got no answer within the client's time limit.
+  TIMEOUT: "TIMEOUT",
 } as const;
