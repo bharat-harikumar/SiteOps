@@ -737,6 +737,34 @@ CREATE POLICY "ps:delete"
   ON public.push_subscriptions FOR DELETE
   USING (user_id = auth.uid() OR (auth.jwt() ->> 'user_role') = 'Admin');
 
+-- ── labour_targets ────────────────────────────────────────────────────────────
+ALTER TABLE public.labour_targets ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "lt:select" ON public.labour_targets;
+CREATE POLICY "lt:select"
+  ON public.labour_targets FOR SELECT
+  USING (auth.role() = 'authenticated');
+
+DROP POLICY IF EXISTS "lt:write" ON public.labour_targets;
+CREATE POLICY "lt:write"
+  ON public.labour_targets FOR ALL
+  USING ((auth.jwt() ->> 'user_role') = 'Admin')
+  WITH CHECK ((auth.jwt() ->> 'user_role') = 'Admin');
+
+-- ── material_type_units ───────────────────────────────────────────────────────
+ALTER TABLE public.material_type_units ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "mtu:select" ON public.material_type_units;
+CREATE POLICY "mtu:select"
+  ON public.material_type_units FOR SELECT
+  USING (auth.role() = 'authenticated');
+
+DROP POLICY IF EXISTS "mtu:write" ON public.material_type_units;
+CREATE POLICY "mtu:write"
+  ON public.material_type_units FOR ALL
+  USING ((auth.jwt() ->> 'user_role') = 'Admin')
+  WITH CHECK ((auth.jwt() ->> 'user_role') = 'Admin');
+
 
 -- ═══════════════════════════════════════════════════════════════════════════════
 -- Done. Verify with:
