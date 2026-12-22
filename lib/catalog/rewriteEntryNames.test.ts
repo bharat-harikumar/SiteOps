@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 
+import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
 import { lockCategoryItems, rewriteEntryNames } from "@/lib/catalog/rewriteEntryNames";
@@ -7,6 +8,7 @@ import {
   categories,
   expenseEntries,
   labourEntries,
+  labourTargets,
   machineryEntries,
   materialEntries,
   subcategories,
@@ -60,6 +62,60 @@ describeDb("rewriteEntryNames", () => {
     await withRollback(async (tx) => {
       expect(await rewriteEntryNames(tx, "No Such Category", "a", "b")).toBe(0);
     });
+  });
+});
+
+describeDb("rewriteEntryNames: labour targets", () => {
+  type Target = { workType: string; workerTarget: number | null; helperTarget: number | null };
+  // Seeds one site's targets, renames `from` to `to`, returns what is stored after.
+  const after = (
+    categoryName: string,
+    from: string,
+    to: string,
+    targets: Target[],
+  ) =>
+    withRollback(async (tx) => {
+      const { siteId } = await seedSite(tx);
+      await tx.insert(labourTargets).values(targets.map((t) => ({ siteId, ...t })));
+      await rewriteEntryNames(tx, categoryName, from, to);
+      return tx
+        .select({
+          workType: labourTargets.workType,
+          workerTarget: labourTargets.workerTarget,
+          helperTarget: labourTargets.helperTarget,
+        })
+        .from(labourTargets)
+        .where(eq(labourTargets.siteId, siteId))
+        .orderBy(labourTargets.workType);
+    });
+  const target = (workType: string, workerTarget: number | null, helperTarget: number | null = null) => ({
+    workType, workerTarget, helperTarget,
+  });
+
+  it("moves the target to the new name and leaves other work types alone", async () => {
+    expect(await after("Labour", "T_old", "T_new", [target("T_old", 60, 40), target("T_other", 5)])).toEqual([
+      target("T_new", 60, 40), target("T_other", 5),
+    ]);
+  });
+
+  it("keeps the surviving type's target when both have one", async () => {
+    expect(await after("Labour", "T_old", "T_new", [target("T_old", 60), target("T_new", 25)])).toEqual([
+      target("T_new", 25),
+    ]);
+  });
+
+  it("does not let a blank target on the surviving type win", async () => {
+    expect(await after("Labour", "T_old", "T_new", [target("T_old", 60), target("T_new", null)])).toEqual([
+      target("T_new", 60),
+    ]);
+  });
+
+  it("leaves targets alone when another category's item has the same name", async () => {
+    expect(await after("Work Stage", "T_old", "T_new", [target("T_old", 60)])).toEqual([target("T_old", 60)]);
+  });
+
+  it("keeps the target when the name does not change", async () => {
+    expect(await after("Labour", "T_old", "T_old", [target("T_old", 60)])).toEqual([target("T_old", 60)]);
   });
 });
 

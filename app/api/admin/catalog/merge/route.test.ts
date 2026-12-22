@@ -227,6 +227,22 @@ describe("POST /api/admin/catalog/merge", () => {
     expect(params).toEqual(["Brick Work", "Brick Level 2"]);
   });
 
+  it.each([
+    ["Labour", true],
+    ["Materials", false],
+  ])("merging in %s touches labour targets: %s", async (categoryName, expected) => {
+    mockReads(
+      [
+        { subcategoryId: "src", categoryId: "c1", name: "a" },
+        { subcategoryId: "tgt", categoryId: "c1", name: "b" },
+      ],
+      [{ name: categoryName }],
+    );
+    expect((await POST(postBody({ sourceId: "src", targetId: "tgt" }))).status).toBe(200);
+    const statements = mockExecute.mock.calls.map(([query]) => new PgDialect().sqlToQuery(query).sql);
+    expect(statements.some((s) => s.includes("labour_targets"))).toBe(expected);
+  });
+
   it("404s and changes nothing when an item disappeared before the lock was taken", async () => {
     mockReads(
       [
