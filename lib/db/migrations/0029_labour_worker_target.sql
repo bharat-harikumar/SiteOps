@@ -2,9 +2,9 @@
 -- worker_target: masons for Plastering / Brick work, labour for all other types.
 -- Existing values are kept.
 --
--- Idempotent + txn-wrapped (mirrors 0024-0027). The deployed code must match the
+-- Idempotent + txn-wrapped (mirrors 0024-0028). The deployed code must match the
 -- column name: apply this at the moment the new version goes live, not earlier.
---   npm run db:apply -- lib/db/migrations/0028_labour_worker_target.sql
+--   npm run db:apply -- lib/db/migrations/0029_labour_worker_target.sql
 --
 -- Rollback (together with redeploying the previous version):
 --   BEGIN;

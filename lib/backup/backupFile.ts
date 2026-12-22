@@ -34,7 +34,7 @@ export function parseBackup(buf: Buffer): Backup {
   const unknown = Object.keys(parsed.tables).filter((k) => !allowed.has(k));
   if (unknown.length) throw new Error(`Backup has unknown tables: ${unknown.join(", ")}`);
 
-  // Backups taken before migration 0028 carry masonTarget. Restore reads rows by
+  // Backups taken before migration 0029 carry masonTarget. Restore reads rows by
   // the current column key, so without this the targets would load as NULL.
   for (const row of parsed.tables.labour_targets ?? []) {
     if (!("workerTarget" in row) && "masonTarget" in row) row.workerTarget = row.masonTarget;

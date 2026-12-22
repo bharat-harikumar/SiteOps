@@ -32,7 +32,7 @@
 ### Task 1: Rename the column and open targets to every type
 
 **Files:**
-- Create: `lib/db/migrations/0028_labour_worker_target.sql`
+- Create: `lib/db/migrations/0029_labour_worker_target.sql`
 - Modify: `lib/db/schema.ts`, `lib/db/queries/labourTargets.ts`, `lib/validation/schemas.ts`, `app/api/sites/[id]/labour-target/route.ts`, `lib/backup/backupFile.ts`, `components/operations/ManpowerProgress.tsx` (names only)
 - Test: `lib/db/queries/labourTargets.test.ts`, `app/api/sites/[id]/labour-target/route.test.ts`, `lib/backup/backupFile.test.ts`, `components/operations/ManpowerProgress.test.ts`
 
@@ -60,7 +60,7 @@
   - Zod: drop the split-only refine on `workType`; add an object refine on path `helperTarget`: `Helper targets are only supported for Plastering and Brickwork`.
   - `parseBackup`: copy `masonTarget` to `workerTarget` on `labour_targets` rows that lack `workerTarget`.
   - `ManpowerProgress`: use the new field names; the visible text does not change.
-- [ ] **Step 5: Run** the Step 2 command and `npm run lint`. Expected: PASS. `grep -rnE "masonTarget|mason_target" app lib components` finds only the 0027 and 0028 migrations and the backup mapping with its test.
+- [ ] **Step 5: Run** the Step 2 command and `npm run lint`. Expected: PASS. `grep -rnE "masonTarget|mason_target" app lib components` finds only the 0027 and 0029 migrations and the backup mapping with its test.
 - [ ] **Step 6: Commit** `feat(labour): targets for every work type (worker_target)`
 
 ### Task 2: Carry targets through rename and merge
@@ -78,7 +78,7 @@
   - Category `"Work Stage"` with the same text leaves targets untouched.
   - `from === to` leaves the target in place.
 - [ ] **Step 2: Add a mocked merge-route test** (runs without a DB): merging in category `Labour` issues a statement containing `labour_targets`; merging in `Materials` does not.
-- [ ] **Step 3: Run** both files, with `DATABASE_URL` set to the local `siteops_tools_test` database with 0027 and 0028 applied. Expected: FAIL, not skipped.
+- [ ] **Step 3: Run** both files, with `DATABASE_URL` set to the local `siteops_tools_test` database with 0027 to 0029 applied. Expected: FAIL, not skipped.
 - [ ] **Step 4: Implement.** Only when `categoryName === "Labour"` and `from !== to`, run in this order on `tx`:
   1. Delete `to` rows with both targets null where the same site has a `from` row.
   2. Delete `from` rows where the same site still has a `to` row.
@@ -139,6 +139,6 @@
 - [ ] **Step 3: Release, only after the user says yes.**
   1. Take a `pg_dump` (command in `scripts/db-apply.mts`) and note the current `mason_target` values.
   2. Build the production deployment without making it live.
-  3. Run `npm run db:apply -- lib/db/migrations/0028_labour_worker_target.sql`, then make the deployment live straight away.
+  3. Run `npm run db:apply -- lib/db/migrations/0029_labour_worker_target.sql`, then make the deployment live straight away.
   4. Check that Brick work targets match the noted values and that a Shuttering page loads.
-  5. To roll back: put the old deployment back and run the rollback SQL from the 0028 comment.
+  5. To roll back: put the old deployment back and run the rollback SQL from the 0029 comment.
