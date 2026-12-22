@@ -14,8 +14,7 @@ import type { MaterialUnitRule } from "@/lib/catalog/units";
 import { pickCategoryIdByName, type CategoryRowLike } from "@/lib/catalog/selectors";
 import { isSplitLabourWorkType } from "@/lib/validation/schemas";
 import { entrySuccessDestination } from "@/components/operations/categoryView";
-import { formatCurrency, type Entry } from "@/components/operations/entryFormat";
-import { labourSpend } from "@/lib/services/labourSpend";
+import { type Entry } from "@/components/operations/entryFormat";
 import { Toggle } from "@/components/ui/Toggle";
 import { OT_AMOUNT_FIELD, overtimeHint, overtimePayload } from "@/components/logs/labourOvertime";
 
@@ -28,6 +27,7 @@ import {
   type EntryField,
 } from "./entryFieldRegistry";
 import { clearsFieldError, validateEntryValues, type ValidationFailure } from "./EntryForm.validate";
+import { LabourCostFields } from "./LabourCostFields";
 import { SubcategoryCombobox, type SubcategoryOption } from "./SubcategoryCombobox";
 import { UnitSelect, type UnitOption } from "./UnitSelect";
 import { DatePicker } from "@/components/ui/DatePicker";
@@ -335,45 +335,32 @@ export function EntryForm({
   return (
     <form onSubmit={handleSubmit} className="card-standard p-6 space-y-5">
       {fields.map((f) => {
-        if (splitLabour && f.name === "peopleCount") {
+        if (kind === "labour" && f.name === "peopleCount") {
           return (
-            <SplitLabourFields
-              key="split-labour-fields"
+            <LabourCostFields
+              key="labour-cost-fields"
+              splitLabour={splitLabour}
               values={values}
               update={update}
-              error={fieldError?.field === "masonCount" ? fieldError.message : undefined}
+              fieldError={fieldError}
             />
           );
         }
-        // Overtime follows the cost fields for both labour layouts. wagePerHead
-        // is the anchor because it is the last cost field in either layout.
+        // The cost box above already holds the salary input, so wagePerHead only
+        // marks where overtime goes: right after the cost fields.
         if (kind === "labour" && f.name === "wagePerHead") {
           return (
-            <div key="labour-cost-and-overtime" className="space-y-5">
-              {splitLabour ? null : (
-                <FieldRow
-                  field={f}
-                  value={values[f.name]}
-                  onChange={(v) => update(f.name, v)}
-                  categoryId={catalogParentIdFor(f)}
-                  role={role}
-                  siteId={siteId}
-                  allowedUnitNames={undefined}
-                  error={fieldError?.field === f.name ? fieldError.message : undefined}
-                />
-              )}
-              <LabourOvertimeFields otEnabled={otEnabled} onToggle={handleToggleOt} hint={overtimeHint(splitLabour)}>
-                <FieldRow
-                  field={OT_AMOUNT_FIELD}
-                  value={values.otTotalAmount}
-                  onChange={(v) => update(OT_AMOUNT_FIELD.name, v)}
-                  categoryId=""
-                  role={role}
-                  siteId={siteId}
-                  error={fieldError?.field === OT_AMOUNT_FIELD.name ? fieldError.message : undefined}
-                />
-              </LabourOvertimeFields>
-            </div>
+            <LabourOvertimeFields key="labour-overtime" otEnabled={otEnabled} onToggle={handleToggleOt} hint={overtimeHint(splitLabour)}>
+              <FieldRow
+                field={OT_AMOUNT_FIELD}
+                value={values.otTotalAmount}
+                onChange={(v) => update(OT_AMOUNT_FIELD.name, v)}
+                categoryId=""
+                role={role}
+                siteId={siteId}
+                error={fieldError?.field === OT_AMOUNT_FIELD.name ? fieldError.message : undefined}
+              />
+            </LabourOvertimeFields>
           );
         }
         return (
@@ -565,91 +552,6 @@ function FieldRow({
         className={inputClass}
       />
     </Field>
-  );
-}
-
-function SplitLabourFields({
-  values,
-  update,
-  error,
-}: {
-  values: Record<string, FieldValue>;
-  update: (name: string, val: FieldValue) => void;
-  error?: string;
-}) {
-  const roles = [
-    ["Mason", "masonCount", "masonSalaryAmount"],
-    ["Helper", "helperCount", "helperSalaryAmount"],
-  ] as const;
-  // The salary field is a PER-PERSON wage, so the role costs count × wage. The
-  // running totals come from labourSpend — the same function the saved entry is
-  // read back through — so the form can never quote a figure the list disagrees
-  // with.
-  const num = (name: string) => Number(values[name] || 0);
-  const entryTotal = labourSpend({
-    masonCount: num("masonCount"),
-    masonSalaryAmount: num("masonSalaryAmount"),
-    helperCount: num("helperCount"),
-    helperSalaryAmount: num("helperSalaryAmount"),
-  });
-
-  return (
-    <div className="grid gap-4 md:grid-cols-2">
-      {error ? (
-        <p id="field-masonCount" role="alert" className="md:col-span-2 text-xs font-semibold text-rose-400">
-          {error}
-        </p>
-      ) : (
-        // Keeps the scroll anchor resolvable on the very first submit, before
-        // the error node has been rendered.
-        <span id="field-masonCount" className="hidden" aria-hidden="true" />
-      )}
-      {roles.map(([label, countName, amountName]) => (
-        <section key={label} className="space-y-3 rounded-xl border border-white/10 bg-white/[0.03] p-4">
-          <p className="text-xs font-semibold text-blue-400">{label}</p>
-          <div className="space-y-2">
-            <label htmlFor={`split-${countName}`} className={labelClass}>Count</label>
-            <input
-              id={`split-${countName}`}
-              type="number"
-              inputMode="numeric"
-              min={0}
-              step={1}
-              value={String(values[countName] ?? "")}
-              onChange={(event) => update(countName, event.target.value)}
-              className={inputClass}
-            />
-          </div>
-          <div className="space-y-2">
-            <label htmlFor={`split-${amountName}`} className={labelClass}>
-              Salary Amount (per person)
-            </label>
-            <input
-              id={`split-${amountName}`}
-              type="number"
-              inputMode="decimal"
-              min={0}
-              step="0.01"
-              value={String(values[amountName] ?? "")}
-              onChange={(event) => update(amountName, event.target.value)}
-              className={inputClass}
-            />
-          </div>
-          <p className="text-xs font-semibold text-slate-400">
-            {num(countName)} x {formatCurrency(num(amountName))} ={" "}
-            <span className="text-slate-200">
-              {formatCurrency(num(countName) * num(amountName))}
-            </span>
-          </p>
-        </section>
-      ))}
-      <p className="md:col-span-2 flex items-center justify-between rounded-xl border border-blue-500/20 bg-blue-500/10 px-4 py-3 text-sm font-semibold text-slate-200">
-        <span className="text-xs font-semibold text-blue-400">
-          Entry total
-        </span>
-        <span className="text-blue-400">{formatCurrency(entryTotal)}</span>
-      </p>
-    </div>
   );
 }
 
