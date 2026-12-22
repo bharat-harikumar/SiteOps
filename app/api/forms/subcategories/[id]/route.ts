@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { requireCapability } from "@/lib/auth/guards";
 import { countCatalogUsage } from "@/lib/catalog/overviewQuery";
-import { lockCategoryItems, rewriteEntryNames } from "@/lib/catalog/rewriteEntryNames";
+import { deleteLabourTargets, lockCategoryItems, rewriteEntryNames } from "@/lib/catalog/rewriteEntryNames";
 import { invalidateCatalogOverviewCache, invalidateCategoryTreeCache } from "@/lib/cache/invalidate";
 import { db } from "@/lib/db/client";
 import { withWriteTimeouts } from "@/lib/db/guard";
@@ -184,7 +184,10 @@ export const DELETE = withApiRoute<RouteCtx>(async ({ request, requestId }, cont
     );
   }
 
-  await db.delete(subcategories).where(eq(subcategories.subcategoryId, id));
+  await db.transaction(async (tx) => {
+    if (catRows[0]?.name === "Labour") await deleteLabourTargets(tx, row.name);
+    await tx.delete(subcategories).where(eq(subcategories.subcategoryId, id));
+  });
 
   runNonCritical(
     requestId,

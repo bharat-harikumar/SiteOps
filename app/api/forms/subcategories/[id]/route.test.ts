@@ -5,13 +5,14 @@ import { DELETE, PATCH } from "./route";
 
 const {
   mockRequireCapability, mockSelect, mockDelete, mockInvalidateOverview, mockRunNonCritical, mockCountUsage,
-  mockTransaction, mockUpdate, mockLock, mockRewrite,
+  mockTransaction, mockUpdate, mockLock, mockRewrite, mockDeleteTargets,
 } = vi.hoisted(() => ({
   mockCountUsage: vi.fn(),
   mockTransaction: vi.fn(),
   mockUpdate: vi.fn(),
   mockLock: vi.fn(),
   mockRewrite: vi.fn(),
+  mockDeleteTargets: vi.fn(),
   mockInvalidateOverview: vi.fn().mockResolvedValue(undefined),
   mockRunNonCritical: vi.fn(),
   mockRequireCapability: vi.fn(),
@@ -36,6 +37,7 @@ vi.mock("@/lib/db/client", () => ({
 vi.mock("@/lib/catalog/rewriteEntryNames", () => ({
   lockCategoryItems: mockLock,
   rewriteEntryNames: mockRewrite,
+  deleteLabourTargets: mockDeleteTargets,
 }));
 
 vi.mock("@/lib/cache/invalidate", () => ({
@@ -70,6 +72,19 @@ describe("DELETE subcategory usage guard", () => {
     vi.resetAllMocks();
     mockRequireCapability.mockResolvedValue({ session: { user: { id: "u1" } } });
     mockDelete.mockReturnValue({ where: () => Promise.resolve(undefined) });
+    mockTransaction.mockImplementation(async (cb: (tx: unknown) => Promise<unknown>) => cb({ delete: mockDelete }));
+  });
+
+  // A leftover target would come back with a re-created name, or win over the
+  // real one when another type is renamed to it.
+  it.each([
+    ["Labour", 1],
+    ["Materials", 0],
+  ])("deleting a %s item clears its labour targets %i time(s)", async (categoryName, times) => {
+    mockReads([{ categoryId: "c1", name: "Shuttering" }], [{ name: categoryName }], 0);
+    expect((await DELETE(deleteReq(), ctx)).status).toBe(200);
+    expect(mockDeleteTargets).toHaveBeenCalledTimes(times);
+    if (times) expect(mockDeleteTargets).toHaveBeenCalledWith(expect.anything(), "Shuttering");
   });
 
   it("blocks delete with 409 when the item is still in use", async () => {

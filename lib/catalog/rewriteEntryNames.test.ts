@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
-import { lockCategoryItems, rewriteEntryNames } from "@/lib/catalog/rewriteEntryNames";
+import { deleteLabourTargets, lockCategoryItems, rewriteEntryNames } from "@/lib/catalog/rewriteEntryNames";
 import {
   categories,
   expenseEntries,
@@ -93,8 +93,19 @@ describeDb("rewriteEntryNames: labour targets", () => {
   });
 
   it("moves the target to the new name and leaves other work types alone", async () => {
-    expect(await after("Labour", "T_old", "T_new", [target("T_old", 60, 40), target("T_other", 5)])).toEqual([
-      target("T_new", 60, 40), target("T_other", 5),
+    expect(await after("Labour", "T_old", "T_new", [target("T_old", 60), target("T_other", 5)])).toEqual([
+      target("T_new", 60), target("T_other", 5),
+    ]);
+  });
+
+  it("keeps the helper target between split types and drops it on an ordinary one", async () => {
+    expect(await after("Labour", "Plastering", "Brick work", [target("Plastering", 60, 40)])).toEqual([
+      target("Brick work", 60, 40),
+    ]);
+    // Ordinary types have no helpers: a hidden helper target would make a blank
+    // row look set and win a later merge.
+    expect(await after("Labour", "Plastering", "T_new", [target("Plastering", 60, 40)])).toEqual([
+      target("T_new", 60),
     ]);
   });
 
@@ -116,6 +127,21 @@ describeDb("rewriteEntryNames: labour targets", () => {
 
   it("keeps the target when the name does not change", async () => {
     expect(await after("Labour", "T_old", "T_old", [target("T_old", 60)])).toEqual([target("T_old", 60)]);
+  });
+});
+
+describeDb("deleteLabourTargets", () => {
+  it("deletes only the named work type's targets", async () => {
+    await withRollback(async (tx) => {
+      const { siteId } = await seedSite(tx);
+      await tx.insert(labourTargets).values([
+        { siteId, workType: "T_gone", workerTarget: 60 },
+        { siteId, workType: "T_kept", workerTarget: 5 },
+      ]);
+      await deleteLabourTargets(tx, "T_gone");
+      const rows = await tx.select({ t: labourTargets.workType }).from(labourTargets).where(eq(labourTargets.siteId, siteId));
+      expect(rows).toEqual([{ t: "T_kept" }]);
+    });
   });
 });
 

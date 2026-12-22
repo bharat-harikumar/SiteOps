@@ -3,6 +3,9 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/db/client", () => ({ db: {} }));
 
+import { labourEntries } from "@/lib/db/schema";
+import { describeDb, seedSite, withRollback } from "@/lib/db/testing";
+
 import { getLabourProgress } from "./labourTargets";
 
 const executorReturning = (rows: unknown) => ({ execute: vi.fn().mockResolvedValue(rows) });
@@ -37,8 +40,24 @@ describe("getLabourProgress", () => {
 
   it("counts people for every other work type", async () => {
     const sql = await sqlFor("Shuttering");
-    expect(sql).toContain("sum(people_count)");
-    expect(sql).not.toContain("sum(mason_count)");
-    expect(sql).not.toContain("sum(helper_count)");
+    expect(sql).toContain("people_count");
+    expect(sql).toContain("0 as helpers");
+  });
+});
+
+describeDb("getLabourProgress against Postgres", () => {
+  it("counts masons and helpers logged before a split type was renamed to an ordinary one", async () => {
+    await withRollback(async (tx) => {
+      const { userId, siteId } = await seedSite(tx);
+      const base = { siteId, createdBy: userId, date: "2026-12-01" };
+      await tx.insert(labourEntries).values([
+        { ...base, workType: "Plaster work", peopleCount: 0, masonCount: 13, helperCount: 7 },
+        { ...base, workType: "Plaster work", peopleCount: 5 },
+        { ...base, workType: "Brick work", peopleCount: 0, masonCount: 2, helperCount: 1 },
+      ]);
+      const run = tx as unknown as Parameters<typeof getLabourProgress>[2];
+      expect(await getLabourProgress(siteId, "Plaster work", run)).toMatchObject({ workers: 25, helpers: 0 });
+      expect(await getLabourProgress(siteId, "Brick work", run)).toMatchObject({ workers: 2, helpers: 1 });
+    });
   });
 });

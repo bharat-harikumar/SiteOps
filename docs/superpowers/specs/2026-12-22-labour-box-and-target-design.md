@@ -34,7 +34,7 @@ and custom types. The rule is "not `isSplitLabourWorkType`", so there is no new 
 `Labour deployed: 13 / 60 (22%)`, the note `counted per day, all dates`, and Set target / Edit target
 with one input, `Labour target`.
 
-- Deployed = `SUM(people_count)` over all entries for that site and exact work type. It ignores the page
+- Deployed = the sum of people (plus any masons/helpers logged before a split type was renamed) over all entries for that site and exact work type. It ignores the page
   filters. Past entries count immediately.
 - Same rules as today: whole number 0-100000 or blank; Admin or the site's Supervisor can edit; over 100% allowed.
 
@@ -54,8 +54,10 @@ Brick work and Plastering look and behave exactly as before.
 - One row per role: takes future roles, but rewrites a working table for roles nobody asked for.
 
 ## Deploy and rollback
-- The SQL must run at the moment the new code goes live. In between, Brick work and Plastering category
-  pages, target saves, and backup/export fail. Entry logging is not affected.
+- The SQL must run at the moment the new code goes live. In between, target saves and backup/export fail, and so do:
+  - SQL first, old code still live: the Brick work and Plastering category pages.
+  - New code first, SQL not run: every labour category page, and renaming, merging or deleting a work type.
+- Entry logging is not affected.
 - Order: build the new version, run the SQL with `npm run db:apply` (never `db:migrate`), then make it live straight away.
 - Rolling back the code also means renaming the column back.
 - Backups made before the rename store `masonTarget`. Restore maps it to `workerTarget`, so old targets are not lost.
@@ -66,6 +68,10 @@ Targets are stored by work type name, so today a rename or merge leaves the targ
 - **Rename:** the target moves to the new name on every site, in the same transaction as the entries.
 - **Merge:** if only the old type has a target on a site, it moves. If both have one, the surviving type's
   target is kept and the old one is deleted (builder's call: adding them up would invent a number nobody planned).
+
+- **Between split and ordinary types:** a helper target is dropped when the new name has no helpers.
+- **Delete:** deleting an unused work type deletes its targets too.
+- **Known limit:** merging an ordinary type into Brick work or Plastering does not add its people to the Masons count.
 
 ## Not included
 New roles, tracking individual workers, new entry columns, targets on other screens, and changes to how

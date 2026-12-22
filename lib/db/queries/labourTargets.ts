@@ -31,7 +31,10 @@ export async function getLabourProgress(
 ): Promise<LabourProgress> {
   const counts = isSplitLabourWorkType(workType)
     ? sql`coalesce(sum(mason_count), 0)::int as workers, coalesce(sum(helper_count), 0)::int as helpers`
-    : sql`coalesce(sum(people_count), 0)::int as workers, 0 as helpers`;
+    : // Entries logged while this type was still a split one (it was renamed since)
+      // hold their people in mason/helper_count with people_count 0.
+      sql`coalesce(sum(coalesce(people_count, 0) + coalesce(mason_count, 0) + coalesce(helper_count, 0)), 0)::int as workers,
+           0 as helpers`;
   const result = await executor.execute(sql`
     select ${counts},
            (select worker_target from labour_targets

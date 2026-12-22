@@ -3,6 +3,7 @@ import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 
 import { usageSourcesForCategory } from "@/lib/catalog/usageSources";
 import { labourTargets, subcategories } from "@/lib/db/schema";
+import { isSplitLabourWorkType } from "@/lib/validation/schemas";
 
 // Accepts the shared db or a transaction handle.
 type Executor = Pick<PgDatabase<PgQueryResultHKT, Record<string, unknown>>, "select" | "execute">;
@@ -38,7 +39,8 @@ export async function rewriteEntryNames(
 
 // Targets are keyed by (site, work type NAME), so they must follow the name too.
 // Where a site has a target under both names, the one already under `to` is kept;
-// a blank row (both targets cleared) does not count as having one.
+// a blank row (both targets cleared) does not count as having one. Only split
+// types have helpers, so a helper target is dropped when `to` is an ordinary type.
 async function moveLabourTargets(tx: Executor, from: string, to: string) {
   await tx.execute(sql`
     delete from ${labourTargets} t
@@ -48,7 +50,14 @@ async function moveLabourTargets(tx: Executor, from: string, to: string) {
     delete from ${labourTargets} t
      where t.work_type = ${from}
        and exists (select 1 from ${labourTargets} o where o.site_id = t.site_id and o.work_type = ${to})`);
-  await tx.execute(sql`update ${labourTargets} set work_type = ${to} where work_type = ${from}`);
+  const dropHelpers = isSplitLabourWorkType(to) ? sql`` : sql`, helper_target = null`;
+  await tx.execute(sql`update ${labourTargets} set work_type = ${to}${dropHelpers} where work_type = ${from}`);
+}
+
+// Called when a work type is deleted, so its target cannot outlive it and attach
+// itself to a later item with the same name.
+export async function deleteLabourTargets(tx: Executor, workType: string) {
+  await tx.execute(sql`delete from ${labourTargets} where work_type = ${workType}`);
 }
 
 // Row-locks every item of the category (FOR UPDATE) and returns them. Rename,
