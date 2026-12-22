@@ -18,13 +18,13 @@ const req = (body: unknown) =>
     headers: { "content-type": "application/json" },
   });
 const ctx = { params: Promise.resolve({ id: "s1" }) };
-const valid = { workType: "Plastering", masonTarget: 60, helperTarget: 40 };
+const valid = { workType: "Plastering", workerTarget: 60, helperTarget: 40 };
 
 describe("PUT /api/sites/:id/labour-target", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockWritable.mockResolvedValue({ ok: true, session: { user: { id: "u1" } } });
-    mockUpsert.mockResolvedValue({ masonTarget: 60, helperTarget: 40 });
+    mockUpsert.mockResolvedValue({ workerTarget: 60, helperTarget: 40 });
   });
 
   it("passes through a 403 for a supervisor of another site without saving", async () => {
@@ -50,34 +50,47 @@ describe("PUT /api/sites/:id/labour-target", () => {
     expect(mockWritable).toHaveBeenCalledWith(expect.objectContaining({ siteId: "s1" }));
   });
 
-  it("rejects a work type without masons and helpers", async () => {
-    expect((await PUT(req({ ...valid, workType: "Shuttering" }), ctx)).status).toBe(400);
+  it("saves a labour target for a work type without masons and helpers", async () => {
+    const res = await PUT(req({ workType: "Shuttering", workerTarget: 60, helperTarget: null }), ctx);
+    expect(res.status).toBe(200);
+    expect(mockUpsert).toHaveBeenCalledWith({
+      siteId: "s1", workType: "Shuttering", workerTarget: 60, helperTarget: null, userId: "u1",
+    });
+  });
+
+  it("rejects a helper target for a work type without helpers", async () => {
+    expect((await PUT(req({ workType: "Shuttering", workerTarget: 60, helperTarget: 5 }), ctx)).status).toBe(400);
+    expect(mockUpsert).not.toHaveBeenCalled();
+  });
+
+  it("rejects a blank work type", async () => {
+    expect((await PUT(req({ workType: "   ", workerTarget: 60, helperTarget: null }), ctx)).status).toBe(400);
     expect(mockUpsert).not.toHaveBeenCalled();
   });
 
   it.each([
-    ["negative", { masonTarget: -1 }],
-    ["fractional", { masonTarget: 1.5 }],
+    ["negative", { workerTarget: -1 }],
+    ["fractional", { workerTarget: 1.5 }],
     ["over the cap", { helperTarget: 100001 }],
-    ["a numeric string", { masonTarget: "60" }],
+    ["a numeric string", { workerTarget: "60" }],
   ])("rejects a %s target", async (_label, patch) => {
     expect((await PUT(req({ ...valid, ...patch }), ctx)).status).toBe(400);
     expect(mockUpsert).not.toHaveBeenCalled();
   });
 
   it("rejects a body that leaves out a target key", async () => {
-    expect((await PUT(req({ workType: "Plastering", masonTarget: 60 }), ctx)).status).toBe(400);
+    expect((await PUT(req({ workType: "Plastering", workerTarget: 60 }), ctx)).status).toBe(400);
     expect(mockUpsert).not.toHaveBeenCalled();
   });
 
   it("trims the work type, allows a blank target and saves as the caller", async () => {
-    mockUpsert.mockResolvedValue({ masonTarget: 60, helperTarget: null });
-    const res = await PUT(req({ workType: " Brick work ", masonTarget: 60, helperTarget: null }), ctx);
+    mockUpsert.mockResolvedValue({ workerTarget: 60, helperTarget: null });
+    const res = await PUT(req({ workType: " Brick work ", workerTarget: 60, helperTarget: null }), ctx);
     expect(res.status).toBe(200);
     expect(mockUpsert).toHaveBeenCalledWith({
-      siteId: "s1", workType: "Brick work", masonTarget: 60, helperTarget: null, userId: "u1",
+      siteId: "s1", workType: "Brick work", workerTarget: 60, helperTarget: null, userId: "u1",
     });
     const json = await res.json();
-    expect(JSON.stringify(json)).toContain('"target":{"masonTarget":60,"helperTarget":null}');
+    expect(JSON.stringify(json)).toContain('"target":{"workerTarget":60,"helperTarget":null}');
   });
 });

@@ -2,16 +2,19 @@ import { sql } from "drizzle-orm";
 
 import { db } from "@/lib/db/client";
 import { labourTargets } from "@/lib/db/schema";
+import { isSplitLabourWorkType } from "@/lib/validation/schemas";
 
-export type LabourTarget = { masonTarget: number | null; helperTarget: number | null };
-export type LabourProgress = LabourTarget & { masons: number; helpers: number };
+// `worker` means masons on split work types (Plastering / Brick work) and labour
+// on every other type, which has no helpers.
+export type LabourTarget = { workerTarget: number | null; helperTarget: number | null };
+export type LabourProgress = LabourTarget & { workers: number; helpers: number };
 
 type Executor = { execute: (query: ReturnType<typeof sql>) => Promise<unknown> };
 
 type RawRow = {
-  masons: number | string | null;
+  workers: number | string | null;
   helpers: number | string | null;
-  mason_target: number | string | null;
+  worker_target: number | string | null;
   helper_target: number | string | null;
 };
 
@@ -26,11 +29,13 @@ export async function getLabourProgress(
   workType: string,
   executor: Executor = db,
 ): Promise<LabourProgress> {
+  const counts = isSplitLabourWorkType(workType)
+    ? sql`coalesce(sum(mason_count), 0)::int as workers, coalesce(sum(helper_count), 0)::int as helpers`
+    : sql`coalesce(sum(people_count), 0)::int as workers, 0 as helpers`;
   const result = await executor.execute(sql`
-    select coalesce(sum(mason_count), 0)::int as masons,
-           coalesce(sum(helper_count), 0)::int as helpers,
-           (select mason_target from labour_targets
-             where site_id = ${siteId}::uuid and work_type = ${workType}) as mason_target,
+    select ${counts},
+           (select worker_target from labour_targets
+             where site_id = ${siteId}::uuid and work_type = ${workType}) as worker_target,
            (select helper_target from labour_targets
              where site_id = ${siteId}::uuid and work_type = ${workType}) as helper_target
       from labour_entries
@@ -40,9 +45,9 @@ export async function getLabourProgress(
   const rows = (Array.isArray(result) ? result : (result as { rows?: RawRow[] })?.rows ?? []) as RawRow[];
   const row = rows[0];
   return {
-    masons: Number(row?.masons ?? 0),
+    workers: Number(row?.workers ?? 0),
     helpers: Number(row?.helpers ?? 0),
-    masonTarget: toTarget(row?.mason_target ?? null),
+    workerTarget: toTarget(row?.worker_target ?? null),
     helperTarget: toTarget(row?.helper_target ?? null),
   };
 }
@@ -52,12 +57,12 @@ export async function getLabourProgress(
 export async function upsertLabourTarget(input: {
   siteId: string;
   workType: string;
-  masonTarget: number | null;
+  workerTarget: number | null;
   helperTarget: number | null;
   userId: string;
 }): Promise<LabourTarget> {
   const values = {
-    masonTarget: input.masonTarget,
+    workerTarget: input.workerTarget,
     helperTarget: input.helperTarget,
     updatedBy: input.userId,
     updatedAt: new Date(),
@@ -66,6 +71,6 @@ export async function upsertLabourTarget(input: {
     .insert(labourTargets)
     .values({ siteId: input.siteId, workType: input.workType, ...values })
     .onConflictDoUpdate({ target: [labourTargets.siteId, labourTargets.workType], set: values })
-    .returning({ masonTarget: labourTargets.masonTarget, helperTarget: labourTargets.helperTarget });
+    .returning({ workerTarget: labourTargets.workerTarget, helperTarget: labourTargets.helperTarget });
   return row;
 }

@@ -16,17 +16,17 @@ const toInput = (v: number | null) => (v == null ? "" : String(v));
 // Masons/helpers deployed (person-days, all dates) against the planned target
 // for one split-labour work type, with an inline editor for the target.
 export default function ManpowerProgress({ siteId, workType, initial }: Props) {
-  const [target, setTarget] = useState({ masonTarget: initial.masonTarget, helperTarget: initial.helperTarget });
+  const [target, setTarget] = useState({ workerTarget: initial.workerTarget, helperTarget: initial.helperTarget });
   const [editing, setEditing] = useState(false);
   const [mason, setMason] = useState("");
   const [helper, setHelper] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const hasTarget = target.masonTarget != null || target.helperTarget != null;
+  const hasTarget = target.workerTarget != null || target.helperTarget != null;
 
   function startEditing() {
-    setMason(toInput(target.masonTarget));
+    setMason(toInput(target.workerTarget));
     setHelper(toInput(target.helperTarget));
     setError(null);
     setEditing(true);
@@ -41,7 +41,7 @@ export default function ManpowerProgress({ siteId, workType, initial }: Props) {
       const res = await requestJson<{ target: typeof target }>(`/api/sites/${siteId}/labour-target`, {
         method: "PUT",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ workType, masonTarget: toPayload(mason), helperTarget: toPayload(helper) }),
+        body: JSON.stringify({ workType, workerTarget: toPayload(mason), helperTarget: toPayload(helper) }),
       });
       if (!res.ok) {
         setError(
@@ -63,7 +63,7 @@ export default function ManpowerProgress({ siteId, workType, initial }: Props) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1 min-w-0">
           <p className="text-sm font-semibold text-slate-200">
-            Masons deployed: {formatDeployed(initial.masons, target.masonTarget)}
+            Masons deployed: {formatDeployed(initial.workers, target.workerTarget)}
           </p>
           <p className="text-sm font-semibold text-slate-200">
             Helpers deployed: {formatDeployed(initial.helpers, target.helperTarget)}

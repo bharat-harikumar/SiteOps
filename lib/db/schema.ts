@@ -240,13 +240,14 @@ export const labourTargets = pgTable("labour_targets", {
   id: identityId(),
   siteId: uuid("site_id").notNull().references(() => sites.siteId, { onDelete: "cascade" }),
   workType: varchar("work_type", { length: 100 }).notNull(),
-  masonTarget: integer("mason_target"),
+  // Masons on split work types (Plastering / Brick work), labour on all others.
+  workerTarget: integer("worker_target"),
   helperTarget: integer("helper_target"),
   updatedBy: uuid("updated_by").references(() => userProfiles.userId, { onDelete: "set null" }),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 }, (t) => [
   uniqueIndex("labour_targets_site_work_type_uq").on(t.siteId, t.workType),
-  check("labour_targets_mason_target_range", sql`${t.masonTarget} IS NULL OR ${t.masonTarget} BETWEEN 0 AND 100000`),
+  check("labour_targets_worker_target_range", sql`${t.workerTarget} IS NULL OR ${t.workerTarget} BETWEEN 0 AND 100000`),
   check("labour_targets_helper_target_range", sql`${t.helperTarget} IS NULL OR ${t.helperTarget} BETWEEN 0 AND 100000`),
 ]);
 

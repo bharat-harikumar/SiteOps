@@ -188,15 +188,17 @@ export const labourEntrySchema = labourCommonCreateShape
     }
   });
 
-// Planned mason/helper person-days for one site + split-labour work type.
+// Planned person-days for one site + work type: masons and helpers on split
+// types, labour alone (workerTarget) on every other type.
 // Both keys are required so a client can never half-clear a target by omission.
 const labourTargetValue = z.number().int().min(0).max(100000).nullable();
 export const labourTargetSchema = z.object({
-  workType: z.string().trim().min(1).max(100).refine(isSplitLabourWorkType, {
-    message: "Targets are only supported for Plastering and Brickwork",
-  }),
-  masonTarget: labourTargetValue,
+  workType: z.string().trim().min(1).max(100),
+  workerTarget: labourTargetValue,
   helperTarget: labourTargetValue,
+}).refine((v) => v.helperTarget === null || isSplitLabourWorkType(v.workType), {
+  message: "Helper targets are only supported for Plastering and Brickwork",
+  path: ["helperTarget"],
 });
 
 export const updateLabourEntrySchema = z.object({
