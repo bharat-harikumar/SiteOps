@@ -36,4 +36,14 @@ describe("parseBackup", () => {
     const bad = JSON.stringify({ version: BACKUP_VERSION, exportedAt: "x", tables: { nope: [] } });
     expect(() => parseBackup(Buffer.from(bad))).toThrowError(/unknown tables: nope/);
   });
+  it("reads mason targets from backups taken before the column became worker_target", () => {
+    const old = JSON.stringify({
+      version: BACKUP_VERSION,
+      exportedAt: "x",
+      tables: { labour_targets: [{ id: 1, masonTarget: 60, helperTarget: 40 }, { id: 2, workerTarget: 25 }] },
+    });
+    const rows = parseBackup(Buffer.from(old)).tables.labour_targets;
+    expect(rows[0]).toMatchObject({ workerTarget: 60, helperTarget: 40 });
+    expect(rows[1]).toEqual({ id: 2, workerTarget: 25 });
+  });
 });

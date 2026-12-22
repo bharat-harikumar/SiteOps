@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { formatDeployed } from "@/components/operations/categoryView";
 import { requestJson } from "@/lib/http/client";
+import { isSplitLabourWorkType } from "@/lib/validation/schemas";
 import type { LabourProgress } from "@/lib/db/queries/labourTargets";
 
 type Props = { siteId: string; workType: string; initial: LabourProgress };
@@ -13,20 +14,39 @@ type Props = { siteId: string; workType: string; initial: LabourProgress };
 const toPayload = (v: string) => (v.trim() === "" ? null : Number(v));
 const toInput = (v: number | null) => (v == null ? "" : String(v));
 
-// Masons/helpers deployed (person-days, all dates) against the planned target
-// for one split-labour work type, with an inline editor for the target.
+function TargetInput({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  return (
+    <label className="block text-xs font-semibold text-slate-400">
+      {label}
+      <input
+        type="number"
+        inputMode="numeric"
+        min={0}
+        step={1}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="input-standard mt-2 min-h-11 text-base"
+      />
+    </label>
+  );
+}
+
+// People deployed (person-days, all dates) against the planned target for one
+// labour work type, with an inline editor for the target. Split types show
+// masons and helpers; every other type shows labour only.
 export default function ManpowerProgress({ siteId, workType, initial }: Props) {
-  const [target, setTarget] = useState({ masonTarget: initial.masonTarget, helperTarget: initial.helperTarget });
+  const split = isSplitLabourWorkType(workType);
+  const [target, setTarget] = useState({ workerTarget: initial.workerTarget, helperTarget: initial.helperTarget });
   const [editing, setEditing] = useState(false);
-  const [mason, setMason] = useState("");
+  const [worker, setWorker] = useState("");
   const [helper, setHelper] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const hasTarget = target.masonTarget != null || target.helperTarget != null;
+  const hasTarget = target.workerTarget != null || (split && target.helperTarget != null);
 
   function startEditing() {
-    setMason(toInput(target.masonTarget));
+    setWorker(toInput(target.workerTarget));
     setHelper(toInput(target.helperTarget));
     setError(null);
     setEditing(true);
@@ -41,7 +61,7 @@ export default function ManpowerProgress({ siteId, workType, initial }: Props) {
       const res = await requestJson<{ target: typeof target }>(`/api/sites/${siteId}/labour-target`, {
         method: "PUT",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ workType, masonTarget: toPayload(mason), helperTarget: toPayload(helper) }),
+        body: JSON.stringify({ workType, workerTarget: toPayload(worker), helperTarget: split ? toPayload(helper) : null }),
       });
       if (!res.ok) {
         setError(
@@ -63,11 +83,13 @@ export default function ManpowerProgress({ siteId, workType, initial }: Props) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1 min-w-0">
           <p className="text-sm font-semibold text-slate-200">
-            Masons deployed: {formatDeployed(initial.masons, target.masonTarget)}
+            {split ? "Masons" : "Labour"} deployed: {formatDeployed(initial.workers, target.workerTarget)}
           </p>
-          <p className="text-sm font-semibold text-slate-200">
-            Helpers deployed: {formatDeployed(initial.helpers, target.helperTarget)}
-          </p>
+          {split ? (
+            <p className="text-sm font-semibold text-slate-200">
+              Helpers deployed: {formatDeployed(initial.helpers, target.helperTarget)}
+            </p>
+          ) : null}
           <p className="text-xs font-medium text-slate-500">counted per day, all dates</p>
         </div>
         {!editing ? (
@@ -79,31 +101,9 @@ export default function ManpowerProgress({ siteId, workType, initial }: Props) {
 
       {editing ? (
         <div className="mt-4 space-y-3">
-          <div className="grid grid-cols-2 gap-3">
-            <label className="block text-xs font-semibold text-slate-400">
-              Mason target
-              <input
-                type="number"
-                inputMode="numeric"
-                min={0}
-                step={1}
-                value={mason}
-                onChange={(e) => setMason(e.target.value)}
-                className="input-standard mt-2 min-h-11 text-base"
-              />
-            </label>
-            <label className="block text-xs font-semibold text-slate-400">
-              Helper target
-              <input
-                type="number"
-                inputMode="numeric"
-                min={0}
-                step={1}
-                value={helper}
-                onChange={(e) => setHelper(e.target.value)}
-                className="input-standard mt-2 min-h-11 text-base"
-              />
-            </label>
+          <div className={split ? "grid grid-cols-2 gap-3" : undefined}>
+            <TargetInput label={split ? "Mason target" : "Labour target"} value={worker} onChange={setWorker} />
+            {split ? <TargetInput label="Helper target" value={helper} onChange={setHelper} /> : null}
           </div>
           {error ? (
             <p role="alert" className="text-xs font-semibold text-red-400">{error}</p>

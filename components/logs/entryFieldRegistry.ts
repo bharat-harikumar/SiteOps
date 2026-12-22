@@ -59,8 +59,8 @@ export const REGISTRY_BY_TYPE = {
   labour: [
     { name: "date", label: "Date", kind: "date", required: true },
     { name: "workType", label: "Work Type", kind: "subcategory", required: true, subcategoryHint: "labour" },
-    { name: "peopleCount", label: "People Count", kind: "number", required: true, ...ENTRY_FIELD_CONSTRAINTS.peopleCount },
-    { name: "wagePerHead", label: "Per Head Salary", kind: "number", required: true, ...ENTRY_FIELD_CONSTRAINTS.wagePerHead },
+    { name: "peopleCount", label: "Labour Count", kind: "number", required: true, ...ENTRY_FIELD_CONSTRAINTS.peopleCount },
+    { name: "wagePerHead", label: "Salary Amount (per person)", kind: "number", required: true, ...ENTRY_FIELD_CONSTRAINTS.wagePerHead },
     {
       name: "workStage",
       label: "Work Stage",

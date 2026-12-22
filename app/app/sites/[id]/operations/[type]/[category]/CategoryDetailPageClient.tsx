@@ -47,7 +47,7 @@ type Props = {
   initialEntries: Entry[];
   initialFilters: Filters;
   highlightId?: string | null;
-  // Set only for split-labour work types (Plastering, Brick work).
+  // Set only for labour categories.
   manpower?: LabourProgress | null;
   // Active admin-managed "Work Stage" names, in catalog order.
   workStages: string[];

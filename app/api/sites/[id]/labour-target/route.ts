@@ -8,7 +8,7 @@ import { labourTargetSchema } from "@/lib/validation/schemas";
 
 type RouteCtx = { params: Promise<{ id: string }> };
 
-// Set the mason/helper target for one site + split-labour work type. Anyone who
+// Set the labour target (masons/helpers on split types) for one site + work type. Anyone who
 // may log entries on the site (Admin, or its Supervisor) may set it.
 export const PUT = withApiRoute<RouteCtx>(async ({ request, requestId }, context) => {
   const { id: siteId } = await context.params;
@@ -31,7 +31,7 @@ export const PUT = withApiRoute<RouteCtx>(async ({ request, requestId }, context
     const target = await upsertLabourTarget({
       siteId,
       workType: validation.data.workType,
-      masonTarget: validation.data.masonTarget,
+      workerTarget: validation.data.workerTarget,
       helperTarget: validation.data.helperTarget,
       userId: writable.session.user.id,
     });

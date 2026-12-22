@@ -7,7 +7,6 @@ import { loadActiveCatalogNames } from "@/lib/db/queries/catalogLists";
 import { getEntriesBySite, type EntryType, type MaterialWorkStage } from "@/lib/db/queries/entries";
 import { getLabourProgress } from "@/lib/db/queries/labourTargets";
 import { getSiteById } from "@/lib/db/queries/sites";
-import { isSplitLabourWorkType } from "@/lib/validation/schemas";
 import { serializeRow } from "@/lib/utils/serialize";
 
 import { getOperationCategoryOptions } from "../categoryOptions";
@@ -67,7 +66,7 @@ export default async function CategoryDetailPage({
     if (anyForCategory.length === 0) notFound();
   }
 
-  // Mason/helper progress counts ALL entries for this work type, so it ignores
+  // Labour progress counts ALL entries for this work type, so it ignores
   // the date/stage filters and the 200-row cap the list below applies.
   const [entries, manpower, workStages] = await Promise.all([
     getEntriesBySite(siteId, type as EntryType, {
@@ -78,7 +77,7 @@ export default async function CategoryDetailPage({
       sort,
       limit: 200,
     }),
-    type === "labour" && isSplitLabourWorkType(category) ? getLabourProgress(siteId, category) : null,
+    type === "labour" ? getLabourProgress(siteId, category) : null,
     // Admin-managed "Work Stage" list — the same one the entry form offers.
     loadActiveCatalogNames("Work Stage"),
   ]);
