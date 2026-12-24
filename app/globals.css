@@ -4,6 +4,8 @@
 @source "./";
 @source "../components";
 @source "../lib";
+@import "./styles/tokens.css";
+@import "./styles/theme.css";
 
 /* Type floor: 12px (text-xs) is the smallest size anywhere; 14px+ for labels
    on interactive controls. Sentence case, weights 400-600, no tracked caps. Field supervisors read this app outdoors on
@@ -35,13 +37,12 @@
 @theme {
   --color-brand-primary: #2563eb;
   --color-brand-secondary: #1e3a8a;
-  --color-accent: #2563eb;
   --color-surface: #0f172a;
   --color-background: #020617;
   --color-border: rgba(255, 255, 255, 0.05);
   --color-success: #10b981;
   --color-error: #ef4444;
-  --color-warning: #f59e0b;
+  --color-legacy-warning: #f59e0b;
 
   /* compatibility aliases for existing UI code */
   --color-primary: #2563eb;

@@ -4,5 +4,5 @@
     "/auth/sign-in/page": 258,
     "/app/sites/[id]/operations/[type]/[category]/page": 337
   },
-  "css": 17.3
+  "css": 24
 }

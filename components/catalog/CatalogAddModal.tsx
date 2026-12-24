@@ -151,8 +151,8 @@ export function CatalogAddModal({ noun, disabled, withRemark, solid, onCheckSimi
           ) : null}
 
           {confirmOverride?.length ? (
-            <div className="rounded-xl border border-warning/50 bg-warning/10 p-3">
-              <p className="text-xs font-semibold text-warning">Similar {noun.toLowerCase()} found</p>
+            <div className="rounded-xl border border-legacy-warning/50 bg-legacy-warning/10 p-3">
+              <p className="text-xs font-semibold text-legacy-warning">Similar {noun.toLowerCase()} found</p>
               <ul className="mt-2 flex flex-wrap gap-2">
                 {confirmOverride.slice(0, 4).map((item) => (
                   <li key={item.id} className="rounded-full bg-surface-container-low px-3 py-1 text-xs text-on-surface-variant">
@@ -164,7 +164,7 @@ export function CatalogAddModal({ noun, disabled, withRemark, solid, onCheckSimi
           ) : null}
 
           {requiresReview && !confirmOverride?.length ? (
-            <p className="text-xs font-semibold text-warning">This looks similar and will require admin review</p>
+            <p className="text-xs font-semibold text-legacy-warning">This looks similar and will require admin review</p>
           ) : null}
 
           <div className="flex gap-2 pt-1">

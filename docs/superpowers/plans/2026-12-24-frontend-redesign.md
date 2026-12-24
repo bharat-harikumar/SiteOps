@@ -516,6 +516,7 @@ Record before and after in `docs/superpowers/perf/2026-12-redesign.md`. A change
 
 **Files:** Modify `app/globals.css`, `app/layout.tsx` · Create `tests/ui/design-tokens-fence.test.ts` · Delete `components/constants/icons.tsx`, `public/icons/{labour,materials,equipment,expenses}-icon.png`
 
+- [ ] The CSS limit is 24 KB while old and new styles live side by side. After the clean-up set it back to 17.3.
 - [ ] **Ask the owner before deleting anything.** Show the list; the archive tag and branch must exist and build first.
 - [ ] Fence test, written first: no Tailwind palette class, hex colour, `backdrop-blur`, `shadow-[`, `rounded-[` or `vh]` in `app/**` and `components/**` `.tsx`/`.ts` or `lib/ui/**`, except `app/styles/**` and `STATUS_BAR_COLOR`. It fails and lists what is left; fix until empty.
 - [ ] After their yes: `npm uninstall motion`, delete `components/ui/motion.tsx` and `ModalShell`, the old theme aliases, `.glass-header`, `.nav-blur`, `.card-standard`, `.btn-*`, `.badge-*`, `.input-standard`. Before deleting the PNGs, grep for each name.

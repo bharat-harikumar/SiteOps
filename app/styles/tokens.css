@@ -1,0 +1,53 @@
+/* Every colour in the app, per theme. Nothing else belongs here, and no other
+   file names a colour. Contrast is checked by tests/ui/tokens.test.ts.
+   Dark comes first and also covers a page with no theme set. */
+:root,
+[data-theme="dark"] {
+  --page: #181b1d;
+  --card: #252a2c;
+  --card-low: #1f2325;
+  --well: #141718;
+  --ink: #f3f1ec;
+  --ink-muted: #b0b5b6;
+  --line: #f3f1ec1c;
+  --field-line: #6f777b;
+  --accent: #f0b56b;
+  --accent-edge: #dfa052;
+  --on-accent: #291a05;
+  --accent-text: #f3c284;
+  --accent-soft: #41372a;
+  --viz: #f0b56b;
+  --tile: #343c40;
+  --tile-edge: #282f32;
+  --on-tile: #f6f3ed;
+  --tile-viz: #f0a64f;
+  --danger: #ff9d8f;
+  --danger-soft: #472a28;
+  --warning: #f0c873;
+  --warning-soft: #40351f;
+}
+
+[data-theme="light"] {
+  --page: #e6e6e3;
+  --card: #f2f2ef;
+  --card-low: #ebebe8;
+  --well: #dededa;
+  --ink: #1f2427;
+  --ink-muted: #50575a;
+  --line: #1f24271c;
+  --field-line: #767c7f;
+  --accent: #23292d;
+  --accent-edge: #171b1e;
+  --on-accent: #ffffff;
+  --accent-text: #824506;
+  --accent-soft: #ecdcc4;
+  --viz: #b4640f;
+  --tile: #23292d;
+  --tile-edge: #171b1e;
+  --on-tile: #f6f3ed;
+  --tile-viz: #f0a64f;
+  --danger: #a8322a;
+  --danger-soft: #f0d9d5;
+  --warning: #6d4b00;
+  --warning-soft: #efe2c4;
+}
