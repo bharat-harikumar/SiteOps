@@ -1,0 +1,22 @@
+// Which Cache Storage caches hold one signed-in user's data. Shared by the
+// service worker (app/sw.ts: cleared when a different user signs in) and the
+// page (app/providers.tsx: cleared on sign-out). No imports, worker-safe.
+
+export const API_CACHE = "siteops-api-v1";
+export const PAGE_CACHE = "siteops-pages-v1";
+
+// Our own caches plus the @serwist/next defaultCache ones that can hold a
+// rendered page, an RSC payload or an API answer for whoever was signed in.
+// Static assets (JS, CSS, fonts, images) are the same for everyone and stay.
+export const USER_DATA_CACHES: readonly string[] = [
+  API_CACHE,
+  PAGE_CACHE,
+  "pages",
+  "pages-rsc",
+  "pages-rsc-prefetch",
+  "apis",
+  "others",
+  "next-data",
+];
+
+export const ANONYMOUS_USER = "anon";
