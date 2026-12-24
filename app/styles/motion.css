@@ -75,6 +75,22 @@
   }
 }
 
+@layer components {
+  .page-enter {
+    animation: fade-in 120ms var(--ease-out);
+  }
+
+  /* While someone types on a phone the dock would sit on top of the keyboard. */
+  @media (pointer: coarse) and (max-width: 1023px) {
+    body:has(
+        :is(textarea, input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [aria-hidden])):focus
+      )
+      .app-nav {
+      display: none;
+    }
+  }
+}
+
 @keyframes fade-in {
   from {
     opacity: 0;

@@ -20,10 +20,13 @@ export default function AppShell({
       // Hide-values blur applies only inside this scope, so a supervisor never
       // inherits an admin's per-device demo setting (lib/ui/privacy.ts).
       data-privacy-scope={role === 'Admin' ? '' : undefined}
-      className="flex flex-col min-h-dvh bg-[#020617] pl-[var(--sal)] pr-[var(--sar)]"
+      className="flex min-h-dvh flex-col pl-(--sal) pr-(--sar) lg:pl-24"
     >
       <AppHeader role={role} email={email} initialUnread={initialUnread} />
-      <main className="flex-1 pb-24 pt-[calc(env(safe-area-inset-top)+5.25rem)] px-4 max-w-7xl mx-auto w-full">
+      <main
+        // Room for the fixed header above and, on phones, the dock below.
+        className="mx-auto w-full max-w-7xl flex-1 px-5 pb-[calc(env(safe-area-inset-bottom)+7.5rem)] pt-[calc(env(safe-area-inset-top)+4.75rem)] lg:px-8 lg:pb-10"
+      >
         {children}
       </main>
       <AppFooterNav role={role} />

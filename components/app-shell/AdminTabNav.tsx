@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { motion } from 'motion/react';
+import { useEffect, useRef } from 'react';
 import { CheckCircle, Users, Receipt, BarChart3, Radio, ListTree, Database } from 'lucide-react';
 
 const tabs = [
@@ -17,41 +17,29 @@ const tabs = [
 
 export function AdminTabNav() {
   const pathname = usePathname();
+  const activeRef = useRef<HTMLAnchorElement>(null);
+
+  // Seven tabs do not fit a phone, so bring the open one into sight.
+  useEffect(() => {
+    activeRef.current?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }, [pathname]);
 
   return (
-    <nav className="mb-4 flex gap-1 overflow-x-auto scrollbar-none rounded-xl bg-slate-900/80 p-1 border border-white/10 shadow-xs">
+    <nav aria-label="Admin sections" className="sunken scrollbar-none mb-5 flex gap-1 overflow-x-auto rounded-control p-1">
       {tabs.map((tab) => {
         const active = pathname.startsWith(tab.href);
         return (
           <Link
             key={tab.href}
+            ref={active ? activeRef : undefined}
             href={tab.href}
-            className={[
-              'relative flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold transition duration-200 select-none cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-blue-500/50',
-              active ? '' : 'hover:bg-white/5 active:bg-white/10',
-            ].join(' ')}
+            aria-current={active ? 'page' : undefined}
+            className={`pressable inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-md px-3.5 text-sm ${
+              active ? 'raised-sm font-semibold text-ink' : 'text-ink-muted hover:text-ink'
+            }`}
           >
-            {active && (
-              <motion.div
-                layoutId="active-admin-tab"
-                className="absolute inset-0 rounded-lg bg-blue-600/20 border border-blue-500/40 shadow-xs"
-                transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-              />
-            )}
-            <span
-              className={[
-                'relative z-10 flex items-center gap-1.5 transition-colors duration-200',
-                active ? 'text-blue-400 font-semibold' : 'text-slate-400 hover:text-slate-200',
-              ].join(' ')}
-            >
-              <tab.icon
-                className={[
-                  'h-3.5 w-3.5 shrink-0 transition-transform duration-200',
-                  active ? 'scale-105' : '',
-                ].join(' ')}
-              />
-              {tab.label}
-            </span>
+            <tab.icon className="size-4.5 shrink-0" strokeWidth={1.7} aria-hidden />
+            {tab.label}
           </Link>
         );
       })}

@@ -46,12 +46,12 @@ export function Button({
   );
 }
 
-/** A button that is only an icon. `badge` adds a dot; say what it means in `label`. */
+/** A button that is only an icon. `badge` is a count on its corner; say it in `label` too. */
 export function IconButton({
   label,
   icon: Icon,
   tone = "default",
-  badge = false,
+  badge = 0,
   type = "button",
   className = "",
   ...props
@@ -59,7 +59,7 @@ export function IconButton({
   label: string;
   icon: LucideIcon;
   tone?: "default" | "danger";
-  badge?: boolean;
+  badge?: number;
 }) {
   return (
     <button
@@ -69,7 +69,14 @@ export function IconButton({
       {...props}
     >
       <Icon className="size-5" strokeWidth={1.7} aria-hidden />
-      {badge && <span className="absolute right-2.5 top-2.5 size-2 rounded-full bg-danger" aria-hidden />}
+      {badge > 0 && (
+        <span
+          className="solid num absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full px-1 text-xs font-semibold leading-none"
+          aria-hidden
+        >
+          {badge > 99 ? "99+" : badge}
+        </span>
+      )}
     </button>
   );
 }
