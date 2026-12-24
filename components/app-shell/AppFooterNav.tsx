@@ -32,7 +32,7 @@ export function AppFooterNav({ role }: { role: Role }) {
   return (
     <nav
       aria-label="Primary app nav"
-      className="app-nav dock fixed inset-x-4 bottom-[max(0.75rem,calc(env(safe-area-inset-bottom)-0.5rem))] z-50 mx-auto flex h-18.5 max-w-md items-center rounded-[calc(var(--radius-card)+8px)] px-2 lg:inset-x-auto lg:inset-y-0 lg:left-0 lg:h-auto lg:w-28 lg:flex-col lg:gap-2 lg:rounded-none lg:px-4 lg:py-5.5"
+      className="app-nav dock fixed inset-x-4 bottom-[max(0.75rem,calc(env(safe-area-inset-bottom)-0.5rem))] z-50 mx-auto flex h-18.5 max-w-md items-center rounded-dock px-2 lg:inset-x-auto lg:inset-y-0 lg:left-0 lg:h-auto lg:w-28 lg:flex-col lg:gap-2 lg:rounded-none lg:px-4 lg:py-5.5"
     >
       <p className="hidden lg:-order-2 pb-2 pt-1 text-[1.0625rem] font-medium lg:block" aria-hidden>
         SiteOps

@@ -1,12 +1,11 @@
-import { PageHeading, Skeleton } from "@/components/ui/page-primitives";
+import { PageLoading } from "@/components/ui/PageLoading";
 
 export default function Loading() {
   return (
-    <div role="status" aria-busy="true" aria-label="Loading alerts" className="grid gap-row">
-      <PageHeading title="Alerts" subtitle={"\u00a0"} />
-      {[0, 1, 2, 3].map((row) => (
-        <Skeleton key={row} className="h-28" />
-      ))}
-    </div>
+    <PageLoading
+      label="Loading alerts"
+      title="Alerts"
+      main={["h-28", "h-28", "h-28", "h-28"]}
+    />
   );
 }

@@ -19,8 +19,8 @@ export function CapsuleBars({ items, label, look = "slim" }: { items: CapsuleIte
         {items.map((item) => (
           <li key={item.key} className={`grid min-w-0 flex-1 justify-items-center gap-1.75 ${item.current ? "font-semibold text-ink" : ""}`}>
             <span className="num">{item.display}</span>
-            <span className="sunken flex h-26 w-full max-w-8.5 items-end overflow-hidden rounded-[10px]" aria-hidden="true">
-              <span className={`w-full rounded-[10px] bg-(--mark) ${item.current ? "" : "opacity-50"}`} style={fill(item)} />
+            <span className="sunken flex h-26 w-full max-w-8.5 items-end overflow-hidden rounded-md" aria-hidden="true">
+              <span className={`w-full rounded-md bg-(--mark) ${item.current ? "" : "opacity-50"}`} style={fill(item)} />
             </span>
             <span>{item.label}</span>
           </li>

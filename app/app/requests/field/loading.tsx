@@ -1,16 +1,13 @@
-import { PageHeading, Skeleton } from "@/components/ui/page-primitives";
+import { PageLoading } from "@/components/ui/PageLoading";
 
 export default function Loading() {
   return (
-    <div role="status" aria-busy="true" aria-label="Loading field requests" className="cols">
-      <PageHeading title="Field requests" subtitle="New fields for the forms" />
-      <div>
-        <Skeleton className="h-41" />
-        <Skeleton className="h-41" />
-      </div>
-      <div>
-        <Skeleton className="h-100" />
-      </div>
-    </div>
+    <PageLoading
+      label="Loading field requests"
+      title="Field requests"
+      subtitle="New fields for the forms"
+      main={["h-41", "h-41"]}
+      aside={["h-100"]}
+    />
   );
 }

@@ -1,17 +1,12 @@
-import { Skeleton } from "@/components/ui/page-primitives";
+import { PageLoading } from "@/components/ui/PageLoading";
 
 export default function Loading() {
   return (
-    <div role="status" aria-busy="true" aria-label="Loading site" className="cols cols-even">
-      <div>
-        <Skeleton className="h-125" />
-      </div>
-      <div>
-        <Skeleton className="h-7 w-24" />
-        {[0, 1, 2, 3, 4].map((row) => (
-          <Skeleton key={row} className="h-17" />
-        ))}
-      </div>
-    </div>
+    <PageLoading
+      label="Loading site"
+      className="cols cols-even"
+      main={["h-125"]}
+      aside={["h-7 w-24", "h-17", "h-17", "h-17", "h-17", "h-17"]}
+    />
   );
 }

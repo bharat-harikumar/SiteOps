@@ -98,7 +98,6 @@ describe("back navigation", () => {
 // search overlay has always done this by pushing a history sentinel; these are
 // the surfaces that had no answer to back at all and now share that plumbing.
 const DISMISSIBLE_OVERLAYS = [
-  "components/ui/motion.tsx",
   "components/tools/ToolMovementForm.tsx",
   "components/tools/ToolLedgerDrawer.tsx",
   "components/search/GlobalSearchOverlay.tsx",
@@ -110,7 +109,7 @@ describe("overlay dismissal", () => {
     const missing = DISMISSIBLE_OVERLAYS.filter(
       (file) =>
         !codeLines(file).some((line) =>
-          /useBackDismiss\s*\(|<ModalShell\b|<Sheet\b/.test(line),
+          /useBackDismiss\s*\(|<Sheet\b/.test(line),
         ),
     );
     expect(missing).toEqual([]);

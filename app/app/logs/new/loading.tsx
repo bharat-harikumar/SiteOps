@@ -1,17 +1,13 @@
-import { PageHeading, Skeleton } from "@/components/ui/page-primitives";
+import { PageLoading } from "@/components/ui/PageLoading";
 
 export default function Loading() {
   return (
-    <div role="status" aria-busy="true" aria-label="Loading types" className="cols">
-      <PageHeading title="New log" subtitle="What are you logging?" />
-      <div>
-        {[0, 1, 2, 3, 4, 5].map((row) => (
-          <Skeleton key={row} className="h-17" />
-        ))}
-      </div>
-      <div>
-        <Skeleton className="h-41" />
-      </div>
-    </div>
+    <PageLoading
+      label="Loading types"
+      title="New log"
+      subtitle="What are you logging?"
+      main={["h-17", "h-17", "h-17", "h-17", "h-17", "h-17"]}
+      aside={["h-41"]}
+    />
   );
 }

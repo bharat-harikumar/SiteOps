@@ -6,12 +6,12 @@ import { confirmDialog } from "@/lib/ui/confirm";
 import { notifyError } from "@/lib/ui/toast";
 import { AlertCircle, AlertTriangle, Loader2, Trash2 } from "lucide-react";
 
-import { entryTypeFromName } from "@/components/constants/EntryTypeIcon";
 import { Button, IconButton } from "@/components/ui/Button";
 import { Field, TextArea, TextInput } from "@/components/ui/Field";
 import { ListRow } from "@/components/ui/ListRow";
 import { Sheet } from "@/components/ui/Sheet";
 import { TypeIcon } from "@/components/ui/TypeIcon";
+import { entryTypeFromName } from "./entryTypes";
 import { requestJson } from "@/lib/http/client";
 import { useDebouncedValue } from "@/lib/hooks/useDebouncedValue";
 import { Select } from "@/components/ui/Select";
@@ -53,10 +53,6 @@ type Props = {
   siteId?: string;
 };
 
-// entryTypeFromName does not know incidents.
-const typeOf = (name: string) =>
-  entryTypeFromName(name) ?? (name.toLowerCase().includes("incident") ? "incident" : null);
-
 const HINTS: Record<string, string> = {
   labour: "Who worked, and pay",
   material: "Quantity, unit, cost",
@@ -80,7 +76,7 @@ export function CategoryPicker({ initialCategories = [], onSelect, role, siteId 
 
   // The five everyday types first, in the order people think of them; then the team's own.
   const sorted = useMemo(() => {
-    const rank = (c: CategoryOption) => (ORDER.indexOf(typeOf(c.name) ?? "") + ORDER.length + 1) % (ORDER.length + 1);
+    const rank = (c: CategoryOption) => (ORDER.indexOf(entryTypeFromName(c.name) ?? "") + ORDER.length + 1) % (ORDER.length + 1);
     return [...catalog].sort((a, b) => rank(a) - rank(b));
   }, [catalog]);
 
@@ -213,7 +209,7 @@ export function CategoryPicker({ initialCategories = [], onSelect, role, siteId 
         {sorted.map((c) => {
           // Lets "Machinery/Equipment" break at the slash on a narrow phone.
           const title = c.name.split("/").flatMap((part, i) => (i ? ["/", <wbr key={i} />, part] : [part]));
-          const type = typeOf(c.name);
+          const type = entryTypeFromName(c.name);
           return (
             <li key={c.categoryId}>
               {removing ? (

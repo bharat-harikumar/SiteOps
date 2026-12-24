@@ -1,20 +1,14 @@
-import { PageHeading, Skeleton } from "@/components/ui/page-primitives";
+import { PageLoading } from "@/components/ui/PageLoading";
 
 export default function Loading() {
   return (
-    <>
-      <PageHeading title="Profile" subtitle="Your account" />
-      <div role="status" aria-busy="true" aria-label="Loading your profile" className="cols cols-even">
-        <div>
-          <Skeleton className="h-23" />
-          <Skeleton className="h-108" />
-        </div>
-        <div>
-          <Skeleton className="h-27" />
-          <Skeleton className="h-17" />
-          <Skeleton className="h-17" />
-        </div>
-      </div>
-    </>
+    <PageLoading
+      label="Loading your profile"
+      title="Profile"
+      subtitle="Your account"
+      className="cols cols-even"
+      main={["h-23", "h-108"]}
+      aside={["h-27", "h-17", "h-17"]}
+    />
   );
 }

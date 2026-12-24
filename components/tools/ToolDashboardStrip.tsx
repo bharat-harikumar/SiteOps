@@ -16,7 +16,7 @@ export function ToolDashboardStrip() {
     <Tile>
       <p className="num text-[2.75rem] font-medium leading-none tracking-tight">{totalQuantity.toLocaleString("en-IN")}</p>
       <h2 className="mb-4.5 mt-1.75 text-sm opacity-85">Items in total</h2>
-      <div className="track h-3.5 overflow-hidden rounded-[5px]" aria-hidden="true">
+      <div className="track h-3.5 overflow-hidden rounded-bar" aria-hidden="true">
         <div className="h-full bg-(--mark)" style={{ width: `${share}%` }} />
       </div>
       <p className="mt-3 flex items-baseline justify-between gap-3">

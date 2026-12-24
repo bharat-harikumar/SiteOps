@@ -24,6 +24,11 @@
   --color-warning-soft: var(--warning-soft);
   --color-knob: var(--knob);
 
+  --radius-bar: 5px;
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-dock: 28px;
   --radius-card: 20px;
   --radius-row: 17px;
   --radius-control: 15px;

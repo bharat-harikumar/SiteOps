@@ -9,7 +9,7 @@ const SHARES = ["share-0", "share-1", "share-2", "share-3"];
 export function StackBar({ parts, label, slim = false }: { parts: StackPart[]; label: string; slim?: boolean }) {
   const total = parts.reduce((sum, part) => sum + part.value, 0);
   return (
-    <div role="img" aria-label={label} className={`flex gap-0.5 overflow-hidden rounded-[5px] ${slim ? "h-2.5" : "h-4"}`}>
+    <div role="img" aria-label={label} className={`flex gap-0.5 overflow-hidden rounded-bar ${slim ? "h-2.5" : "h-4"}`}>
       {parts.map(
         (part, index) =>
           part.value > 0 && (
@@ -26,7 +26,7 @@ export function StackKey({ parts }: { parts: { key: string; label: string; displ
     <ul className="grid grid-cols-2 gap-x-4 gap-y-2.25 text-sm">
       {parts.map((part, index) => (
         <li key={part.key} className="flex min-w-0 items-center gap-1.75 text-ink-muted">
-          <span className={`size-2.5 shrink-0 rounded-[3px] ${SHARES[index % 4]}`} aria-hidden="true" />
+          <span className={`size-2.5 shrink-0 rounded-xs ${SHARES[index % 4]}`} aria-hidden="true" />
           {part.label}
           <span className="num ml-auto font-medium text-ink">{part.display}</span>
         </li>

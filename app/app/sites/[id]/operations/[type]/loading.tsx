@@ -1,14 +1,12 @@
-import { PageHeading, Skeleton } from "@/components/ui/page-primitives";
+import { PageLoading } from "@/components/ui/PageLoading";
 
 export default function Loading() {
   return (
-    <div role="status" aria-busy="true" aria-label="Loading entries" className="mx-auto grid max-w-3xl gap-card">
-      <PageHeading title="Entries" subtitle={"\u00a0"} />
-      <Skeleton className="h-13" />
-      <Skeleton className="h-13" />
-      {[0, 1, 2, 3, 4].map((row) => (
-        <Skeleton key={row} className="h-17" />
-      ))}
-    </div>
+    <PageLoading
+      label="Loading entries"
+      title="Entries"
+      className="mx-auto grid max-w-3xl gap-card"
+      main={["h-13", "h-13", "h-17", "h-17", "h-17", "h-17", "h-17"]}
+    />
   );
 }
