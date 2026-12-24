@@ -6,6 +6,8 @@ import { ApiUnavailableBanner } from '@/components/ui/ApiUnavailableBanner';
 import { requestJson, type ClientResult } from '@/lib/http/client';
 import { toastClientError, toastSuccess } from '@/lib/ui/toast';
 
+import { Queue, ReviewButtons, ReviewCard } from './ReviewCard';
+
 export type Transfer = {
   id: number;
   transferId: string;
@@ -65,54 +67,25 @@ export function TransferApprovals({ initialTransfers }: { initialTransfers: Tran
   }
 
   return (
-    <div className="card-standard p-4">
-      <h3 className="text-lg font-semibold text-slate-100">Transfer requests</h3>
-
+    <Queue title="Transfer requests" empty={result?.ok && optimistic.length === 0 ? 'No transfer requests' : null}>
       {result && !result.ok && result.kind === 'endpoint_unavailable' ? (
-        <div className="mt-3">
-          <ApiUnavailableBanner endpoint={result.endpoint} method={result.method} />
-        </div>
+        <ApiUnavailableBanner endpoint={result.endpoint} method={result.method} />
       ) : null}
 
-      <div className="mt-4 grid gap-3">
-        {result?.ok ? optimistic.map((transfer) => (
-          <article key={transfer.transferId} className="rounded-2xl border border-white/5 bg-slate-900/40 px-4 py-4">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <div className="text-base font-semibold text-slate-100">{transfer.resourceType} Transfer</div>
-                <div className="text-sm text-slate-400">{transfer.fromSiteId} → {transfer.toSiteId}</div>
-              </div>
-              <span className="badge-sky">{transfer.status}</span>
-            </div>
-            <p className="mt-3 text-sm font-medium text-slate-200">
+      {result?.ok ? optimistic.map((transfer) => (
+        <ReviewCard key={transfer.transferId} title={`${transfer.resourceType} Transfer`} subtitle={`${transfer.fromSiteId} → ${transfer.toSiteId}`} status={transfer.status}>
+          <p>
               Qty: {transfer.quantity}{transfer.remarks ? ` • ${transfer.remarks}` : ''}
             </p>
-            {transfer.status === 'Pending' ? (
-              <div className="mt-4 flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  disabled={pendingId === transfer.transferId}
-                  onClick={() => review(transfer.transferId, 'Approved')}
-                  className="btn-primary min-h-11 px-5"
-                >
-                  Approve
-                </button>
-                <button
-                  type="button"
-                  disabled={pendingId === transfer.transferId}
-                  onClick={() => review(transfer.transferId, 'Declined')}
-                  className="btn-secondary min-h-11 px-5 disabled:opacity-50"
-                >
-                  Decline
-                </button>
-              </div>
-            ) : null}
-          </article>
-        )) : null}
-        {result?.ok && optimistic.length === 0 ? (
-          <p className="text-sm text-slate-400">No transfer requests</p>
-        ) : null}
-      </div>
-    </div>
+          {transfer.status === 'Pending' ? (
+            <ReviewButtons
+              saving={pendingId === transfer.transferId}
+              onApprove={() => review(transfer.transferId, 'Approved')}
+              onDecline={() => review(transfer.transferId, 'Declined')}
+            />
+          ) : null}
+        </ReviewCard>
+      )) : null}
+    </Queue>
   );
 }

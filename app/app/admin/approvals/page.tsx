@@ -1,6 +1,7 @@
 import { headers } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 
+import { PageHeading, PageStack } from '@/components/ui/page-primitives';
 import { can } from '@/lib/auth/capabilities';
 import { safeGetSessionFromHeaders } from '@/lib/auth/session';
 import { listFieldRequests } from '@/lib/db/queries/fieldRequests';
@@ -35,20 +36,17 @@ export default async function AdminApprovalsPage() {
   ]);
 
   return (
-    <div className="flex flex-col gap-4">
-      <header className="card-standard p-4">
-        <h2 className="text-lg font-semibold text-white">Review Queues</h2>
-        <p className="text-sm text-slate-400">
-          Resource requests, field requests, transfer requests, and duplicate category reviews.
-        </p>
-      </header>
+    <PageStack>
+      <PageHeading
+        title="Review Queues"
+        subtitle="Resource requests, field requests, transfer requests, and duplicate category reviews."
+      />
 
-      <FieldRequests initialRequests={initialField} />
-
-      <section className="grid gap-4">
+      <div className="grid gap-card lg:grid-cols-2 lg:items-start">
+        <FieldRequests initialRequests={initialField} />
         <ResourceRequests initialRequests={initialResource} />
         <TransferApprovals initialTransfers={initialTransfers} />
-      </section>
-    </div>
+      </div>
+    </PageStack>
   );
 }

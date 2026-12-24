@@ -5,7 +5,10 @@ import { useEffect, useMemo, useOptimistic, useState } from 'react';
 import { ApiUnavailableBanner } from '@/components/ui/ApiUnavailableBanner';
 import { requestJson, type ClientResult } from '@/lib/http/client';
 import { toastClientError, toastSuccess } from '@/lib/ui/toast';
+import { Field } from '@/components/ui/Field';
 import { Select } from "@/components/ui/Select";
+
+import { Queue, ReviewButtons, ReviewCard } from './ReviewCard';
 
 export type FieldRequest = {
   id: number;
@@ -120,28 +123,31 @@ export function FieldRequests({ initialRequests }: { initialRequests: FieldReque
   return (
     <>
       {result && !result.ok && result.kind === 'endpoint_unavailable' ? (
-        <ApiUnavailableBanner endpoint={result.endpoint} method={result.method} />
+        <div className="lg:col-span-2">
+          <ApiUnavailableBanner endpoint={result.endpoint} method={result.method} />
+        </div>
       ) : null}
 
-      <section className="card-standard p-4">
-        <h3 className="text-lg font-semibold text-slate-100">Category/Subcategory Duplicate Reviews</h3>
-        <div className="mt-3 grid gap-3">
-          {reviewRequests.map((request) => {
-            const isSub = request.proposedName.startsWith('[Subcategory Review]');
-            const selectedCategory = mergeCategory[request.fieldRequestId] ?? '';
-            const subs = selectedCategory ? (subcategoryMap[selectedCategory] ?? []) : [];
-            return (
-              <article key={request.fieldRequestId} className="rounded-2xl border border-white/5 bg-slate-900/40 px-4 py-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <div className="text-base font-semibold text-slate-100">{request.proposedName}</div>
-                    <div className="text-sm text-slate-400">Site {request.siteId}</div>
-                  </div>
-                  <span className="badge-sky">{request.status}</span>
-                </div>
-                {request.status === 'Pending' ? (
-                  <div className="mt-3 grid gap-2">
+      <Queue
+        title="Category/Subcategory Duplicate Reviews"
+        empty={reviewRequests.length === 0 ? 'No duplicate review requests' : null}
+      >
+        {reviewRequests.map((request) => {
+          const isSub = request.proposedName.startsWith('[Subcategory Review]');
+          const selectedCategory = mergeCategory[request.fieldRequestId] ?? '';
+          const subs = selectedCategory ? (subcategoryMap[selectedCategory] ?? []) : [];
+          return (
+            <ReviewCard
+              key={request.fieldRequestId}
+              title={request.proposedName}
+              subtitle={`Site ${request.siteId}`}
+              status={request.status}
+            >
+              {request.status === 'Pending' ? (
+                <>
+                  <Field id={`merge-category-${request.fieldRequestId}`} label="Merge category">
                     <Select
+                      id={`merge-category-${request.fieldRequestId}`}
                       value={selectedCategory}
                       onChange={(value) => setMergeCategory((prev) => ({ ...prev, [request.fieldRequestId]: value }))}
                       aria-label="Merge category"
@@ -152,8 +158,11 @@ export function FieldRequests({ initialRequests }: { initialRequests: FieldReque
                           : []),
                       ]}
                     />
-                    {isSub ? (
+                  </Field>
+                  {isSub ? (
+                    <Field id={`merge-subcategory-${request.fieldRequestId}`} label="Merge subcategory">
                       <Select
+                        id={`merge-subcategory-${request.fieldRequestId}`}
                         value={mergeSubcategory[request.fieldRequestId] ?? ''}
                         onChange={(value) => setMergeSubcategory((prev) => ({ ...prev, [request.fieldRequestId]: value }))}
                         aria-label="Merge subcategory"
@@ -162,81 +171,45 @@ export function FieldRequests({ initialRequests }: { initialRequests: FieldReque
                           ...subs.map((sub) => ({ value: sub.subcategoryId, label: sub.name })),
                         ]}
                       />
-                    ) : null}
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        disabled={pendingId === request.fieldRequestId}
-                        onClick={() => review(request.fieldRequestId, 'Approved')}
-                        className="btn-primary min-h-11 px-5"
-                      >
-                        Approve
-                      </button>
-                      <button
-                        type="button"
-                        disabled={pendingId === request.fieldRequestId}
-                        onClick={() => review(request.fieldRequestId, 'Declined', {
-                          mergeTargetCategoryId: mergeCategory[request.fieldRequestId],
-                          mergeTargetSubcategoryId: isSub ? mergeSubcategory[request.fieldRequestId] : undefined,
-                        })}
-                        className="btn-secondary min-h-11 px-5 disabled:opacity-50"
-                      >
-                        Decline + Merge
-                      </button>
-                    </div>
-                  </div>
-                ) : null}
-              </article>
-            );
-          })}
-          {reviewRequests.length === 0 ? (
-            <p className="text-sm text-slate-400">No duplicate review requests</p>
-          ) : null}
-        </div>
-      </section>
-
-      <div className="card-standard p-4">
-        <h3 className="text-lg font-semibold text-slate-100">Field requests</h3>
-        <div className="mt-4 grid gap-3">
-          {normalRequests.map((request) => (
-            <article key={request.fieldRequestId} className="rounded-2xl border border-white/5 bg-slate-900/40 px-4 py-4">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <div className="text-base font-semibold text-slate-100">{request.proposedName}</div>
-                  <div className="text-sm text-slate-400">Site {request.siteId}</div>
-                </div>
-                <span className="badge-sky">{request.status}</span>
-              </div>
-              <div className="mt-3 text-sm font-medium text-slate-400">
-                Type: {request.fieldType} • Category: {request.categoryId}
-              </div>
-              {request.status === 'Pending' ? (
-                <div className="mt-4 flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    disabled={pendingId === request.fieldRequestId}
-                    onClick={() => review(request.fieldRequestId, 'Approved')}
-                    className="btn-primary min-h-11 px-5"
-                  >
-                    Approve
-                  </button>
-                  <button
-                    type="button"
-                    disabled={pendingId === request.fieldRequestId}
-                    onClick={() => review(request.fieldRequestId, 'Declined')}
-                    className="btn-secondary min-h-11 px-5 disabled:opacity-50"
-                  >
-                    Decline
-                  </button>
-                </div>
+                    </Field>
+                  ) : null}
+                  <ReviewButtons
+                    saving={pendingId === request.fieldRequestId}
+                    onApprove={() => review(request.fieldRequestId, 'Approved')}
+                    onDecline={() => review(request.fieldRequestId, 'Declined', {
+                      mergeTargetCategoryId: mergeCategory[request.fieldRequestId],
+                      mergeTargetSubcategoryId: isSub ? mergeSubcategory[request.fieldRequestId] : undefined,
+                    })}
+                    declineLabel="Decline + Merge"
+                  />
+                </>
               ) : null}
-            </article>
-          ))}
-          {normalRequests.length === 0 ? (
-            <p className="text-sm text-slate-400">No field requests</p>
-          ) : null}
-        </div>
-      </div>
+            </ReviewCard>
+          );
+        })}
+      </Queue>
+
+      <Queue title="Field requests" empty={normalRequests.length === 0 ? 'No field requests' : null}>
+        {normalRequests.map((request) => (
+          <ReviewCard
+            key={request.fieldRequestId}
+            title={request.proposedName}
+            subtitle={`Site ${request.siteId}`}
+            status={request.status}
+          >
+            <p className="text-sm text-ink-muted">
+              Type: {request.fieldType} • Category: {request.categoryId}
+            </p>
+            {request.status === 'Pending' ? (
+              <ReviewButtons
+                saving={pendingId === request.fieldRequestId}
+                onApprove={() => review(request.fieldRequestId, 'Approved')}
+                onDecline={() => review(request.fieldRequestId, 'Declined')}
+              />
+            ) : null}
+          </ReviewCard>
+        ))}
+      </Queue>
     </>
   );
 }

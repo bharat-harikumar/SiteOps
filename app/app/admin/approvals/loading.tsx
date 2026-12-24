@@ -1,14 +1,14 @@
-import { PageStack } from "@/components/ui/page-primitives";
+import { PageStack, Skeleton } from "@/components/ui/page-primitives";
 
 export default function Loading() {
   return (
     <PageStack>
-      <section className="h-24 animate-pulse rounded-2xl bg-surface-container-low" />
-      <section className="space-y-3">
-        <div className="h-32 animate-pulse rounded-2xl bg-surface-container-low" />
-        <div className="h-32 animate-pulse rounded-2xl bg-surface-container-low" />
-        <div className="h-32 animate-pulse rounded-2xl bg-surface-container-low" />
-      </section>
+      <Skeleton className="h-20" />
+      <div className="grid gap-card lg:grid-cols-2 lg:items-start">
+        {Array.from({ length: 4 }, (_, i) => (
+          <Skeleton key={i} className="h-44" />
+        ))}
+      </div>
     </PageStack>
   );
 }
