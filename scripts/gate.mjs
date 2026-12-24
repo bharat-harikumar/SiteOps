@@ -1,28 +1,15 @@
 // `npm run gate`: every check a change must pass, run at the same time.
 // `npm run gate:build`: production build plus the size budget.
+// `npm run gate:browser [playwright args]`: browser checks against that build.
+// Needs SITEOPS_SCRATCH_DB_URL; see docs/testing-tools.md.
 import { spawn } from "node:child_process";
 import fs from "node:fs";
-import { parseEnv } from "node:util";
 import { isProtected } from "./lib/frontendOnly.mjs";
+import { localEnv } from "./lib/localEnv.mjs";
 
 process.chdir(new URL("..", import.meta.url).pathname);
 
-// .env.local holds production settings. Next and dotenv both leave a variable
-// alone when it is already set, so set every name those files define to a dead
-// local value. Taking the names from the files covers secrets added later.
-const env = { ...process.env };
-for (const file of fs.readdirSync(".").filter((name) => /^\.env(\.|$)/.test(name) && name !== ".env.example")) {
-  for (const name of Object.keys(parseEnv(fs.readFileSync(file, "utf8")))) env[name] = "local-test-only";
-}
-Object.assign(env, {
-  DATABASE_URL: "postgres://x:x@127.0.0.1:1/x",
-  DIRECT_URL: "postgres://x:x@127.0.0.1:1/x",
-  NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:55440",
-  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "local-test-only",
-  UPSTASH_REDIS_REST_URL: "http://127.0.0.1:55441",
-  UPSTASH_REDIS_REST_TOKEN: "local-test-only",
-  NEXT_PUBLIC_POSTHOG_HOST: "http://127.0.0.1:1",
-});
+const env = { ...process.env, ...localEnv() };
 
 const running = new Set();
 let interrupted = false;
@@ -100,27 +87,54 @@ async function whitespace() {
   return base.ok ? run("git", ["diff", "--check", base.stdout.trim()]) : base;
 }
 
-async function build() {
-  // Every build rewrites these tracked files; neither may end up in a commit.
+// Every build rewrites these tracked files; neither may end up in a commit.
+async function keepingTracked(work) {
   const originals = ["public/sw.js", "next-env.d.ts"].map((file) => [file, fs.readFileSync(file)]);
   try {
+    return await work();
+  } finally {
+    for (const [file, content] of originals) fs.writeFileSync(file, content);
+  }
+}
+
+// The worker lists the files of one build, so the browser checks need this one.
+const BUILT_WORKER = ".next/built-sw.js";
+
+function build() {
+  return keepingTracked(async () => {
     const built = await check("build", () => run("npm", ["run", "build"]));
     if (!built) return [false];
+    fs.copyFileSync("public/sw.js", BUILT_WORKER);
     return [
       await check("size budget", async () => {
         const result = await run(process.execPath, ["scripts/bundle-size.mjs"]);
         return { ...result, note: `\n${result.stdout}` };
       }),
     ];
-  } finally {
-    for (const [file, content] of originals) fs.writeFileSync(file, content);
-  }
+  });
 }
 
+function browser(args) {
+  return keepingTracked(async () => {
+    fs.copyFileSync(BUILT_WORKER, "public/sw.js");
+    env.SITEOPS_TOOLS_PRODUCTION = "1";
+    return [
+      await check("browser", async () => {
+        const result = await run("npx", ["playwright", "test", "--config=e2e/tools.config.ts", ...args]);
+        const totals = result.output.match(/^\s+\d+ (passed|failed|skipped).*$/gm);
+        return { ...result, note: totals?.map((line) => line.trim()).join(", ") };
+      }),
+    ];
+  });
+}
+
+const [mode, ...args] = process.argv.slice(2);
 const results =
-  process.argv[2] === "build"
+  mode === "build"
     ? await build()
-    : await Promise.all([
+    : mode === "browser"
+      ? await browser(args)
+      : await Promise.all([
         check("lint", () => run("npm", ["run", "lint"])),
         ...[1, 2, 3].map((shard) => check(`tests ${shard}/3`, () => tests(shard))),
         check("frontend only", frontendOnly),

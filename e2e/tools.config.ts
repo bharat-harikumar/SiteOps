@@ -1,6 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
 import { fileURLToPath } from "node:url";
 import { isDisposableTestDatabase } from "../lib/db/testDatabaseSafety";
+import { localEnv } from "../scripts/lib/localEnv.mjs";
+process.chdir(fileURLToPath(new URL("..", import.meta.url)));
 const cwd = fileURLToPath(new URL("..", import.meta.url));
 const production = process.env.SITEOPS_TOOLS_PRODUCTION === "1";
 const database = process.env.SITEOPS_SCRATCH_DB_URL;
@@ -15,10 +17,11 @@ if (!isDisposableTestDatabase(database))
 export default defineConfig({
   testDir: ".",
   testMatch: production
-    ? ["tools-pwa.spec.ts", "pwa-resilience.spec.ts"]
+    ? ["tools-pwa.spec.ts", "pwa-resilience.spec.ts", "screens.spec.ts"]
     : "tools-inventory.spec.ts",
   fullyParallel: false,
-  workers: 1,
+  // The dev server compiles pages on demand and cannot serve several at once.
+  workers: production ? 4 : 1,
   timeout: 60000,
   outputDir: "/tmp/siteops-tools-browser-results",
   reporter: "list",
@@ -40,13 +43,8 @@ export default defineConfig({
       reuseExistingServer: false,
       timeout: 120000,
       env: {
-        DATABASE_URL: database,
-        DIRECT_URL: database,
-        NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:55440",
-        NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "local-test-only",
+        ...localEnv(database),
         SITEOPS_TOOLS_E2E: "1",
-        UPSTASH_REDIS_REST_URL: "http://127.0.0.1:55441",
-        UPSTASH_REDIS_REST_TOKEN: "local-test-only",
       },
     },
   ],

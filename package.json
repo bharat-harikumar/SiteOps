@@ -22,6 +22,7 @@
     "test:e2e:ui": "playwright test --ui",
     "gate": "node scripts/gate.mjs",
     "gate:build": "node scripts/gate.mjs build",
+    "gate:browser": "node scripts/gate.mjs browser",
     "audit:ci": "npm audit --omit=dev --audit-level=high"
   },
   "overrides": {
