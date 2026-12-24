@@ -23,7 +23,7 @@ import {
   ANONYMOUS_USER,
   API_CACHE,
   PAGE_CACHE,
-  USER_DATA_CACHES,
+  clearUserData,
 } from "../lib/pwa/userCaches";
 
 declare global {
@@ -96,7 +96,7 @@ async function applyUserSwitch(nextUserId: string) {
   const stored = await cache.match(USER_META_KEY);
   const previous = stored ? await stored.text() : null; // null: unknown owner
   if (previous === nextUserId) return;
-  await Promise.all(USER_DATA_CACHES.map((name) => caches.delete(name)));
+  await clearUserData();
   await cache.put(USER_META_KEY, new Response(nextUserId));
 }
 

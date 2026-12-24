@@ -39,7 +39,7 @@ test("a different user signing in clears the previous user's cached pages and da
   await installWorker(page);
   const seed = () =>
     page.evaluate(async () => {
-      for (const name of ["siteops-pages-v1", "pages-rsc", "apis", "siteops-api-v1", "static-js-assets"]) {
+      for (const name of ["siteops-pages-v1", "siteops-pages-v2", "pages-rsc", "apis", "siteops-api-v1", "static-js-assets"]) {
         const cache = await caches.open(name);
         await cache.put(new URL("/seed-" + name, location.origin), new Response("x"));
       }
@@ -47,7 +47,7 @@ test("a different user signing in clears the previous user's cached pages and da
   const present = () =>
     page.evaluate(async () => {
       const out: Record<string, boolean> = {};
-      for (const name of ["siteops-pages-v1", "pages-rsc", "apis", "siteops-api-v1", "static-js-assets"]) {
+      for (const name of ["siteops-pages-v1", "siteops-pages-v2", "pages-rsc", "apis", "siteops-api-v1", "static-js-assets"]) {
         out[name] = Boolean(await (await caches.open(name)).match(new URL("/seed-" + name, location.origin)));
       }
       return out;
@@ -63,12 +63,12 @@ test("a different user signing in clears the previous user's cached pages and da
   await seed();
   await authChanged("user-a"); // same user again (token refresh, page reload)
   expect(await present()).toEqual({
-    "siteops-pages-v1": true, "pages-rsc": true, apis: true, "siteops-api-v1": true, "static-js-assets": true,
+    "siteops-pages-v1": true, "siteops-pages-v2": true, "pages-rsc": true, apis: true, "siteops-api-v1": true, "static-js-assets": true,
   });
 
   await authChanged("user-b"); // someone else on the same phone
   expect(await present()).toEqual({
-    "siteops-pages-v1": false, "pages-rsc": false, apis: false, "siteops-api-v1": false,
+    "siteops-pages-v1": false, "siteops-pages-v2": false, "pages-rsc": false, apis: false, "siteops-api-v1": false,
     "static-js-assets": true, // shared assets stay
   });
 

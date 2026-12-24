@@ -19,4 +19,15 @@ export const USER_DATA_CACHES: readonly string[] = [
   "next-data",
 ];
 
+// Our own two by any version, not only today's: if a release is rolled back, the
+// older code must still clear what the newer one stored.
+export function isUserDataCache(name: string): boolean {
+  return USER_DATA_CACHES.includes(name) || /^siteops-(pages|api)-v\d+$/.test(name);
+}
+
+export async function clearUserData(): Promise<void> {
+  const names = await caches.keys();
+  await Promise.all(names.filter(isUserDataCache).map((name) => caches.delete(name)));
+}
+
 export const ANONYMOUS_USER = "anon";
