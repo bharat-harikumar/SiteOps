@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from 'react';
 import { useNavRouter } from '@/lib/nav/useNavRouter';
-import { ArrowRightLeft, MapPin, Truck, Package, Users, AlertCircle, Loader2 } from 'lucide-react';
+import { AlertCircle, Truck } from 'lucide-react';
 import { toast } from 'sonner';
 import { notifyError } from '@/lib/ui/toast';
 
@@ -12,7 +12,13 @@ import { createIdempotencyKeys, IDEMPOTENCY_HEADER } from '@/lib/http/idempotenc
 import { useCatalogNames } from '@/lib/catalog/useCatalogNames';
 import { filterToAllowedCanonical } from '@/lib/catalog/selectors';
 import { labourDefaultTypes, materialDefaultTypes } from '@/lib/validation/schemas';
-import { Select } from "@/components/ui/Select";
+import { Button } from '@/components/ui/Button';
+import { CountInput } from '@/components/ui/CountInput';
+import { Field, TextInput } from '@/components/ui/Field';
+import { PageHeading, PageStack } from '@/components/ui/page-primitives';
+import { Segmented } from '@/components/ui/Segmented';
+import { Select } from '@/components/ui/Select';
+import { Card } from '@/components/ui/Surface';
 
 export type TransferSiteOption = {
   siteId: string;
@@ -133,91 +139,54 @@ export function TransferForm({ sites, defaultFromSiteId, onSuccess }: Props) {
   }
 
   return (
-    <div className="max-w-2xl mx-auto pt-4 pb-20 px-4">
-      <div className="mb-8">
-        <h3 className="text-xl font-semibold tracking-tight text-white">Transfer resources</h3>
-        <p className="text-sm text-slate-500 font-medium">Move labour or materials from one site to another</p>
-      </div>
+    <PageStack className="mx-auto w-full max-w-2xl">
+      <PageHeading title="Transfer resources" subtitle="Move labour or materials from one site to another" />
 
-      <form onSubmit={handleSubmit} className="space-y-6">
-        <section className="card-standard p-6 space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 relative">
-            <div className="space-y-2">
-              <label htmlFor="transfer-from-site" className="text-xs font-semibold text-slate-500 flex items-center gap-1.5 ml-1">
-                From site
-              </label>
-              <div className="relative">
-                <Select
-                  id="transfer-from-site"
-                  required
-                  value={fromSiteId}
-                  onChange={setFromSiteId}
-                  triggerClassName="pl-10"
-                  options={[
-                    { value: "", label: "Select site" },
-                    ...sites.map((s) => ({ value: s.siteId, label: s.name })),
-                  ]}
-                />
-                <MapPin className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
-              </div>
-            </div>
-
-            <div className="hidden md:flex absolute top-2/3 left-1/2 -translate-x-1/2 -translate-y-1/2 z-10 w-8 h-8 bg-blue-500 text-slate-950 rounded-full items-center justify-center shadow-lg shadow-blue-500/20 border-4 border-slate-900">
-              <ArrowRightLeft className="w-4 h-4" />
-            </div>
-
-            <div className="space-y-2">
-              <label htmlFor="transfer-to-site" className="text-xs font-semibold text-slate-500 flex items-center gap-1.5 ml-1">
-                To site
-              </label>
-              <div className="relative">
-                <Select
-                  id="transfer-to-site"
-                  required
-                  value={toSiteId}
-                  onChange={setToSiteId}
-                  triggerClassName="pl-10"
-                  options={[
-                    { value: "", label: "Select site" },
-                    ...sites.filter((s) => s.siteId !== fromSiteId).map((s) => ({ value: s.siteId, label: s.name })),
-                  ]}
-                />
-                <MapPin className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-emerald-400" />
-              </div>
-            </div>
+      <form onSubmit={handleSubmit} className="grid gap-card">
+        <Card className="grid gap-5">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field id="transfer-from-site" label="From site">
+              <Select
+                id="transfer-from-site"
+                required
+                value={fromSiteId}
+                onChange={setFromSiteId}
+                options={[
+                  { value: "", label: "Select site" },
+                  ...sites.map((s) => ({ value: s.siteId, label: s.name })),
+                ]}
+              />
+            </Field>
+            <Field id="transfer-to-site" label="To site">
+              <Select
+                id="transfer-to-site"
+                required
+                value={toSiteId}
+                onChange={setToSiteId}
+                options={[
+                  { value: "", label: "Select site" },
+                  ...sites.filter((s) => s.siteId !== fromSiteId).map((s) => ({ value: s.siteId, label: s.name })),
+                ]}
+              />
+            </Field>
           </div>
 
-          <hr className="border-white/5" />
-
-          <div className="space-y-3">
-            {/* This labels a pair of toggle buttons, not a form control, so it
-                is a group label rather than a <label htmlFor>. */}
-            <p id="transfer-resource-type" className="text-xs font-semibold text-slate-500 ml-1">Resource Type</p>
-            <div role="group" aria-labelledby="transfer-resource-type" className="grid grid-cols-2 gap-3">
-              <button
-                type="button"
-                onClick={() => setResourceType('Materials')}
-                className={`flex items-center justify-center gap-2 p-4 rounded-xl border-2 transition text-xs font-semibold ${
-                  resourceType === 'Materials' ? 'bg-blue-500/10 border-blue-500 text-blue-400' : 'bg-white/5 border-white/5 text-slate-500'
-                }`}
-              >
-                <Package className="w-5 h-5" /> Material
-              </button>
-              <button
-                type="button"
-                onClick={() => setResourceType('Labour')}
-                className={`flex items-center justify-center gap-2 p-4 rounded-xl border-2 transition text-xs font-semibold ${
-                  resourceType === 'Labour' ? 'bg-blue-500/10 border-blue-500 text-blue-400' : 'bg-white/5 border-white/5 text-slate-500'
-                }`}
-              >
-                <Users className="w-5 h-5" /> Workforce
-              </button>
-            </div>
+          <div className="grid gap-1.5">
+            {/* This names a pair of toggle buttons, not a form control. */}
+            <p className="text-sm font-medium text-ink-muted" aria-hidden="true">Resource Type</p>
+            <Segmented<ResourceType>
+              label="Resource Type"
+              value={resourceType}
+              onChange={setResourceType}
+              options={[
+                { value: 'Materials', label: 'Material' },
+                { value: 'Labour', label: 'Workforce' },
+              ]}
+            />
           </div>
 
           {resourceType === 'Labour' ? (
-            <div className="space-y-2">
-              <label htmlFor="transfer-work-type" className="text-xs font-semibold text-slate-500 ml-1">Work Type</label>
+            <Field id="transfer-work-type" label="Work Type">
               <Select
                 id="transfer-work-type"
                 value={workTypeEnum}
@@ -228,11 +197,10 @@ export function TransferForm({ sites, defaultFromSiteId, onSuccess }: Props) {
                   ...labourWorkTypes.map((v) => ({ value: v, label: v })),
                 ]}
               />
-            </div>
+            </Field>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="space-y-2">
-                <label htmlFor="transfer-material-type" className="text-xs font-semibold text-slate-500 ml-1">Material Type</label>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field id="transfer-material-type" label="Material Type">
                 <Select
                   id="transfer-material-type"
                   value={materialTypeEnum}
@@ -243,37 +211,42 @@ export function TransferForm({ sites, defaultFromSiteId, onSuccess }: Props) {
                     ...materialTypes.map((v) => ({ value: v, label: v })),
                   ]}
                 />
-              </div>
-              {/* UnitSelect renders its own label — no wrapper <label> here. */}
+              </Field>
+              {/* UnitSelect renders its own label. */}
               <UnitSelect label="Unit" value={unit} onChange={setUnit} required />
             </div>
           )}
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="space-y-2 md:col-span-1">
-              <label htmlFor="transfer-quantity" className="text-xs font-semibold text-slate-500 ml-1">Quantity</label>
-              <input id="transfer-quantity" type="number" inputMode="decimal" min="0" step="0.01" required value={quantity} onChange={(e) => setQuantity(e.target.value)} className="input-standard" />
-            </div>
-            <div className="space-y-2 md:col-span-2">
-              <label htmlFor="transfer-remarks" className="text-xs font-semibold text-slate-500 ml-1">Transfer Remarks</label>
-              <textarea id="transfer-remarks" rows={3} value={remarks} onChange={(e) => setRemarks(e.target.value)} className="input-standard min-h-[88px] resize-none" placeholder="Add loading/transport details..." />
-            </div>
-          </div>
-        </section>
+          <Field id="transfer-quantity" label="Quantity">
+            {resourceType === 'Labour' ? (
+              <CountInput
+                id="transfer-quantity"
+                label="Quantity"
+                value={quantity}
+                onChange={setQuantity}
+                rules={{ min: 0, step: 0.01, required: true }}
+                slider
+                floor={20}
+              />
+            ) : (
+              <TextInput id="transfer-quantity" type="number" inputMode="decimal" min="0" step="0.01" required value={quantity} onChange={(e) => setQuantity(e.target.value)} />
+            )}
+          </Field>
 
-        <section className="p-4 bg-emerald-500/10 border border-emerald-500/20 rounded-2xl flex items-start gap-4">
-          <AlertCircle className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
-          <p className="text-xs text-slate-400 font-medium leading-relaxed">
-            The transfer stays pending until an admin approves it
-          </p>
-        </section>
+          <Field id="transfer-remarks" label="Transfer Remarks">
+            <textarea id="transfer-remarks" rows={3} value={remarks} onChange={(e) => setRemarks(e.target.value)} className="field-box w-full resize-none px-4 py-3 text-base" placeholder="Add loading/transport details..." />
+          </Field>
+        </Card>
 
-        <div className="pt-2">
-          <button type="submit" disabled={isLoading} className="w-full btn-primary py-4">
-            {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : <><Truck className="w-5 h-5 mr-2" />Request transfer</>}
-          </button>
-        </div>
+        <p className="flex items-start gap-3 rounded-card bg-warning-soft px-4 py-3 text-sm text-warning">
+          <AlertCircle className="size-5 shrink-0" strokeWidth={1.7} aria-hidden />
+          The transfer stays pending until an admin approves it
+        </p>
+
+        <Button type="submit" icon={Truck} loading={isLoading}>
+          Request transfer
+        </Button>
       </form>
-    </div>
+    </PageStack>
   );
 }

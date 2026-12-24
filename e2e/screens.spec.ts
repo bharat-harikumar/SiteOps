@@ -56,7 +56,7 @@ const UNSOUND: Record<string, string> = {
 };
 // Screens already rebuilt. Every screen had controls under 44px before the
 // redesign, so the tap check starts with an entry here.
-const REBUILT = new Set<string>(["home", "site", "new site", "work stages", "choose a type"]);
+const REBUILT = new Set<string>(["home", "site", "new site", "work stages", "choose a type", "new transfer", "resource requests", "field requests"]);
 
 // Vercel serves this script itself; it does not exist here.
 test.beforeEach(({ context }) =>

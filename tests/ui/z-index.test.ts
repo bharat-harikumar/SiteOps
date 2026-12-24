@@ -34,9 +34,7 @@ describe("layering", () => {
     // Decorative elements that are positioned but layer only against their own
     // siblings inside a card. They must NOT be raised — a badge at z-[60] would
     // float over the header, which is the same bug in the other direction.
-    const DECORATIVE_ALLOWLIST = [
-      "components/transfers/TransferForm.tsx", // the swap-arrow badge between the two site fields
-    ];
+    const DECORATIVE_ALLOWLIST: string[] = [];
 
     // An element that is `absolute` or `fixed` AND carries a z-index under the
     // z-50 header.

@@ -9,7 +9,11 @@ import { createIdempotencyKeys, IDEMPOTENCY_HEADER } from '@/lib/http/idempotenc
 import { useApiResult } from '@/lib/http/useApiQuery';
 import { toastClientError, toastSuccess } from '@/lib/ui/toast';
 import { friendlyErrorMessage } from '@/lib/ui/toastMessages';
-import { Select } from "@/components/ui/Select";
+import { Button } from '@/components/ui/Button';
+import { Field, TextArea, TextInput } from '@/components/ui/Field';
+import { EmptyState, ErrorNotice, PageHeading, PageStack } from '@/components/ui/page-primitives';
+import { Select } from '@/components/ui/Select';
+import { StatusTag } from '@/components/ui/StatusTag';
 
 type FieldRequest = {
   // `id` is the numeric identity column; `fieldRequestId` is the uuid every
@@ -26,20 +30,7 @@ type FieldRequest = {
   requestedBy: string;
 };
 
-const labelClass = 'text-xs font-semibold text-on-surface-variant';
-const inputClass =
-  'h-11 w-full rounded border border-outline bg-surface-container-lowest px-3 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary';
-
-function statusChip(status: FieldRequest['status']) {
-  switch (status) {
-    case 'Approved':
-      return 'bg-primary-container text-on-primary-container';
-    case 'Declined':
-      return 'bg-red-500/10 text-red-300';
-    default:
-      return 'bg-slate-500/15 text-slate-300';
-  }
-}
+const TONES = { Pending: 'pending', Approved: 'done', Declined: 'blocked' } as const;
 
 export function FieldRequestsPageClient({
   initialRequests,
@@ -122,134 +113,98 @@ export function FieldRequestsPageClient({
   const items = result?.ok ? result.data : [];
 
   return (
-    <div className="space-y-5 pb-20">
-      <header>
-        <h2 className="text-2xl font-semibold tracking-tight text-on-surface">Field Requests</h2>
-        <p className="text-sm text-on-surface-variant">
-          Propose new fields and review pending requests
-        </p>
-      </header>
+    <PageStack>
+      <PageHeading title="Field Requests" subtitle="Propose new fields and review pending requests" />
 
       {result && !result.ok && result.kind === 'endpoint_unavailable' ? (
         <ApiUnavailableBanner endpoint={result.endpoint} method={result.method} />
       ) : null}
       {result && !result.ok && result.kind !== 'endpoint_unavailable' ? (
-        <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
-          {friendlyErrorMessage(result.code)}
-        </div>
+        <ErrorNotice message={friendlyErrorMessage(result.code)} />
       ) : null}
 
-      <form onSubmit={submit} className="card-standard flex flex-col gap-4 rounded-2xl p-4">
-        <h3 className="text-lg font-semibold tracking-tight text-on-surface">Propose a Field</h3>
-        <div className="flex flex-col gap-2">
-          <label htmlFor="siteId" className={labelClass}>Site ID</label>
-          <input id="siteId" name="siteId" required className={inputClass} />
-        </div>
-        <div className="flex flex-col gap-2">
-          <label htmlFor="proposedName" className={labelClass}>Proposed Name</label>
-          <input id="proposedName" name="proposedName" required className={inputClass} />
-        </div>
-        <div className="flex flex-col gap-2">
-          <label htmlFor="categoryId" className={labelClass}>Category ID</label>
-          <input id="categoryId" name="categoryId" required className={inputClass} />
-        </div>
-        <div className="flex flex-col gap-2">
-          <label htmlFor="subcategoryId" className={labelClass}>Subcategory ID (optional)</label>
-          <input id="subcategoryId" name="subcategoryId" className={inputClass} />
-        </div>
-        <div className="flex flex-col gap-2">
-          <label htmlFor="fieldType" className={labelClass}>Field Type</label>
-          <Select
-            id="fieldType"
-            name="fieldType"
-            defaultValue="Text"
-            options={["Text", "Number", "Dropdown"].map((v) => ({ value: v, label: v }))}
-          />
-        </div>
-        <button
-          type="submit"
-          className="mt-2 flex h-11 w-full items-center justify-center gap-2 rounded bg-primary text-xs font-semibold text-on-primary hover:bg-blue-400"
-        >
-          <Send className="w-[18px] h-[18px]" />
-          Submit Request
-        </button>
-      </form>
+      <div className="grid gap-card lg:grid-cols-2 lg:items-start">
+        <form onSubmit={submit} className="raised grid gap-4 rounded-card p-card">
+          <h2 className="text-lg font-semibold tracking-tight">Propose a Field</h2>
+          <Field id="siteId" label="Site ID">
+            <TextInput id="siteId" name="siteId" required />
+          </Field>
+          <Field id="proposedName" label="Proposed Name">
+            <TextInput id="proposedName" name="proposedName" required />
+          </Field>
+          <Field id="categoryId" label="Category ID">
+            <TextInput id="categoryId" name="categoryId" required />
+          </Field>
+          <Field id="subcategoryId" label="Subcategory ID (optional)">
+            <TextInput id="subcategoryId" name="subcategoryId" />
+          </Field>
+          <Field id="fieldType" label="Field Type">
+            <Select
+              id="fieldType"
+              name="fieldType"
+              defaultValue="Text"
+              options={["Text", "Number", "Dropdown"].map((v) => ({ value: v, label: v }))}
+            />
+          </Field>
+          <Button type="submit" icon={Send}>
+            Submit Request
+          </Button>
+        </form>
 
-      <section className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h3 className="text-lg font-semibold text-on-surface">Request Queue</h3>
-          <span className="rounded-full bg-surface-container-low px-2 py-1 text-xs font-semibold text-on-surface-variant">
-            {items.length}
-          </span>
-        </div>
+        <section className="grid gap-2.5">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-lg font-semibold tracking-tight">Request Queue</h2>
+            <span className="num text-sm font-semibold text-ink-muted">{items.length}</span>
+          </div>
 
-        <div className="card-standard divide-y divide-outline-variant rounded-2xl">
           {items.length === 0 ? (
-            <div className="p-4 text-sm text-on-surface-variant">
-              {result?.ok ? 'No field requests found.' : 'Loading…'}
-            </div>
+            result?.ok ? (
+              <EmptyState title="No field requests found." />
+            ) : (
+              <p className="text-sm text-ink-muted">Loading…</p>
+            )
           ) : (
-            items.map((request) => (
-              <article key={request.fieldRequestId} className="flex flex-col gap-3 p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="text-sm font-semibold text-on-surface">{request.proposedName}</div>
-                    <div className="text-xs font-semibold mt-0.5 text-on-surface-variant">Site {request.siteId}</div>
+            <ul className="grid gap-2.5">
+              {items.map((request) => (
+                <li key={request.fieldRequestId} className="raised-sm grid gap-3 rounded-card p-card [overflow-wrap:anywhere]">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="font-semibold">{request.proposedName}</p>
+                      <p className="text-sm text-ink-muted">Site {request.siteId}</p>
+                    </div>
+                    <StatusTag tone={TONES[request.status]}>{request.status}</StatusTag>
                   </div>
-                  <span className={`rounded-full px-2 py-1 text-xs font-semibold capitalize ${statusChip(request.status)}`}>
-                    {request.status}
-                  </span>
-                </div>
-                <div className="grid grid-cols-3 gap-3 rounded-lg bg-surface-container-low p-3 text-xs font-semibold">
-                  <div>
-                    <div className={labelClass}>Type</div>
-                    <div className="text-on-surface capitalize">{request.fieldType}</div>
-                  </div>
-                  <div>
-                    <div className={labelClass}>Category</div>
-                    <div className="text-on-surface">{request.categoryId}</div>
-                  </div>
-                  <div>
-                    <div className={labelClass}>Subcat</div>
-                    <div className="text-on-surface">{request.subcategoryId ?? '—'}</div>
-                  </div>
-                </div>
-                {request.status === 'Pending' ? (
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      disabled={pendingId === request.fieldRequestId}
-                      onClick={() => review(request.fieldRequestId, 'Approved')}
-                      className="flex h-11 items-center gap-1 rounded bg-primary px-3 text-xs font-semibold text-on-primary disabled:opacity-60"
-                    >
-                      <Check className="w-4 h-4" />
-                      Approve
-                    </button>
-                    <button
-                      type="button"
-                      disabled={pendingId === request.fieldRequestId}
-                      onClick={() => review(request.fieldRequestId, 'Declined')}
-                      className="flex h-11 items-center gap-1 rounded border border-outline px-3 text-xs font-semibold text-on-surface-variant disabled:opacity-60"
-                    >
-                      <X className="w-4 h-4" />
-                      Decline
-                    </button>
-                    <button
-                      type="button"
-                      disabled={pendingId === request.fieldRequestId}
-                      onClick={() => withdraw(request.fieldRequestId)}
-                      className="flex h-11 items-center gap-1 rounded px-3 text-xs font-semibold text-on-surface-variant hover:bg-surface-container disabled:opacity-60"
-                    >
-                      <Undo2 className="w-4 h-4" />
-                      Withdraw
-                    </button>
-                  </div>
-                ) : null}
-              </article>
-            ))
+                  <dl className="grid gap-2 rounded-control bg-well p-3 text-sm sm:grid-cols-3">
+                    {[
+                      ['Type', request.fieldType],
+                      ['Category', request.categoryId],
+                      ['Subcat', request.subcategoryId ?? '—'],
+                    ].map(([term, value]) => (
+                      <div key={term} className="min-w-0">
+                        <dt className="text-xs text-ink-muted">{term}</dt>
+                        <dd className="font-medium">{value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                  {request.status === 'Pending' ? (
+                    <div className="flex flex-wrap gap-2">
+                      <Button size="sm" icon={Check} disabled={pendingId === request.fieldRequestId} onClick={() => review(request.fieldRequestId, 'Approved')}>
+                        Approve
+                      </Button>
+                      <Button size="sm" variant="raised" icon={X} disabled={pendingId === request.fieldRequestId} onClick={() => review(request.fieldRequestId, 'Declined')}>
+                        Decline
+                      </Button>
+                      <Button size="sm" variant="raised" icon={Undo2} disabled={pendingId === request.fieldRequestId} onClick={() => withdraw(request.fieldRequestId)}>
+                        Withdraw
+                      </Button>
+                    </div>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
           )}
-        </div>
-      </section>
-    </div>
+        </section>
+      </div>
+    </PageStack>
   );
 }

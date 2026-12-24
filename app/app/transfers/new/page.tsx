@@ -3,6 +3,8 @@ import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 
 import { TransferForm } from '@/components/transfers/TransferForm';
+import { PageHeading, PageStack } from '@/components/ui/page-primitives';
+import { Card } from '@/components/ui/Surface';
 import { safeGetSessionFromHeaders } from '@/lib/auth/session';
 import { db } from '@/lib/db/client';
 import { sites } from '@/lib/db/schema';
@@ -19,14 +21,11 @@ export default async function TransfersNewPage({
 
   if (session.user.role !== 'Supervisor') {
     return (
-      <div className="max-w-2xl mx-auto pt-4 pb-20 px-4">
-        <div className="card-standard p-6">
-          <h2 className="text-xl font-semibold tracking-tight text-on-surface">Supervisors only</h2>
-          <p className="mt-2 text-sm text-on-surface-variant">
-            Cross-site transfers can only be requested by Supervisors
-          </p>
-        </div>
-      </div>
+      <PageStack className="mx-auto w-full max-w-2xl">
+        <Card>
+          <PageHeading title="Supervisors only" subtitle="Cross-site transfers can only be requested by Supervisors" />
+        </Card>
+      </PageStack>
     );
   }
 
