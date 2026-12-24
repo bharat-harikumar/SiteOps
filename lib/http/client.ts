@@ -19,6 +19,9 @@ function getMethod(init?: RequestInit) {
   return (init?.method ?? 'GET').toUpperCase();
 }
 
+/** JSON that ended early, or was none. */
+const UNREADABLE = Symbol('unreadable');
+
 async function readResponseBody(response: Response) {
   if (response.status === 204) {
     return null;
@@ -29,7 +32,7 @@ async function readResponseBody(response: Response) {
     try {
       return await response.json();
     } catch {
-      return null;
+      return UNREADABLE;
     }
   }
 
@@ -135,6 +138,14 @@ export async function requestJson<T>(
     if (timedOut) return timeoutResult();
     if (controller.signal.aborted) {
       return { ok: false, kind: 'network_error', message: 'Request aborted', endpoint, method };
+    }
+    if (payload === UNREADABLE) {
+      // A page cannot draw itself from half an answer. A save is different: the
+      // server had already accepted it.
+      if (method === 'GET' && response.ok) {
+        return { ok: false, kind: 'network_error', message: 'The answer was cut off', endpoint, method };
+      }
+      payload = null;
     }
   } finally {
     clearTimeout(timer);

@@ -24,6 +24,7 @@ describe("frontend-only check", () => {
   test.each([
     "app/app/dashboard/page.tsx",
     "lib/ui/theme.ts",
+    "lib/http/client.ts",
     "lib/pwa/userCaches.ts",
     "app/sw.ts",
     "components/tools/ToolRow.tsx",
