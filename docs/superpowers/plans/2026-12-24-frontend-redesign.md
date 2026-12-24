@@ -29,7 +29,7 @@
 
 ## Review Focus
 
-1. **Offline entries waiting during the update.** They must still send once, and not be cleared with the old caches. Pinned in Task 6.
+1. **Offline entries waiting during the update.** They must still send once, and not be cleared with the old caches. Pinned in Task 35.
 2. **First offline open after the update.** An old cached page must not appear without its styles. Pinned in Task 6.
 3. **Storage blocked, or an unknown saved theme.** The page stays dark and nothing throws. Pinned in Task 4.
 4. **Long real data:** a 60-letter site name, ₹12,34,56,789, zero sites, 200 entries, at 320px wide and 200% text. Pinned in Tasks 2 and 29.
@@ -457,6 +457,23 @@ expect(clampPercent(null)).toBe(0);
 **Files:** Modify `app/auth/**`, `app/app/error.tsx`, `app/app/sites/[id]/{error,tools/error}.tsx`, `components/pwa/{InstallPrompt,SyncStatus}.tsx`, `components/ui/ApiUnavailableBanner.tsx`, `app/providers.tsx` (`Toaster` theme from `useTheme`)
 
 - [ ] Keep `autocomplete` values, the labels and the generic failure message. The install prompt sits above the dock, not over it. The "not saved" sync message still stays until dismissed.
+
+### Task 35: Offline saving that works (after Task 25; owner asked for it 2026-12-24)
+
+**Skill:** `superpowers:test-driven-development`, `agent-skills:security-and-hardening`, `mobile-native`
+
+**Why:** the worker's save rule has no `method: "POST"`, so it only ever matched GET. Nothing saved without signal was ever kept; the person saw an error.
+
+**Files:** Create `lib/pwa/outbox.ts`, `lib/pwa/outbox.test.ts`, `components/pwa/SavedOnPhone.tsx`, `e2e/offline-saving.spec.ts` · Modify `app/sw.ts`, `components/pwa/SyncStatus.tsx`, `components/logs/{EntryForm,DynamicEntryForm}.tsx`, `components/transfers/TransferForm.tsx`, `app/app/profile/ProfilePageClient.tsx`, `e2e/tools.config.ts`
+
+**Interfaces — Produces:** the worker answers a kept save with 202 and `{ success: true, data: { queued: true } }`; `isQueuedReply(data: unknown): boolean`; page to worker `OUTBOX_SEND` and `OUTBOX_COUNT`; `planReplay(entries, userId): { send; keep }`, pure.
+
+- [ ] **Keep:** a new entry or transfer that cannot reach the server, or gets no answer within 25 seconds (the page gives up at 30), is kept with its author's user id. Kept only if it has an `Idempotency-Key`, so a save the server did receive is not repeated, and only if the worker knows who is signed in. Otherwise today's error stays. Edits and deletes are never kept.
+- [ ] **Say so:** the form is replaced by "Saved on this phone. It sends by itself when you have signal.", with "Add another" and "Back to site". Never "Entry created". A small "2 waiting to send" note stays on every screen until the queue is empty.
+- [ ] **Send only as its author:** before sending, ask the server who is signed in (`/api/users/me`, `no-store`); do not trust the worker's memory, which can lag a sign-in. Entries by anyone else stay on the phone, unsent and uncounted, until that person signs in again. Not signed in or no answer: send nothing.
+- [ ] **When:** on the browser's sync event, and, because iPhones have none, when the app opens, returns to the front or comes back online. One run at a time.
+- [ ] **Nothing lost quietly:** keep for 30 days instead of 24 hours. If the server refuses an entry, store the notice and show it until dismissed, also when the app was closed at the time. Signing out with entries waiting asks first and says they will send when the same person signs in again on this phone.
+- [ ] Tests, unit: author filter, order kept, refused and retried entries, unknown author. Tests, browser: offline save shows the message and sends once when back; the same save tapped twice sends once; user B signs in while A's entry waits, B sends nothing and A's entry sends when A returns; an app update keeps the waiting entry (draft kept from Task 6); a refusal while closed shows on the next open.
 
 ---
 

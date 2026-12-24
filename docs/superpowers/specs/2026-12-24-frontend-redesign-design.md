@@ -94,7 +94,7 @@ The prototype used sample data. With no backend change, these parts use what the
 ## Behaviour that must survive
 
 - Hide amounts: every rupee figure stays inside `<Amount>`; masking applies only in an admin's shell, before first paint.
-- Offline: queued entries and transfers survive the update. Caches are cleared when the user changes.
+- Offline: saving without signal never worked before this project. Now a new entry or transfer is kept on the phone, says so, and is sent only as the person who made it (plan Task 35). It survives the update. Caches are cleared when the user changes.
 - Back gesture closes the top overlay. Focus is trapped and returned. Delete confirms focus Cancel.
 - Double submit cannot save twice (idempotency keys). Tool moves are never replayed.
 - Role gates stay on the server. The UI hides, it never authorises.
