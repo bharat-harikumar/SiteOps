@@ -1,58 +1,69 @@
-'use client';
+import { RotateCw, TriangleAlert } from "lucide-react";
+import type { ReactNode } from "react";
 
-import { AlertCircle } from 'lucide-react';
+import { Button } from "./Button";
 
-// ApiUnavailableBanner is the canonical implementation in
-// `components/ui/ApiUnavailableBanner.tsx` — re-exported here for the
-// historical import path. Two divergent copies caused theme clashes.
-export { ApiUnavailableBanner } from '@/components/ui/ApiUnavailableBanner';
+// The canonical banner lives in ApiUnavailableBanner.tsx; re-exported for the
+// historical import path.
+export { ApiUnavailableBanner } from "@/components/ui/ApiUnavailableBanner";
 
-export function SimpleCard({ children, className = '' }: { children: React.ReactNode; className?: string }) {
-  return <div className={`card-standard p-5 ${className}`}>{children}</div>;
+export function PageStack({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return <div className={`flex flex-col gap-card ${className}`}>{children}</div>;
 }
 
-export function PageHeading({ title, subtitle }: { title: string; subtitle?: string }) {
-  return (
-    <div className="px-1 mb-8">
-      <h2 className="text-2xl font-semibold tracking-tight text-white">{title}</h2>
-      {subtitle && <p className="text-sm text-slate-500 font-medium mt-1.5">{subtitle}</p>}
-    </div>
-  );
-}
-
-export function EmptyState({ message = 'No data found' }: { message?: string }) {
-  return (
-    <div className="text-center py-24 bg-white/2 rounded-2xl border border-dashed border-white/5">
-      <AlertCircle className="w-12 h-12 text-slate-600 mx-auto mb-4" aria-hidden />
-      {/* The only text on an otherwise blank screen, so it clears the 12px floor. */}
-      <p className="text-slate-400 text-xs font-semibold">{message}</p>
-    </div>
-  );
-}
-
-export function PageStack({ children, className = '' }: { children: React.ReactNode; className?: string }) {
-  return <div className={`flex flex-col gap-6 pb-20 ${className}`}>{children}</div>;
-}
-
-export function PageHero({
-  children,
-  className = '',
-  eyebrow,
+/** The one h1 of a page. */
+export function PageHeading({
   title,
-  description,
+  subtitle,
+  actions,
 }: {
-  children?: React.ReactNode;
-  className?: string;
-  eyebrow?: string;
-  title?: string;
-  description?: string;
+  title: ReactNode;
+  subtitle?: ReactNode;
+  actions?: ReactNode;
 }) {
   return (
-    <div className={`rounded-2xl bg-slate-900/60 border border-white/[0.06] p-6 ${className}`}>
-      {eyebrow && <p className="text-xs font-semibold text-blue-400 mb-2">{eyebrow}</p>}
-      {title && <h2 className="text-2xl font-semibold tracking-tight text-white mb-1">{title}</h2>}
-      {description && <p className="text-sm text-slate-500 font-medium">{description}</p>}
-      {children}
+    <div className="flex items-start justify-between gap-3">
+      <div className="min-w-0">
+        <h1 className="text-[1.6875rem] font-semibold leading-tight tracking-tight text-ink [overflow-wrap:anywhere]">
+          {title}
+        </h1>
+        {subtitle && <p className="mt-1 text-sm text-ink-muted">{subtitle}</p>}
+      </div>
+      {actions && <div className="flex shrink-0 gap-2">{actions}</div>}
     </div>
   );
+}
+
+export function EmptyState({ title, hint, action }: { title: ReactNode; hint?: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="rounded-card border border-dashed border-field-line px-6 py-12 text-center">
+      <p className="font-semibold text-ink">{title}</p>
+      {hint && <p className="mx-auto mt-1 max-w-sm text-sm text-ink-muted">{hint}</p>}
+      {action && <div className="mt-5 flex justify-center">{action}</div>}
+    </div>
+  );
+}
+
+export function ErrorNotice({ message, onRetry }: { message: ReactNode; onRetry?: () => void }) {
+  return (
+    <div role="alert" className="flex flex-wrap items-center gap-3 rounded-card bg-danger-soft px-4 py-3 text-danger">
+      <TriangleAlert className="size-5 shrink-0" strokeWidth={1.7} aria-hidden />
+      <p className="min-w-0 flex-1 text-sm font-medium">{message}</p>
+      {onRetry && (
+        <Button variant="raised" size="sm" icon={RotateCw} onClick={onRetry}>
+          Try again
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/** A placeholder block. Give it the size of what will replace it. */
+export function Skeleton({ className = "" }: { className?: string }) {
+  return <div className={`rounded-card bg-well motion-safe:animate-pulse ${className}`} aria-hidden="true" />;
+}
+
+// Used by the new-site page until it moves to PageHeading.
+export function PageHero({ eyebrow, title, description }: { eyebrow?: string; title: string; description?: string }) {
+  return <PageHeading title={title} subtitle={description ?? eyebrow} />;
 }

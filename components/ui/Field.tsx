@@ -1,0 +1,69 @@
+"use client";
+
+import { createContext, useContext, type ComponentProps, type ReactNode } from "react";
+
+// What a control needs to know about the Field around it, so a caller cannot
+// forget to connect the error to the input.
+type FieldState = { "aria-describedby"?: string; "aria-invalid"?: true };
+const FieldContext = createContext<FieldState>({});
+export const useFieldState = () => useContext(FieldContext);
+
+export function Field({
+  id,
+  label,
+  required = false,
+  error,
+  hint,
+  children,
+}: {
+  id: string;
+  label: ReactNode;
+  required?: boolean;
+  error?: string | null;
+  hint?: ReactNode;
+  children: ReactNode;
+}) {
+  const describedBy = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ");
+  const state: FieldState = {
+    ...(describedBy && { "aria-describedby": describedBy }),
+    ...(error && { "aria-invalid": true }),
+  };
+  return (
+    <div className="grid gap-1.5">
+      <label htmlFor={id} className="text-sm font-medium text-ink-muted">
+        {label}
+        {required && (
+          <span className="text-danger" aria-hidden="true">
+            {" *"}
+          </span>
+        )}
+      </label>
+      <FieldContext value={state}>{children}</FieldContext>
+      {hint && (
+        <p id={`${id}-hint`} className="text-xs text-ink-muted">
+          {hint}
+        </p>
+      )}
+      {error && (
+        <p id={`${id}-error`} role="alert" className="text-sm font-medium text-danger">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function TextInput({ className = "", ...props }: ComponentProps<"input">) {
+  return <input {...useFieldState()} className={`field-box min-h-12 w-full px-4 text-base ${className}`} {...props} />;
+}
+
+export function TextArea({ className = "", rows = 3, ...props }: ComponentProps<"textarea">) {
+  return (
+    <textarea
+      {...useFieldState()}
+      rows={rows}
+      className={`field-box w-full resize-y px-4 py-3 text-base ${className}`}
+      {...props}
+    />
+  );
+}

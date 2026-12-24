@@ -26,4 +26,12 @@
   --radius-card: 20px;
   --radius-control: 14px;
   --radius-tile: 12px;
+
+  /* Padding inside a card and the gap between cards: p-card, gap-card. */
+  --spacing-card: 15px;
+
+  /* 13px is the smallest text anywhere. */
+  --text-xs: 0.8125rem;
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }

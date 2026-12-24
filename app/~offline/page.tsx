@@ -1,7 +1,8 @@
-import { CloudOff } from 'lucide-react';
-
-import { OfflineRetry } from '@/components/pwa/OfflineRetry';
+import { CloudOff } from "lucide-react";
 import type { Metadata } from "next";
+
+import { OfflineRetry } from "@/components/pwa/OfflineRetry";
+import { IconTile } from "@/components/ui/Surface";
 
 export const metadata: Metadata = {
   title: "Offline — SiteOps",
@@ -13,18 +14,16 @@ export const metadata: Metadata = {
 // serwist navigation fallback in app/sw.ts.
 export default function OfflinePage() {
   return (
-    <div className="min-h-dvh bg-background flex flex-col items-center justify-center px-6 text-center safe-area-top safe-area-bottom">
-      <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-primary-container border border-outline mb-6">
-        <CloudOff className="w-8 h-8 text-primary" />
+    <main className="safe-area-top safe-area-bottom grid min-h-dvh place-items-center px-5">
+      <div className="raised flex w-full max-w-sm flex-col items-center rounded-card px-6 py-9 text-center">
+        <IconTile icon={CloudOff} />
+        <h1 className="mt-5 text-2xl font-semibold tracking-tight text-ink">Can&apos;t reach SiteOps</h1>
+        <p className="mt-2 text-ink-muted">
+          You&apos;re offline or the connection is too slow right now. Pages you opened recently may still
+          work. This one retries by itself when you&apos;re back online.
+        </p>
+        <OfflineRetry />
       </div>
-      <h1 className="text-2xl font-semibold tracking-tight text-on-surface">
-        Can&apos;t reach SiteOps
-      </h1>
-      <p className="mt-3 max-w-sm text-sm text-on-surface-variant font-medium">
-        You&apos;re offline or the connection is too slow right now. Your cached data is still
-        here. This page retries by itself when you&apos;re back online.
-      </p>
-      <OfflineRetry />
-    </div>
+    </main>
   );
 }

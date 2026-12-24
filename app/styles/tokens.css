@@ -30,6 +30,10 @@
   --danger-soft: #472a28;
   --warning: #f0c873;
   --warning-soft: #40351f;
+  /* Surface light and shade */
+  --glint: #ffffff0e;
+  --shade: #00000073;
+  --edge: #ffffff0d;
 }
 
 [data-theme="light"] {
@@ -56,4 +60,7 @@
   --danger-soft: #f0d9d5;
   --warning: #6d4b00;
   --warning-soft: #efe2c4;
+  --glint: #ffffffe6;
+  --shade: #4b483f33;
+  --edge: #0000000a;
 }
