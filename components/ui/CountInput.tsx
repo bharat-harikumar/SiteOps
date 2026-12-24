@@ -56,7 +56,7 @@ export function CountInput({
   }
 
   return (
-    <div className="grid gap-3">
+    <div className="grid grid-cols-1 gap-3">
       {/* With very large text the buttons drop under the label. */}
       <div className="flex flex-wrap items-center gap-3">
         <label htmlFor={id} className="min-w-0 flex-1 basis-20 text-lg font-medium leading-tight tracking-tight">

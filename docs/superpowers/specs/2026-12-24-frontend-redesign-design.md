@@ -1,7 +1,7 @@
 # Frontend redesign: design
 
 Date: 2026-12-24 · Owner: Bharat Harikumar · Size: project · Status: approved 2026-12-24
-Prototype (15 screens, phone and larger, light and dark): https://claude.ai/artifact/94m3dcDBnoRqDE2r74rCj6
+Prototype (15 screens, phone and larger, light and dark): private, with the owner
 Plan: `../plans/2026-12-24-frontend-redesign.md` · Measured against `origin/main` at `0951e6a`
 
 ## Why
@@ -143,4 +143,3 @@ New features, the Android client, backend performance, and enforcing the CSP
 1. Home tile shows spend per day, through one new read-only endpoint.
 2. A new graphite app icon. The owner supplies the artwork; the blue S stays until it arrives.
 3. First open after the update stays dark until the person changes it.
-4. Built with Opus 5.6 for foundation, offline, speed, security and all reviews; Sonnet 5.6 for the simpler screens.

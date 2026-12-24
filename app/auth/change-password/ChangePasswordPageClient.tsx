@@ -81,7 +81,7 @@ export function ChangePasswordPageClient({ forced }: { forced: boolean }) {
       }
     >
       <Card>
-        <form className="grid gap-4.5 p-1 lg:p-4" onSubmit={handleSubmit}>
+        <form className="grid gap-4.5 lg:p-4" onSubmit={handleSubmit}>
           <IconField
             {...box}
             id="currentPassword"

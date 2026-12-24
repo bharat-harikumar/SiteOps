@@ -1,14 +1,12 @@
 # Frontend redesign Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
-
 **Goal:** Move every SiteOps screen to the approved Graphite and honey look, in light and dark, and end with a faster, lighter installed app and no backend change.
 
 **Architecture:** Three layers, each knowing only the one below: CSS tokens and surface recipes, then `components/ui` primitives, then feature components and routes. Colours, shadows and animation live only in the bottom two layers, and a test enforces it. Foundation comes first and is invisible, so it can be released to `main` on its own; the look is built on `feat/redesign` and released once.
 
 **Tech Stack:** Next.js 16.3 App Router, React 19, Tailwind v4, Serwist, SWR, Vitest (node), Playwright. No new dependency; `motion` is removed.
 
-**Spec:** `docs/superpowers/specs/2026-12-24-frontend-redesign-design.md` · **Prototype:** https://claude.ai/artifact/94m3dcDBnoRqDE2r74rCj6
+**Spec:** `docs/superpowers/specs/2026-12-24-frontend-redesign-design.md` · **Prototype:** private, with the owner
 
 ## Global Constraints
 
@@ -25,7 +23,6 @@
 - Keep all visible names used by `e2e/**`: "Company Tools", "items total", "Search company tools", "Locations & stock actions", "Return to godown", "Receive from godown", "Transfer", "Movement history", "Close movement", "Review updated stock", "Try again", "Can't reach SiteOps", "Sign in".
 - Commits carry the author's name only, with no tool attribution.
 - **The original UI stays recoverable** (owner, 2026-12-24). It is kept whole and runnable as tag `original-ui-2026-12` and branch `archive/original-ui`. No commented-out copies in the code. Shared old files (`ModalShell`, `motion.tsx`, `icons.tsx`, the PNG icons, the old CSS classes) and the `motion` package stay in place, unused, until the owner approves Task 30.
-- **Usage:** tasks are built inline. A subagent is used only for tasks that run on a different model (Sonnet).
 
 ## Review Focus
 

@@ -47,7 +47,7 @@ export default function SignInPage() {
   return (
     <AuthFrame title="SiteOps" intro="Sign in to manage your sites">
       <Card>
-        <form className="grid gap-4.5 p-1 lg:p-4" onSubmit={handleSubmit}>
+        <form className="grid gap-4.5 lg:p-4" onSubmit={handleSubmit}>
           <IconField
             id="email"
             name="email"

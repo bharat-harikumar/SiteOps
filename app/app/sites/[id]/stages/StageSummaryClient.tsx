@@ -54,7 +54,7 @@ export default function StageSummaryClient({
         <div>
           <Tile>
             <p className="text-sm opacity-85">Tracked so far</p>
-            <p className="num mb-3.5 mt-2 text-[2.375rem] font-medium leading-none tracking-tight">
+            <p className="num mb-3.5 mt-2 text-[2.375rem] font-medium leading-none tracking-tight [overflow-wrap:anywhere]">
               <Amount>{formatRupees(tracked)}</Amount>
             </p>
             {used !== null && budget ? (
