@@ -4,15 +4,21 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 
-import { placeBelow } from "./selectNav";
+import { useBackDismiss } from "@/lib/nav/useBackDismiss";
+import { useFocusTrap } from "@/lib/ui/useFocusTrap";
+
+import { Button, IconButton } from "./Button";
+import { useFieldState } from "./Field";
+import { isPhone, placeBelow } from "./selectNav";
+import { Sheet } from "./Sheet";
 
 // The app's date field: a trigger styled like every other input plus the
 // in-app calendar, replacing <input type="date"> (which opens the phone's own
 // picker). Value is "YYYY-MM-DD", or "" for none. The calendar is portalled
-// to <body> (fixed, --z-picker) so a card with overflow hidden cannot clip it,
-// and it is kept inside the screen edges on phones.
+// to <body> (fixed, --z-picker) so a card with overflow hidden cannot clip it.
+// On phones it opens as a bottom sheet, which always fits the screen.
 
-const CALENDAR_HEIGHT = 440;
+const CALENDAR_HEIGHT = 470;
 const EDGE = 16;
 
 type CalendarPos = { left: number; width: number; top?: number; bottom?: number };
@@ -20,7 +26,7 @@ type CalendarPos = { left: number; width: number; top?: number; bottom?: number 
 function measureCalendar(trigger: HTMLElement): CalendarPos {
   const rect = trigger.getBoundingClientRect();
   const vw = window.innerWidth;
-  const width = Math.min(352, vw - EDGE * 2);
+  const width = Math.min(368, vw - EDGE * 2);
   const left = Math.min(Math.max(rect.left, EDGE), vw - width - EDGE);
   const below = placeBelow(rect, window.innerHeight, CALENDAR_HEIGHT);
   return below
@@ -101,11 +107,16 @@ export function DatePicker({
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const [pos, setPos] = useState<CalendarPos | null>(null);
+  const [asSheet, setAsSheet] = useState(false);
+  const fieldState = useFieldState();
 
   // Measure before paint so the calendar never flashes at the wrong spot, and
   // follow the field while the page or a modal scrolls.
   useLayoutEffect(() => {
     if (!open) return;
+    const sheet = isPhone();
+    setAsSheet(sheet);
+    if (sheet) return;
     const place = (event?: Event) => {
       if (event && panelRef.current?.contains(event.target as Node)) return;
       if (triggerRef.current) setPos(measureCalendar(triggerRef.current));
@@ -122,8 +133,13 @@ export function DatePicker({
     selectedDate && !Number.isNaN(selectedDate.getTime()) ? selectedDate : new Date(),
   );
 
+  // The sheet brings its own focus trap, Escape and back gesture.
+  const floating = open && !asSheet;
+  useFocusTrap(floating, panelRef);
+  useBackDismiss(floating, () => setOpen(false));
+
   useEffect(() => {
-    if (!open) return;
+    if (!floating) return;
     function handlePointer(event: MouseEvent | TouchEvent) {
       const target = event.target as Node;
       if (!containerRef.current) return;
@@ -132,17 +148,19 @@ export function DatePicker({
       }
     }
     function handleKey(event: KeyboardEvent) {
-      if (event.key === "Escape") setOpenRef.current(false);
+      if (event.key !== "Escape") return;
+      event.stopPropagation(); // Only the calendar closes, not a sheet under it.
+      setOpenRef.current(false);
     }
     document.addEventListener("mousedown", handlePointer);
     document.addEventListener("touchstart", handlePointer);
-    document.addEventListener("keydown", handleKey);
+    window.addEventListener("keydown", handleKey, true);
     return () => {
       document.removeEventListener("mousedown", handlePointer);
       document.removeEventListener("touchstart", handlePointer);
-      document.removeEventListener("keydown", handleKey);
+      window.removeEventListener("keydown", handleKey, true);
     };
-  }, [open]);
+  }, [floating]);
   const todayValue = toDateValue(new Date());
   const selectedValue = selectedDate && !Number.isNaN(selectedDate.getTime()) ? toDateValue(selectedDate) : "";
 
@@ -156,6 +174,72 @@ export function DatePicker({
     setOpen(false);
   }
 
+  const calendar = (
+    <>
+      <div className="flex items-center justify-between pb-2">
+        <p className="font-semibold" aria-live="polite">
+          {monthLabel(viewDate)}
+        </p>
+        <div className="flex items-center gap-2">
+          <IconButton label="Previous month" icon={ChevronLeft} onClick={() => changeMonth(-1)} />
+          <IconButton label="Next month" icon={ChevronRight} onClick={() => changeMonth(1)} />
+        </div>
+      </div>
+
+      <div className="grid grid-cols-7" aria-hidden="true">
+        {["S", "M", "T", "W", "T", "F", "S"].map((day, index) => (
+          <div key={`${day}-${index}`} className="grid h-8 place-items-center text-xs font-medium text-ink-muted">
+            {day}
+          </div>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-7">
+        {calendarDays(viewDate).map((date) => {
+          const dateValue = toDateValue(date);
+          const isSelected = dateValue === selectedValue;
+          const isToday = dateValue === todayValue;
+          return (
+            <button
+              key={dateValue}
+              type="button"
+              aria-label={date.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}
+              aria-pressed={isSelected}
+              aria-current={isToday ? "date" : undefined}
+              onClick={() => selectDate(date)}
+              className={[
+                "num grid min-h-11 place-items-center rounded-tile",
+                isSelected ? "solid font-semibold" : "hover:bg-well",
+                !isSelected && date.getMonth() !== viewDate.getMonth() ? "text-sm text-ink-muted" : "",
+                !isSelected && isToday ? "border border-field-line font-semibold" : "",
+              ].join(" ")}
+            >
+              {date.getDate()}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="mt-3 flex items-center justify-end gap-2.5">
+        {clearable && (
+          <Button
+            variant="raised"
+            size="sm"
+            onClick={() => {
+              onChange("");
+              setOpen(false);
+            }}
+          >
+            Clear
+          </Button>
+        )}
+        <Button size="sm" onClick={() => selectDate(new Date())}>
+          Today
+        </Button>
+      </div>
+    </>
+  );
+
   return (
     <div ref={containerRef} className="relative">
       <button
@@ -164,109 +248,32 @@ export function DatePicker({
         type="button"
         aria-haspopup="dialog"
         aria-expanded={open}
+        {...fieldState}
         onClick={() => setOpen(!open)}
-        className="input-standard flex min-h-11 cursor-pointer items-center justify-between gap-2 text-left"
+        className="field-box flex min-h-12 w-full cursor-pointer items-center justify-between gap-2 px-4 text-left text-base"
       >
-        <span className={value ? "text-white" : "text-slate-400"}>
-          {formatDateFieldValue(value)}
-        </span>
-        <CalendarDays aria-hidden className="h-4 w-4 shrink-0 text-slate-400" />
+        <span className={value ? "" : "text-ink-muted"}>{formatDateFieldValue(value)}</span>
+        <CalendarDays aria-hidden className="size-5 shrink-0 text-ink-muted" strokeWidth={1.7} />
       </button>
 
-      {open && pos ? createPortal(
-        <div
-          ref={panelRef}
-          role="dialog"
-          aria-label="Choose date"
-          style={{ left: pos.left, width: pos.width, top: pos.top, bottom: pos.bottom }}
-          className="fixed z-[var(--z-picker)] rounded-2xl border border-white/10 bg-slate-950 p-4 shadow-2xl shadow-blue-950/40"
-        >
-          <div className="flex items-center justify-between pb-3">
-            <p className="text-sm font-semibold text-white">
-              {monthLabel(viewDate)}
-            </p>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => changeMonth(-1)}
-                aria-label="Previous month"
-                className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-400 transition-colors hover:border-blue-500/30 hover:text-blue-400"
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => changeMonth(1)}
-                aria-label="Next month"
-                className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-400 transition-colors hover:border-blue-500/30 hover:text-blue-400"
-              >
-                <ChevronRight className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-7 gap-1 pb-2">
-            {["S", "M", "T", "W", "T", "F", "S"].map((day, index) => (
-              <div
-                key={`${day}-${index}`}
-                className="flex h-8 items-center justify-center text-xs font-semibold text-slate-500"
-              >
-                {day}
-              </div>
-            ))}
-          </div>
-
-          <div className="grid grid-cols-7 gap-1">
-            {calendarDays(viewDate).map((date) => {
-              const dateValue = toDateValue(date);
-              const isSelected = dateValue === selectedValue;
-              const isToday = dateValue === todayValue;
-              const isCurrentMonth = date.getMonth() === viewDate.getMonth();
-
-              return (
-                <button
-                  key={dateValue}
-                  type="button"
-                  onClick={() => selectDate(date)}
-                  className={[
-                    "flex h-10 items-center justify-center rounded-xl text-sm font-semibold transition-colors",
-                    isSelected
-                      ? "bg-blue-500 text-slate-950 shadow-lg shadow-blue-500/20"
-                      : "text-slate-200 hover:bg-blue-500/10 hover:text-blue-400",
-                    !isCurrentMonth && !isSelected ? "text-slate-700" : "",
-                    isToday && !isSelected ? "border border-blue-500/40" : "",
-                  ].join(" ")}
-                >
-                  {date.getDate()}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className={`mt-3 flex items-center border-t border-white/10 pt-3 ${clearable ? "justify-between" : "justify-end"}`}>
-            {clearable ? (
-              <button
-                type="button"
-                onClick={() => {
-                  onChange("");
-                  setOpen(false);
-                }}
-                className="rounded-xl px-3 py-2 text-xs font-semibold text-slate-500 transition-colors hover:bg-white/5 hover:text-slate-200"
-              >
-                Clear
-              </button>
-            ) : null}
-            <button
-              type="button"
-              onClick={() => selectDate(new Date())}
-              className="rounded-xl bg-blue-500 px-3 py-2 text-xs font-semibold text-slate-950 transition-colors hover:bg-blue-400"
+      <Sheet open={open && asSheet} onClose={() => setOpen(false)} title="Choose date" layer="picker">
+        {calendar}
+      </Sheet>
+      {floating && pos
+        ? createPortal(
+            <div
+              ref={panelRef}
+              role="dialog"
+              aria-label="Choose date"
+              tabIndex={-1}
+              style={{ left: pos.left, width: pos.width, top: pos.top, bottom: pos.bottom }}
+              className="popover fixed z-(--z-picker) rounded-card p-3.5 outline-none"
             >
-              Today
-            </button>
-          </div>
-        </div>,
-        document.body,
-      ) : null}
+              {calendar}
+            </div>,
+            document.body,
+          )
+        : null}
     </div>
   );
 }

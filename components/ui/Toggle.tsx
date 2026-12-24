@@ -1,6 +1,6 @@
 "use client";
 
-// iOS-style switch used for boolean filters (e.g. "Show inactive items").
+// Switch used for boolean settings and filters (e.g. "Show inactive items").
 export function Toggle({
   checked,
   onChange,
@@ -11,24 +11,22 @@ export function Toggle({
   label: string;
 }) {
   return (
-    <label className="flex w-fit cursor-pointer items-center gap-3 select-none">
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        aria-label={label}
-        onClick={() => onChange(!checked)}
-        className={`relative h-7 w-12 shrink-0 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/50 ${
-          checked ? "bg-blue-500" : "bg-white/10"
-        }`}
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      onClick={() => onChange(!checked)}
+      className="flex min-h-11 w-full items-center justify-between gap-4 text-left font-medium text-ink"
+    >
+      {label}
+      <span
+        aria-hidden="true"
+        className={`relative h-8 w-14 shrink-0 rounded-full border ${checked ? "border-viz bg-viz" : "border-field-line bg-well"}`}
       >
         <span
-          className={`absolute top-0.5 left-0.5 h-6 w-6 rounded-full bg-white shadow transition-transform duration-200 ${
-            checked ? "translate-x-5" : "translate-x-0"
-          }`}
+          className={`absolute left-0.5 top-0.5 size-6.5 rounded-full bg-knob transition-transform duration-150 ease-out ${checked ? "translate-x-6" : ""}`}
         />
-      </button>
-      <span className="text-[15px] font-medium text-slate-300">{label}</span>
-    </label>
+      </span>
+    </button>
   );
 }

@@ -44,3 +44,6 @@ export function placeBelow(
   const above = rect.top;
   return below >= listHeight || below >= above;
 }
+
+// Below this width a picker opens as a bottom sheet instead of beside its field.
+export const isPhone = () => window.matchMedia("(max-width: 639px)").matches;

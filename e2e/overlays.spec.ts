@@ -47,3 +47,33 @@ test.describe("confirm dialog", () => {
     await expect(page.getByRole("alertdialog")).toHaveCount(0, { timeout: 1000 });
   });
 });
+
+test.describe("calendar and dropdown on a phone", () => {
+  test.beforeEach(async ({ page, tools }) => {
+    await page.goto(`/app/logs/new/${tools.categories.labour}?siteId=${tools.source}`);
+  });
+
+  test("calendar days are 44px, and choosing one fills the field", async ({ page }) => {
+    const field = page.getByRole("button", { name: /^Date/ }).first();
+    await field.click();
+    const calendar = page.getByRole("dialog", { name: "Choose date" });
+    for (const name of ["Previous month", "Next month"]) {
+      const box = await calendar.getByRole("button", { name }).boundingBox();
+      expect(Math.min(box!.width, box!.height), name).toBeGreaterThanOrEqual(44);
+    }
+    await calendar.getByRole("button", { name: "Previous month" }).click();
+    const day = calendar.getByRole("button", { name: /^15 / });
+    expect((await day.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await day.click();
+    await expect(calendar).toHaveCount(0);
+    await expect(field).toContainText(/^15 /);
+  });
+
+  test("back closes the calendar and keeps the form", async ({ page }) => {
+    await page.getByRole("button", { name: /^Date/ }).first().click();
+    await expect(page.getByRole("dialog", { name: "Choose date" })).toBeVisible();
+    await page.goBack();
+    await expect(page.getByRole("dialog", { name: "Choose date" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Log Labour" })).toBeVisible();
+  });
+});

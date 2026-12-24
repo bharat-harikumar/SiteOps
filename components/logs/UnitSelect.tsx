@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useId } from "react";
 
 import { dedupeUnitOptionsByName, displayUnitName } from "@/lib/catalog/units";
 import { useApiResult } from "@/lib/http/useApiQuery";
 import { notifyError } from "@/lib/ui/toast";
+import { Field } from "@/components/ui/Field";
 import { Select } from "@/components/ui/Select";
 
 export type UnitOption = {
@@ -37,6 +38,7 @@ type Props = {
 };
 
 export function UnitSelect({ label, value, onChange, required, allowedNames }: Props) {
+  const id = useId();
   // Unit catalogs change rarely — cache + dedupe so reopening the form is instant.
   const { data: masterRes } = useApiResult<MasterUnit[]>("/api/catalog/units/master");
   const { data: customRes } = useApiResult<CustomUnit[]>("/api/catalog/units/custom");
@@ -72,12 +74,9 @@ export function UnitSelect({ label, value, onChange, required, allowedNames }: P
   }, [allowedNames, onChange, value]);
 
   return (
-    <div className="flex flex-col gap-2">
-      <label className="text-xs font-semibold text-slate-400">
-        {label}
-        {required && " *"}
-      </label>
+    <Field id={id} label={label} required={required}>
       <Select
+        id={id}
         value={value ? `${value.mode}:${value.unitId}` : ""}
         onChange={(next) => {
           const nextValue = options.find(
@@ -97,6 +96,6 @@ export function UnitSelect({ label, value, onChange, required, allowedNames }: P
           })),
         ]}
       />
-    </div>
+    </Field>
   );
 }

@@ -22,6 +22,7 @@
   --color-danger-soft: var(--danger-soft);
   --color-warning: var(--warning);
   --color-warning-soft: var(--warning-soft);
+  --color-knob: var(--knob);
 
   --radius-card: 20px;
   --radius-control: 14px;

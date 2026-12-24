@@ -12,7 +12,7 @@ import { usePresence } from "@/lib/ui/usePresence";
 import { IconButton } from "./Button";
 
 const EXIT_MS = 140;
-const LAYERS = { overlay: "z-(--z-overlay)", modal: "z-(--z-modal)", confirm: "z-(--z-confirm)" };
+const LAYERS = { overlay: "z-(--z-overlay)", modal: "z-(--z-modal)", picker: "z-(--z-picker)", confirm: "z-(--z-confirm)" };
 
 // Open sheets, top one last, so Escape closes only that one.
 const open_: object[] = [];

@@ -20,8 +20,8 @@ export function DateFilterField({
   setOpenId: (value: string | null) => void;
 }) {
   return (
-    <div className="space-y-2">
-      <label htmlFor={id} className="text-xs font-semibold text-slate-400">
+    <div className="grid gap-1.5">
+      <label htmlFor={id} className="text-sm font-medium text-ink-muted">
         {label}
       </label>
       <DatePicker

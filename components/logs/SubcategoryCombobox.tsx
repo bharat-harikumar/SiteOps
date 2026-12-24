@@ -8,6 +8,7 @@ import { notifyError } from "@/lib/ui/toast";
 
 import { CatalogAddModal, type CatalogCreateResult } from "@/components/catalog/CatalogAddModal";
 import { requestJson } from "@/lib/http/client";
+import { IconButton } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
 
 export type SubcategoryOption = {
@@ -180,9 +181,9 @@ export function SubcategoryCombobox({
   }
 
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-center justify-between">
-        <label className="text-xs font-semibold text-slate-400">
+    <div className="grid gap-1.5">
+      <div className="flex items-center justify-between gap-3">
+        <label className="text-sm font-medium text-ink-muted">
           {label}
           {required && " *"}
         </label>
@@ -214,15 +215,13 @@ export function SubcategoryCombobox({
         />
 
         {role === "Admin" && selectedCatalogValue && (
-          <button
-            type="button"
+          <IconButton
+            label={`Delete ${itemNounLower}`}
+            icon={Trash2}
+            tone="danger"
             onClick={() => void handleDelete(selectedCatalogValue)}
             disabled={deletingId === selectedCatalogValue.subcategoryId}
-            aria-label={`Delete ${itemNounLower}`}
-            className="shrink-0 flex items-center justify-center w-10 h-10 rounded-xl border border-red-500/20 bg-red-500/10 text-red-400 hover:bg-red-500/20 transition disabled:opacity-40"
-          >
-            <Trash2 className="w-[18px] h-[18px]" />
-          </button>
+          />
         )}
       </div>
     </div>
