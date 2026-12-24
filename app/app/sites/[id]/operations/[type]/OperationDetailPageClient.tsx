@@ -1,32 +1,27 @@
 "use client";
 
-import { Amount } from "@/components/ui/Amount";
-import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
-import { usePathname } from 'next/navigation';
-import { useNavRouter } from '@/lib/nav/useNavRouter';
-import { Clock3 } from "lucide-react";
+import { usePathname } from "next/navigation";
+import { useMemo, useState } from "react";
 
-import { EntryTypeIcon } from "@/components/constants/EntryTypeIcon";
-import { DateFilterField } from "@/components/operations/DateFilterField";
-import { FilterPanel } from "@/components/operations/FilterPanel";
-import { countActiveFilters } from "@/components/operations/filterCount";
-import EntryLogList from "@/components/operations/EntryLogList";
 import CategoryGrid from "@/components/operations/CategoryGrid";
+import EntryLogList from "@/components/operations/EntryLogList";
+import { FilterBar } from "@/components/operations/FilterBar";
+import { SortField, StageField } from "@/components/operations/FilterFields";
+import { ListSummary } from "@/components/operations/ListSummary";
+import { PeopleThisWeek } from "@/components/operations/PeopleThisWeek";
 import { buildGroupedRows } from "@/components/operations/categoryView";
-import type { EntryType } from "@/lib/db/queries/entries";
-import {
-  type Entry,
-  formatCurrency,
-  typeLabel,
-  SPEND_SORT_OPTIONS,
-} from "@/components/operations/entryFormat";
+import { type Entry, typeLabel } from "@/components/operations/entryFormat";
+import { countActiveFilters } from "@/components/operations/filterCount";
+import { Amount } from "@/components/ui/Amount";
+import { Field } from "@/components/ui/Field";
+import { Segmented } from "@/components/ui/Segmented";
 import { Select } from "@/components/ui/Select";
-
-type Site = {
-  name: string;
-  location: string;
-};
+import { Card } from "@/components/ui/Surface";
+import { ProgressBar } from "@/components/ui/marks/ProgressBar";
+import { PageHeading, SectionHeading } from "@/components/ui/page-primitives";
+import type { EntryType } from "@/lib/db/queries/entries";
+import { useNavRouter } from "@/lib/nav/useNavRouter";
+import { shortRupees } from "@/lib/ui/money";
 
 type Filters = {
   from: string;
@@ -35,9 +30,29 @@ type Filters = {
   workStage: string;
   sort: string;
 };
+type View = "days" | "types";
 
-type Props = {
-  site: Site;
+const NO_FILTERS: Filters = { from: "", to: "", category: "", workStage: "", sort: "newest" };
+const KIND: Record<EntryType, string> = {
+  labour: "work",
+  material: "material",
+  machinery: "machine",
+  expense: "kind",
+  incident: "kind",
+};
+
+export default function OperationDetailPageClient({
+  site,
+  siteId,
+  type,
+  initialEntries: entries,
+  initialFilters,
+  categoryOptions,
+  workStages,
+  highlightId = null,
+  initialView,
+}: {
+  site: { name: string };
   siteId: string;
   type: EntryType;
   initialEntries: Entry[];
@@ -46,264 +61,141 @@ type Props = {
   // Active admin-managed "Work Stage" names, in catalog order.
   workStages: string[];
   highlightId?: string | null;
-  initialView?: "category" | "all";
-};
-
-const SPEND_TYPES_WITH_GRID = ["labour", "material", "machinery", "expense"] as const;
-
-export default function OperationDetailPageClient({
-  site,
-  siteId,
-  type,
-  initialEntries,
-  initialFilters,
-  categoryOptions: initialCategoryOptions,
-  workStages: catalogStages,
-  highlightId = null,
-  initialView = "category",
-}: Props) {
+  initialView: View;
+}) {
   const router = useNavRouter();
   const pathname = usePathname();
   const [filters, setFilters] = useState(initialFilters);
-  const [openDateField, setOpenDateField] = useState<string | null>(null);
-  const [entries, setEntries] = useState(initialEntries);
-  useEffect(() => {
-    setEntries(initialEntries);
-  }, [initialEntries]);
+  const [view, setView] = useState<View>(initialView);
+  const hasCost = type !== "incident";
 
-  const isGridEligible = (SPEND_TYPES_WITH_GRID as readonly string[]).includes(type);
-  const [view, setView] = useState<"category" | "all">(initialView);
-
-  function selectView(next: "category" | "all") {
-    setView(next);
-    const params = new URLSearchParams(window.location.search);
-    if (next === "all") {
-      params.set("view", "all");
-    } else {
-      params.delete("view");
-    }
+  function open(next: Filters, nextView: View) {
+    const params = new URLSearchParams();
+    if (next.from) params.set("from", next.from);
+    if (next.to) params.set("to", next.to);
+    if (next.category) params.set("category", next.category);
+    if (next.workStage) params.set("workStage", next.workStage);
+    if (next.sort !== "newest") params.set("sort", next.sort);
+    if (nextView === "types") params.set("view", "types");
     const query = params.toString();
     router.replace(query ? `${pathname}?${query}` : pathname);
   }
 
-  const categoryOptions = Array.from(
-    new Set(filters.category ? [filters.category, ...initialCategoryOptions] : initialCategoryOptions),
+  const { totalSpend } = useMemo(
+    () => buildGroupedRows(entries, type, initialFilters.sort),
+    [entries, type, initialFilters.sort],
   );
+  const set = (patch: Partial<Filters>) => setFilters((current) => ({ ...current, ...patch }));
 
-  // Keep a stage from the URL selectable even if it was since renamed/removed.
-  const workStages = Array.from(
-    new Set(filters.workStage ? [...catalogStages, filters.workStage] : catalogStages),
-  );
-
-  // Header numbers only — the grouped-card rendering itself lives in EntryLogList.
-  const { totalSpend, visibleLogCount } = useMemo(
-    () => buildGroupedRows(entries, type, filters.sort),
-    [entries, type, filters.sort],
-  );
-
-  const stageTotals = useMemo(
-    () =>
-      workStages.map((stage) => ({
-        stage,
-        total: entries
-          .filter((entry) => entry.workStage === stage)
-          .reduce((sum, entry) => sum + Number(entry.cost ?? 0), 0),
-      })),
-    [entries, workStages],
-  );
-
-  function applyFilters() {
-    const params = new URLSearchParams();
-    if (filters.from) params.set("from", filters.from);
-    if (filters.to) params.set("to", filters.to);
-    if (filters.category) params.set("category", filters.category);
-    if (filters.workStage) params.set("workStage", filters.workStage);
-    if (filters.sort) params.set("sort", filters.sort);
-    const query = params.toString();
-    router.replace(query ? `/app/sites/${siteId}/operations/${type}?${query}` : `/app/sites/${siteId}/operations/${type}`);
-  }
-
-  function clearFilters() {
-    setFilters({ from: "", to: "", category: "", workStage: "", sort: "newest" });
-    router.replace(`/app/sites/${siteId}/operations/${type}`);
-  }
-
-  return (
-    <div className="space-y-6 pt-2 pb-20 max-w-5xl mx-auto">
-      <section className="card-standard p-5 border-blue-500/10 bg-blue-500/5">
-        <div className="flex items-start justify-between gap-4">
-          <div className="space-y-3 min-w-0">
-            <Link
-              href={`/app/sites/${siteId}`}
-              className="inline-flex items-center gap-2 text-xs font-semibold text-blue-400 hover:text-blue-300"
-            >
-              <Clock3 className="w-3.5 h-3.5" />
-              Back to site
-            </Link>
-            <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center text-blue-400">
-                <EntryTypeIcon type={type} className="w-6 h-6" />
-              </div>
-              <div>
-                <h1 className="text-2xl font-semibold tracking-tight text-white">
-                  {typeLabel[type]} Logs
-                </h1>
-                <p className="text-xs text-slate-500 font-semibold">{site.name}</p>
-              </div>
-            </div>
-          </div>
-
-          <div className="text-right">
-            <p className="text-2xl font-semibold text-white">{visibleLogCount}</p>
-            <p className="text-xs font-semibold text-slate-500">Logs</p>
-            {(type === "labour" || type === "material" || type === "machinery" || type === "expense") ? (
-              <p className="mt-2 text-sm font-semibold text-blue-400"><Amount>{formatCurrency(totalSpend)}</Amount></p>
-            ) : null}
-          </div>
-        </div>
-      </section>
-
-      {isGridEligible ? (
-        <div className="inline-flex rounded-2xl border border-white/10 bg-white/5 p-1">
-          <button
-            type="button"
-            onClick={() => selectView("category")}
-            className={`px-4 py-2 rounded-xl text-xs font-semibold transition-colors ${
-              view === "category" ? "bg-blue-500 text-white" : "text-slate-400 hover:text-slate-200"
-            }`}
-          >
-            By Category
-          </button>
-          <button
-            type="button"
-            onClick={() => selectView("all")}
-            className={`px-4 py-2 rounded-xl text-xs font-semibold transition-colors ${
-              view === "all" ? "bg-blue-500 text-white" : "text-slate-400 hover:text-slate-200"
-            }`}
-          >
-            All Logs
-          </button>
-        </div>
-      ) : null}
-
-      {isGridEligible && view === "category" ? (
-        <CategoryGrid entries={entries} type={type} siteId={siteId} />
-      ) : (
-        <>
-      <FilterPanel activeCount={countActiveFilters(initialFilters)} gridClassName="md:grid-cols-5">
-        <DateFilterField
-          id="filter-from"
-          label="From date"
-          value={filters.from}
-          onChange={(value) => setFilters((state) => ({ ...state, from: value }))}
-          openId={openDateField}
-          setOpenId={setOpenDateField}
+  const list = (
+    <>
+      {hasCost && (
+        <Segmented<View>
+          label="Show entries"
+          value={view}
+          onChange={(next) => {
+            setView(next);
+            open(initialFilters, next);
+          }}
+          options={[
+            { value: "days", label: "By day" },
+            { value: "types", label: `By ${KIND[type]}` },
+          ]}
         />
-        <DateFilterField
-          id="filter-to"
-          label="To date"
-          value={filters.to}
-          onChange={(value) => setFilters((state) => ({ ...state, to: value }))}
-          openId={openDateField}
-          setOpenId={setOpenDateField}
-        />
-        <div className="space-y-2">
-          <label
-            htmlFor="filter-category"
-            className="text-xs font-semibold text-slate-400"
-          >
-            Category
-          </label>
+      )}
+      <FilterBar
+        applied={initialFilters}
+        range={filters}
+        onRange={set}
+        activeCount={countActiveFilters({ ...initialFilters, from: "", to: "" }, initialFilters.category ? 1 : 0)}
+        onApply={() => open(filters, view)}
+        onClear={() => {
+          setFilters(NO_FILTERS);
+          open(NO_FILTERS, view);
+        }}
+        onDismiss={() => setFilters(initialFilters)}
+      >
+        <Field id="filter-category" label={`Only one ${KIND[type]}`}>
           <Select
             id="filter-category"
             value={filters.category}
-            onChange={(value) => setFilters((state) => ({ ...state, category: value }))}
-            aria-label="Category"
+            onChange={(category) => set({ category })}
             options={[
-              { value: "", label: "All categories" },
-              ...categoryOptions.map((option) => ({ value: option, label: option })),
+              { value: "", label: "All" },
+              ...Array.from(new Set(filters.category ? [filters.category, ...categoryOptions] : categoryOptions)).map((option) => ({
+                value: option,
+                label: option,
+              })),
             ]}
           />
-        </div>
-        {(type === "labour" || type === "material" || type === "machinery" || type === "expense") ? (
-          <div className="space-y-2">
-            <label
-              htmlFor="filter-stage"
-              className="text-xs font-semibold text-slate-400"
-            >
-              Work stage
-            </label>
-            <Select
-              id="filter-stage"
-              value={filters.workStage}
-              onChange={(value) => setFilters((state) => ({ ...state, workStage: value }))}
-              aria-label="Work stage"
-              options={[
-                { value: "", label: "All stages" },
-                ...workStages.map((stage) => ({ value: stage, label: stage })),
-              ]}
-            />
-          </div>
-        ) : (
-          <div className="space-y-2">
-            <span className="text-xs font-semibold text-slate-400">
-              Site
-            </span>
-            <div className="input-standard flex items-center text-xs text-slate-500">
-              {site.location}
-            </div>
-          </div>
-        )}
-        <div className="space-y-2">
-          <label
-            htmlFor="filter-sort"
-            className="text-xs font-semibold text-slate-400"
-          >
-            Sort by
-          </label>
-          <Select
-            id="filter-sort"
-            value={filters.sort}
-            onChange={(value) => setFilters((state) => ({ ...state, sort: value }))}
-            aria-label="Sort"
-            options={
-              type === "labour" || type === "material" || type === "machinery" || type === "expense"
-                ? SPEND_SORT_OPTIONS
-                : SPEND_SORT_OPTIONS.slice(0, 2)
-            }
-          />
-        </div>
-        <div className="grid gap-3 md:col-span-5 md:grid-cols-[1fr_auto]">
-          <button type="button" onClick={applyFilters} className="btn-primary h-12 py-3">
-            Apply filters
-          </button>
-          <button type="button" onClick={clearFilters} className="btn-secondary h-12 py-3">
-            Clear filters
-          </button>
-        </div>
-      </FilterPanel>
-
-      {type === "material" ? (
-        <section className="grid gap-3 md:grid-cols-3">
-          {stageTotals.map((item) => (
-            <div key={item.stage} className="card-standard p-4">
-              <p className="text-xs font-semibold text-slate-500">{item.stage}</p>
-              <p className="mt-1 text-lg font-semibold text-white"><Amount>{formatCurrency(item.total)}</Amount></p>
-            </div>
-          ))}
-        </section>
-      ) : null}
-
-      <EntryLogList
-        siteId={siteId}
-        type={type}
-        entries={entries}
-        sort={filters.sort}
-        highlightId={highlightId}
-        onDeleted={() => router.refresh()}
-      />
-        </>
+        </Field>
+        {hasCost && <StageField value={filters.workStage} onChange={(workStage) => set({ workStage })} stages={workStages} />}
+        <SortField value={filters.sort} onChange={(sort) => set({ sort })} withSpend={hasCost} />
+      </FilterBar>
+      <ListSummary count={entries.length} spend={hasCost ? totalSpend : null} limited />
+      {hasCost && view === "types" ? (
+        <CategoryGrid entries={entries} type={type} siteId={siteId} />
+      ) : (
+        <EntryLogList
+          type={type}
+          entries={entries}
+          sort={initialFilters.sort}
+          highlightId={highlightId}
+          onDeleted={() => router.refresh()}
+        />
       )}
-    </div>
+    </>
+  );
+
+  // Labour and material have something to show beside the list; the rest is one column.
+  const beside =
+    type === "labour" ? (
+      <PeopleThisWeek siteId={siteId} siteName={site.name} className="max-lg:order-last" />
+    ) : type === "material" ? (
+      <StageCostCard entries={entries} stages={workStages} />
+    ) : null;
+
+  return (
+    <>
+      <PageHeading title={typeLabel[type]} subtitle={site.name} />
+      {beside ? (
+        <div className="cols cols-aside">
+          <div>{beside}</div>
+          <div>{list}</div>
+        </div>
+      ) : (
+        <div className="mx-auto grid max-w-3xl gap-card">{list}</div>
+      )}
+    </>
+  );
+}
+
+/** What the materials shown cost per work stage. */
+function StageCostCard({ entries, stages }: { entries: Entry[]; stages: string[] }) {
+  const costs = stages
+    .map((stage) => ({
+      stage,
+      total: entries.filter((entry) => entry.workStage === stage).reduce((sum, entry) => sum + Number(entry.cost ?? 0), 0),
+    }))
+    .filter((item) => item.total > 0);
+  if (costs.length === 0) return null;
+  const most = Math.max(...costs.map((item) => item.total));
+  return (
+    <Card className="grid gap-3.25 max-lg:order-last">
+      <SectionHeading>Cost by work stage</SectionHeading>
+      {costs.map(({ stage, total }) => (
+        <div key={stage}>
+          <p className="mb-1.75 flex items-baseline justify-between gap-3">
+            <span className="min-w-0 truncate">{stage}</span>
+            <span className="num font-medium">
+              <Amount>{shortRupees(total)}</Amount>
+            </span>
+          </p>
+          <div data-amount-chart="">
+            <ProgressBar percent={(total / most) * 100} label={`${stage}, next to the costliest stage`} />
+          </div>
+        </div>
+      ))}
+    </Card>
   );
 }

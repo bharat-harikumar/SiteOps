@@ -1,57 +1,40 @@
 "use client";
 
 import { Amount } from "@/components/ui/Amount";
-import Link from "next/link";
+import { ListRow } from "@/components/ui/ListRow";
+import { TypeIcon } from "@/components/ui/TypeIcon";
+import { EmptyState } from "@/components/ui/page-primitives";
+import { dayName } from "@/lib/ui/localDate";
+import { formatRupees } from "@/lib/ui/money";
+import { useLocalToday } from "@/lib/ui/useLocalToday";
 
-import { EntryTypeIcon } from "@/components/constants/EntryTypeIcon";
-import { formatDate } from "@/lib/utils/formatDate";
-import { buildCategorySummaries } from "@/components/operations/categoryView";
-import { type Entry, formatCurrency, type EntryType } from "@/components/operations/entryFormat";
+import { buildCategorySummaries } from "./categoryView";
+import type { Entry, EntryType } from "./entryFormat";
 
-type CategoryGridProps = {
-  entries: Entry[];
-  type: EntryType;
-  siteId: string;
-};
-
-export default function CategoryGrid({ entries, type, siteId }: CategoryGridProps) {
+/** Entries added up per work, material or machine; each opens its own list. */
+export default function CategoryGrid({ entries, type, siteId }: { entries: Entry[]; type: EntryType; siteId: string }) {
+  const today = useLocalToday();
   const summaries = buildCategorySummaries(entries, type);
-
-  if (summaries.length === 0) {
-    return (
-      <div className="text-center py-20 bg-white/2 rounded-2xl border border-dashed border-white/5">
-        <p className="text-slate-500 text-xs font-semibold">
-          No logs found
-        </p>
-      </div>
-    );
-  }
+  if (summaries.length === 0) return <EmptyState title="Nothing here" hint="No entries match. Try other dates, or clear the filters" />;
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <ul className="grid gap-row">
       {summaries.map((summary) => (
-        <Link
-          key={summary.key}
-          href={`/app/sites/${siteId}/operations/${type}/${encodeURIComponent(summary.key)}`}
-          className="card-standard p-4 space-y-3 hover:border-blue-500/30 transition-colors"
-        >
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center text-blue-400 shrink-0">
-              <EntryTypeIcon type={type} className="w-6 h-6" />
-            </div>
-            <p className="font-semibold text-slate-100 truncate">{summary.key}</p>
-          </div>
-          <div className="flex items-center justify-between">
-            <p className="text-xs text-slate-500">{summary.count} entries</p>
-            <p className="text-sm font-semibold text-blue-400"><Amount>{formatCurrency(summary.totalSpend)}</Amount></p>
-          </div>
-          {summary.lastActivity ? (
-            <p className="text-xs font-semibold text-slate-500">
-              {formatDate(summary.lastActivity)}
-            </p>
-          ) : null}
-        </Link>
+        <li key={summary.key}>
+          <ListRow
+            href={`/app/sites/${siteId}/operations/${type}/${encodeURIComponent(summary.key)}`}
+            leading={<TypeIcon type={type} />}
+            title={summary.key}
+            subtitle={[
+              `${summary.count.toLocaleString("en-IN")} ${summary.count === 1 ? "entry" : "entries"}`,
+              summary.lastActivity && `last ${dayName(summary.lastActivity, today).replace(/^[TY]/, (letter) => letter.toLowerCase())}`,
+            ]
+              .filter(Boolean)
+              .join(", ")}
+            value={<Amount>{formatRupees(summary.totalSpend)}</Amount>}
+          />
+        </li>
       ))}
-    </div>
+    </ul>
   );
 }

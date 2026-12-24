@@ -91,4 +91,13 @@
       align-content: start;
     }
   }
+
+  /* Days far off screen are not drawn until they come near. The padding leaves
+     room for shadows, which would be cut at the edge otherwise. */
+  .day-group {
+    margin: -16px;
+    padding: 16px;
+    content-visibility: auto;
+    contain-intrinsic-size: auto 260px;
+  }
 }

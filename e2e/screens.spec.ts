@@ -32,9 +32,9 @@ const SCREENS: Screen[] = [
   ...ENTRY_TYPES.map((type) => ({
     name: `new ${type} entry`,
     path: ({ source, categories }: Ids) => `/app/logs/new/${categories[type]}?siteId=${source}`,
-    heading: /^Log /,
+    heading: /./,
   })),
-  { name: "edit entry", path: ({ entryId }) => `/app/logs/${entryId}?type=labour`, heading: /^Edit Labour$/ },
+  { name: "edit entry", path: ({ entryId }) => `/app/logs/${entryId}?type=labour`, heading: /^Edit labour$/ },
   { name: "new transfer", path: () => "/app/transfers/new", heading: /./ },
   { name: "resource requests", path: () => "/app/requests/resource", heading: /^Requests$/ },
   { name: "field requests", path: () => "/app/requests/field", heading: /^Field requests$/, only: "Admin" },
@@ -43,11 +43,11 @@ const SCREENS: Screen[] = [
   { name: "company tools", path: () => "/app/tools", heading: /^Company Tools$/, only: "Admin" },
   { name: "approvals", path: () => "/app/admin/approvals", heading: /^Approvals$/, only: "Admin" },
   { name: "users", path: () => "/app/admin/users", heading: /user/i, only: "Admin" },
-  { name: "catalog", path: () => "/app/admin/catalog", heading: /^Catalog Management$/, only: "Admin" },
-  { name: "expenses", path: () => "/app/admin/expenses", heading: /^Site spend browser$/, only: "Admin" },
-  { name: "analytics", path: () => "/app/admin/analytics", heading: /^Admin analytics$/, only: "Admin" },
-  { name: "live feed", path: () => "/app/admin/live-feed", heading: /^Live Feed$/, only: "Admin" },
-  { name: "data", path: () => "/app/admin/data", heading: /^Data & Backups$/, only: "Admin" },
+  { name: "catalog", path: () => "/app/admin/catalog", heading: /^Catalog$/, only: "Admin" },
+  { name: "expenses", path: () => "/app/admin/expenses", heading: /^Expenses$/, only: "Admin" },
+  { name: "analytics", path: () => "/app/admin/analytics", heading: /^Analytics$/, only: "Admin" },
+  { name: "live feed", path: () => "/app/admin/live-feed", heading: /^Live feed$/, only: "Admin" },
+  { name: "data", path: () => "/app/admin/data", heading: /^Data export$/, only: "Admin" },
 ];
 
 // Known faults outside the redesign's reach.

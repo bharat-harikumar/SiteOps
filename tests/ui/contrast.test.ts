@@ -17,6 +17,9 @@ import { describe, expect, test } from "vitest";
 // which a grep for the shorthand alone silently misses).
 const LOW_CONTRAST_PLACEHOLDER = /placeholder-slate-(500|600|700|800|900)\b|placeholder:text-slate-(500|600|700|800|900)\b/;
 
+// Old look, no longer used, kept until the owner says it can go.
+const KEPT_FOR_REVERT: string[] = [];
+
 function walkFiles(root: string): string[] {
   const out: string[] = [];
   const stack = [root];
@@ -52,46 +55,18 @@ describe("placeholder contrast", () => {
   });
 });
 
-// F17, second half. 98 call sites use text-[9px]/text-[10px]; most are
-// decorative micro-labels that duplicate adjacent content, and bumping all of
-// them would be a redesign rather than a fix. These are the ones a user must
-// actually read — each labels a number, names a row's type, or is the only text
-// on an otherwise blank screen. The fence is keyed by the element's content so
-// it survives the lines moving.
-const MICRO_TEXT = /text-\[(9|10)px\]/;
-
-const USER_CRITICAL: ReadonlyArray<readonly [string, string]> = [
-  // [file, a string that identifies the element's line]
-  ["components/operations/EntryLogList.tsx", "Running total"],
-  ["components/operations/EntryLogList.tsx", "Day total"],
-  ["components/operations/EntryLogList.tsx", "text-slate-500 text-xs font-semibold"], // empty-state copy
-  ["app/app/sites/[id]/operations/[type]/AllOperationsPageClient.tsx", "Logs</p>"],
-  ["app/app/sites/[id]/operations/[type]/AllOperationsPageClient.tsx", "Day total"],
-  ["app/app/sites/[id]/operations/[type]/AllOperationsPageClient.tsx", "text-slate-500 text-xs font-semibold"], // empty-state copy
-  ["app/app/sites/[id]/operations/[type]/AllOperationsPageClient.tsx", "getTypeColor(row.type)"], // row type chip
-];
-
-describe("type floor for user-critical text", () => {
-  const repoRoot = path.resolve(__dirname, "..", "..");
-
-  test.each(USER_CRITICAL)("%s: the line containing %j is at least 12px", (file, needle) => {
-    const lines = readFileSync(path.join(repoRoot, file), "utf8").split("\n");
-    const matching = lines.filter((line) => line.includes(needle));
-
-    expect(matching.length).toBeGreaterThan(0); // the needle must still exist
-    for (const line of matching) expect(line).not.toMatch(MICRO_TEXT);
-  });
-
-  test("work-stage chips are content, not decoration, so they clear the floor", () => {
-    // renderEntrySummary draws the work-stage chip for four of the five types;
-    // it is the entry's stage, not a repeat of anything next to it.
-    const lines = readFileSync(
-      path.join(repoRoot, "components/operations/entryFormat.tsx"),
-      "utf8",
-    ).split("\n");
-    const chips = lines.filter((line) => line.includes("border-emerald-500/20"));
-
-    expect(chips).toHaveLength(4);
-    for (const chip of chips) expect(chip).not.toMatch(MICRO_TEXT);
+// F17, second half: 13px is the smallest text anywhere, whatever it says.
+describe("type floor", () => {
+  test("no file sets text under 13px", () => {
+    const repoRoot = path.resolve(__dirname, "..", "..");
+    const offenders = ["app", "components"]
+      .flatMap((part) => walkFiles(path.join(repoRoot, part)))
+      .filter((file) => !KEPT_FOR_REVERT.some((kept) => file.endsWith(kept)))
+      .filter((file) =>
+        [...readFileSync(file, "utf8").matchAll(/text-\[([\d.]+)(px|rem)\]/g)].some(
+          ([, size, unit]) => Number(size) * (unit === "rem" ? 16 : 1) < 13,
+        ),
+      );
+    expect(offenders.map((file) => path.relative(repoRoot, file))).toEqual([]);
   });
 });

@@ -75,7 +75,9 @@ export function AppHeader({ initialUnread = 0 }: Props) {
     if (parentIsBehind(readStack(window.sessionStorage), parent)) {
       router.back();
     } else {
-      router.push(parent);
+      // Going up from an entry form keeps the site already chosen.
+      const siteId = parent === '/app/logs/new' && new URLSearchParams(window.location.search).get('siteId');
+      router.push(siteId ? `${parent}?siteId=${encodeURIComponent(siteId)}` : parent);
     }
   }
 

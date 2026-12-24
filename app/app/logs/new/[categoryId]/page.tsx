@@ -1,11 +1,11 @@
-import { ArrowLeft } from 'lucide-react';
 import { eq } from "drizzle-orm";
 import dynamicImport from "next/dynamic";
 import { headers } from "next/headers";
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
 import { resolveEntryKind } from "@/components/logs/entryFieldRegistry";
+import { ButtonLink } from "@/components/ui/ButtonLink";
+import { PageHeading } from "@/components/ui/page-primitives";
 import { ReportingFromCard } from "@/components/logs/ReportingFromCard";
 
 // Code-split the two entry forms (446 + ~210 LOC). Only one renders per request,
@@ -53,46 +53,23 @@ export default async function LogsNewCategoryPage({
     role: session.user.role as "Admin" | "Supervisor",
   });
 
-  const backHref = siteId
-    ? `/app/logs/new?siteId=${encodeURIComponent(siteId)}`
-    : "/app/logs/new";
-
   return (
-    <div className="max-w-2xl mx-auto space-y-6 pt-2">
-      <div className="px-1 flex items-center gap-3">
-        <Link
-          href={backHref}
-          className="p-2 -ml-2 rounded-xl hover:bg-white/5 transition-colors text-slate-400"
-        >
-          <ArrowLeft className="w-[18px] h-[18px]" />
-        </Link>
-        <div>
-          <h2 className="text-2xl font-semibold tracking-tight text-white">Log {category.name}</h2>
-          <p className="text-sm text-slate-500 font-medium">Step 2 of 2 — fill in the entry</p>
-        </div>
-      </div>
-      <ReportingFromCard
-        site={reportingSite}
-        action={
-          <Link href="/app/logs/new" className="btn-secondary px-3 py-2 shrink-0">
-            {reportingSite ? "Change" : "Choose site"}
-          </Link>
-        }
-      />
-      {resolveEntryKind(category.name) === "dynamic" ? (
-        <DynamicEntryForm
-          categoryId={category.categoryId}
-          categoryName={category.name}
-          siteId={siteId}
+    <>
+      <PageHeading title={category.name} subtitle={reportingSite?.name ?? "New log"} />
+      {!reportingSite ? (
+        <ReportingFromCard
+          site={null}
+          action={
+            <ButtonLink variant="link" href="/app/logs/new">
+              Choose site
+            </ButtonLink>
+          }
         />
+      ) : resolveEntryKind(category.name) === "dynamic" ? (
+        <DynamicEntryForm categoryId={category.categoryId} categoryName={category.name} siteId={siteId} />
       ) : (
-        <EntryForm
-          categoryId={category.categoryId}
-          categoryName={category.name}
-          siteId={siteId}
-          role={session.user.role as "Admin" | "Supervisor"}
-        />
+        <EntryForm categoryId={category.categoryId} categoryName={category.name} siteId={siteId} />
       )}
-    </div>
+    </>
   );
 }

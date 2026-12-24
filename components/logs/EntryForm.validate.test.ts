@@ -144,7 +144,7 @@ describe("work stage validation", () => {
           workStage: null,
         },
       }),
-    ).toEqual({ field: "workStage", message: "Work Stage is required" });
+    ).toEqual({ field: "workStage", message: "Work stage is required" });
   });
 
   it("permits saving a legacy untagged entry", () => {

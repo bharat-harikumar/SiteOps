@@ -12,10 +12,12 @@ import {
   mapEntryToFormValues,
 } from "@/components/logs/mapEntryToFormValues";
 import { isEntryType } from "@/components/logs/entryTypes";
+import { PageHeading } from "@/components/ui/page-primitives";
 import { checkOwnership } from "@/lib/auth/ownership";
 import { safeGetSessionFromHeaders } from "@/lib/auth/session";
 import { db } from "@/lib/db/client";
 import { getEntryById } from "@/lib/db/queries/entries";
+import { getSiteById } from "@/lib/db/queries/sites";
 import { categories } from "@/lib/db/schema";
 
 export const dynamic = "force-dynamic";
@@ -63,23 +65,21 @@ export default async function LogsEntryPage({
   );
   const entrySiteId = (entry as any).siteId as string | undefined;
 
+  const site = entrySiteId ? await getSiteById(entrySiteId) : null;
+
   return (
-    <div className="max-w-2xl mx-auto space-y-6 pt-2">
-      <div className="px-1">
-        <h2 className="text-2xl font-semibold tracking-tight text-white">Edit {categoryName}</h2>
-        <p className="text-sm text-slate-500 font-medium mt-1.5">Update the fields and save your changes</p>
-      </div>
+    <>
+      <PageHeading title={`Edit ${type}`} subtitle={site?.name} />
       <EntryForm
         categoryId={categoryId}
         categoryName={categoryName}
         siteId={entrySiteId}
-        role={session.user.role as "Admin" | "Supervisor"}
         entryId={entryId}
         initialValues={initialValues}
         entryCreatedAt={
           (entry as any).createdAt ? String((entry as any).createdAt) : null
         }
       />
-    </div>
+    </>
   );
 }

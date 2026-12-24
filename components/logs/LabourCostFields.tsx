@@ -1,19 +1,16 @@
-import { formatCurrency } from "@/components/operations/entryFormat";
+import { CountInput } from "@/components/ui/CountInput";
+import { Field, TextInput } from "@/components/ui/Field";
+import { Card } from "@/components/ui/Surface";
 import { ENTRY_FIELD_CONSTRAINTS } from "@/lib/entryTypes/constraints";
 import { labourSpend } from "@/lib/services/labourSpend";
 
 import type { ValidationFailure } from "./EntryForm.validate";
 
-type Props = {
-  splitLabour: boolean;
-  values: Record<string, unknown>;
-  update: (name: string, value: string) => void;
-  fieldError: ValidationFailure | null;
-};
-
 type InputRules = { min: number; max?: number; step: number; required?: boolean };
 type Role = {
   label: string;
+  one: string;
+  many: string;
   countName: string;
   wageName: string;
   idPrefix: string;
@@ -23,14 +20,16 @@ type Role = {
 
 const SPLIT_RULES = { idPrefix: "split-", countRules: { min: 0, step: 1 }, wageRules: { min: 0, step: 0.01 } };
 const SPLIT_ROLES: Role[] = [
-  { label: "Mason", countName: "masonCount", wageName: "masonSalaryAmount", ...SPLIT_RULES },
-  { label: "Helper", countName: "helperCount", wageName: "helperSalaryAmount", ...SPLIT_RULES },
+  { label: "Masons", one: "mason", many: "masons", countName: "masonCount", wageName: "masonSalaryAmount", ...SPLIT_RULES },
+  { label: "Helpers", one: "helper", many: "helpers", countName: "helperCount", wageName: "helperSalaryAmount", ...SPLIT_RULES },
 ];
 // Ordinary labour saves to peopleCount / wagePerHead. The `field-` ids are what
 // EntryForm scrolls to and focuses when one of them fails validation.
 const LABOUR_ROLES: Role[] = [
   {
-    label: "Labour",
+    label: "People",
+    one: "person",
+    many: "people",
     countName: "peopleCount",
     wageName: "wagePerHead",
     idPrefix: "field-",
@@ -38,80 +37,77 @@ const LABOUR_ROLES: Role[] = [
     wageRules: { ...ENTRY_FIELD_CONSTRAINTS.wagePerHead, required: true },
   },
 ];
+const rolesFor = (splitLabour: boolean) => (splitLabour ? SPLIT_ROLES : LABOUR_ROLES);
 
-const labelClass = "text-xs font-semibold text-slate-400";
-const errorClass = "text-xs font-semibold text-rose-400";
-
-// Who worked and what each person was paid: Mason + Helper boxes on split work
-// types (Plastering / Brick work), one Labour box on every other type.
-export function LabourCostFields({ splitLabour, values, update, fieldError }: Props) {
-  const roles = splitLabour ? SPLIT_ROLES : LABOUR_ROLES;
+/**
+ * What the crew costs, line by line and in all. The total comes from labourSpend,
+ * the function the saved entry is read back through, so the form can never quote
+ * a figure the list disagrees with. Only the roles on screen count: values typed
+ * before switching work type stay in the form but are not saved.
+ */
+export function labourTotal(splitLabour: boolean, values: Record<string, unknown>) {
   const num = (name: string) => Number(values[name] || 0);
-  // The salary field is a PER-PERSON wage, so a role costs count × wage. The
-  // total comes from labourSpend — the same function the saved entry is read
-  // back through — so the form can never quote a figure the list disagrees
-  // with. Only the visible roles are passed: values typed before switching work
-  // type stay in the form state but are not saved.
-  const entryTotal = labourSpend(
-    Object.fromEntries(roles.flatMap((r) => [r.countName, r.wageName]).map((name) => [name, num(name)])),
-  );
-
-  const renderInput = (role: Role, name: string, label: string, rules: InputRules, inputMode: "numeric" | "decimal") => {
-    const id = `${role.idPrefix}${name}`;
-    // Split errors cover the whole grid and are shown above it instead.
-    const error = !splitLabour && fieldError?.field === name ? fieldError.message : null;
-    return (
-      <div className="space-y-2">
-        <label htmlFor={id} className={labelClass}>
-          {label}
-          {rules.required ? " *" : null}
-        </label>
-        <input
-          id={id}
-          type="number"
-          inputMode={inputMode}
-          {...rules}
-          value={String(values[name] ?? "")}
-          onChange={(event) => update(name, event.target.value)}
-          className="input-standard"
-        />
-        {error ? (
-          <p role="alert" className={errorClass}>
-            {error}
-          </p>
-        ) : null}
-      </div>
-    );
+  const roles = rolesFor(splitLabour);
+  return {
+    total: labourSpend(Object.fromEntries(roles.flatMap((r) => [r.countName, r.wageName]).map((name) => [name, num(name)]))),
+    lines: roles.map((role) => {
+      const count = num(role.countName);
+      return { label: `${count} ${count === 1 ? role.one : role.many}`, amount: count * num(role.wageName) };
+    }),
   };
+}
+
+// Who worked and what each person was paid: masons and helpers on split work
+// types (plastering, brick work), one card of people on every other type.
+export function LabourCostFields({
+  splitLabour,
+  values,
+  update,
+  fieldError,
+}: {
+  splitLabour: boolean;
+  values: Record<string, unknown>;
+  update: (name: string, value: string) => void;
+  fieldError: ValidationFailure | null;
+}) {
+  // On split types an error on masonCount is about the whole crew, so it leads.
+  const crewError = splitLabour && fieldError?.field === "masonCount" ? fieldError.message : null;
+  const errorFor = (name: string) => (fieldError?.field === name && !crewError ? fieldError.message : null);
 
   return (
-    <div className={splitLabour ? "grid gap-4 md:grid-cols-2" : "grid gap-4"}>
-      {!splitLabour ? null : fieldError?.field === "masonCount" ? (
-        <p id="field-masonCount" role="alert" className={`md:col-span-2 ${errorClass}`}>
-          {fieldError.message}
+    <>
+      {crewError && (
+        <p id="field-masonCount" role="alert" className="rounded-card bg-danger-soft px-4 py-3 text-sm font-medium text-danger">
+          {crewError}
         </p>
-      ) : (
-        // Keeps the scroll anchor resolvable on the very first submit, before
-        // the error node has been rendered.
-        <span id="field-masonCount" className="hidden" aria-hidden="true" />
       )}
-      {roles.map((role) => (
-        <section key={role.label} className="space-y-3 rounded-xl border border-white/10 bg-white/[0.03] p-4">
-          <p className="text-xs font-semibold text-blue-400">{role.label}</p>
-          {renderInput(role, role.countName, "Count", role.countRules, "numeric")}
-          {renderInput(role, role.wageName, "Salary Amount (per person)", role.wageRules, "decimal")}
-          <p className="text-xs font-semibold text-slate-400">
-            {num(role.countName)} x {formatCurrency(num(role.wageName))} ={" "}
-            <span className="text-slate-200">{formatCurrency(num(role.countName) * num(role.wageName))}</span>
-          </p>
-        </section>
-      ))}
-      <p
-        className={`${splitLabour ? "md:col-span-2 " : ""}flex items-center justify-between rounded-xl border border-blue-500/20 bg-blue-500/10 px-4 py-3 text-sm font-semibold text-slate-200`}
-      >
-        <span className="text-xs font-semibold text-blue-400">Entry total</span>
-        <span className="text-blue-400">{formatCurrency(entryTotal)}</span>
-      </p>
-    </div>
+      {rolesFor(splitLabour).map((role) => {
+        const wageId = `${role.idPrefix}${role.wageName}`;
+        return (
+          <Card key={role.label} className="grid gap-card">
+            <CountInput
+              id={`${role.idPrefix}${role.countName}`}
+              label={role.label}
+              value={String(values[role.countName] ?? "")}
+              onChange={(value) => update(role.countName, value)}
+              rules={role.countRules}
+              error={errorFor(role.countName)}
+              slider
+            />
+            <Field id={wageId} label={`Pay per ${role.one} (₹)`} error={errorFor(role.wageName)}>
+              <TextInput
+                id={wageId}
+                type="number"
+                inputMode="decimal"
+                enterKeyHint="next"
+                {...role.wageRules}
+                value={String(values[role.wageName] ?? "")}
+                onChange={(event) => update(role.wageName, event.target.value)}
+              />
+            </Field>
+          </Card>
+        );
+      })}
+    </>
   );
 }

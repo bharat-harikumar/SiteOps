@@ -20,3 +20,12 @@ export function ButtonLink({
     </Link>
   );
 }
+
+/** An icon that opens a page, inside a row that is already raised. */
+export function IconLink({ label, icon: Icon, ...props }: Omit<ComponentProps<typeof Link>, "children"> & { label: string; icon: LucideIcon }) {
+  return (
+    <Link aria-label={label} className="pressable grid h-11 w-9.5 shrink-0 place-items-center rounded-full text-ink" {...props}>
+      <Icon className="size-5" strokeWidth={1.7} aria-hidden />
+    </Link>
+  );
+}

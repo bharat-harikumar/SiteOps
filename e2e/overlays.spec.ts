@@ -74,7 +74,7 @@ test.describe("calendar and dropdown on a phone", () => {
     await expect(page.getByRole("dialog", { name: "Choose date" })).toBeVisible();
     await page.goBack();
     await expect(page.getByRole("dialog", { name: "Choose date" })).toHaveCount(0);
-    await expect(page.getByRole("heading", { name: "Log Labour" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Labour" })).toBeVisible();
   });
 });
 

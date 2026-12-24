@@ -1,7 +1,7 @@
 "use client";
 
-import { CheckCircle2, Save, Trash2 } from 'lucide-react';
-import { useState, type FormEvent, type ReactNode } from "react";
+import { Check, Trash2 } from "lucide-react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useNavRouter } from '@/lib/nav/useNavRouter';
 import { toast } from "sonner";
 import { confirmDialog } from "@/lib/ui/confirm";
@@ -27,17 +27,22 @@ import {
   type EntryField,
 } from "./entryFieldRegistry";
 import { clearsFieldError, validateEntryValues, type ValidationFailure } from "./EntryForm.validate";
-import { LabourCostFields } from "./LabourCostFields";
+import { EntryTotal } from "./EntryTotal";
+import { LabourCostFields, labourTotal } from "./LabourCostFields";
 import { SubcategoryCombobox, type SubcategoryOption } from "./SubcategoryCombobox";
 import { UnitSelect, type UnitOption } from "./UnitSelect";
+import { Button } from "@/components/ui/Button";
+import { CountInput } from "@/components/ui/CountInput";
 import { DatePicker } from "@/components/ui/DatePicker";
+import { Field, TextArea, TextInput } from "@/components/ui/Field";
 import { Select } from "@/components/ui/Select";
+import { Card } from "@/components/ui/Surface";
+import { useLocalToday } from "@/lib/ui/useLocalToday";
 
 type Props = {
   categoryId: string;
   categoryName: string;
   siteId?: string;
-  role: "Admin" | "Supervisor";
   entryId?: string;
   initialValues?: Record<string, unknown>;
   // Drives the legacy Work Stage exemption — entries predating the field
@@ -48,16 +53,17 @@ type Props = {
 
 type FieldValue = string | number | SubcategoryOption | UnitOption | null;
 
-const labelClass = "text-xs font-semibold text-slate-400";
-const inputClass =
-  "input-standard";
-const textareaClass =
-  "input-standard min-h-[88px] resize-none";
+// Which card a field sits in. Anything else is something to count or pay for.
+const BASICS = new Set(["date", "workType", "materialType", "equipmentType", "category", "incidentType", "severity", "workStage", "name"]);
+const NOTES = new Set(["description", "remarks"]);
+const HINTS: Record<string, string> = {
+  remarks: "Anything the office should know",
+  description: "What happened, or what it was for",
+};
 
 function defaultValue(field: EntryField): FieldValue {
   switch (field.kind) {
-    case "date":
-      return new Date().toISOString().slice(0, 10);
+    case "date": // Today, once the phone has said which day that is.
     case "number":
     case "text":
     case "textarea":
@@ -80,7 +86,6 @@ export function EntryForm({
   categoryId,
   categoryName,
   siteId,
-  role,
   entryId,
   initialValues,
   entryCreatedAt,
@@ -126,6 +131,12 @@ export function EntryForm({
     }
     return v;
   });
+  const today = useLocalToday();
+  const hasDate = fields.some((f) => f.name === "date");
+  useEffect(() => {
+    if (today && hasDate && !isEdit) setValues((v) => (v.date ? v : { ...v, date: today }));
+  }, [today, hasDate, isEdit]);
+
   // One Idempotency-Key per submission: a retry of the same data cannot save twice.
   const [idemKeys] = useState(createIdempotencyKeys);
   const [submitting, setSubmitting] = useState(false);
@@ -140,8 +151,8 @@ export function EntryForm({
     if (!next && isEdit && hadInitialOt) {
       const confirmed = await confirmDialog({
         title: "Remove overtime from this entry?",
-        message: "The saved OT amount will be cleared when you save.",
-        confirmLabel: "Remove OT",
+        message: "The saved overtime amount is cleared when you save.",
+        confirmLabel: "Remove overtime",
         tone: "danger",
       });
       if (!confirmed) return;
@@ -257,24 +268,21 @@ export function EntryForm({
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    const err = validate();
+    // Our own checks first, then the limits set on each input (lowest, highest, step).
+    const outOfRange = (e.currentTarget as HTMLFormElement).querySelector<HTMLInputElement>("input[id]:invalid");
+    const err =
+      validate() ??
+      (outOfRange && { field: outOfRange.id.replace(/^(field|split)-/, ""), message: outOfRange.validationMessage });
     if (err) {
       setFieldError(err);
       // notifyGenericError is the string escape hatch (notifyError needs a
       // ClientResult). The message comes from our own validator, never a backend
       // string, so toast discipline is preserved.
       notifyGenericError(err.message);
-      // Bring the offending field into view — on a long form the inline error is
-      // otherwise off-screen. Prefer the input itself (focusable); fall back to
-      // the row wrapper for pickers that render no input id. `siteId` has no
-      // rendered row at all, hence the optional chaining.
-      if (typeof document !== "undefined") {
-        const el =
-          document.getElementById(`field-${err.field}`) ??
-          document.getElementById(`fieldrow-${err.field}`);
-        el?.scrollIntoView({ block: "center", behavior: "smooth" });
-        (el as HTMLElement | null)?.focus?.({ preventScroll: true });
-      }
+      // Bring the field into view: on a long form its message is off-screen.
+      const el = document.getElementById(`field-${err.field}`) ?? document.getElementById(`split-${err.field}`);
+      el?.scrollIntoView({ block: "center", behavior: "smooth" });
+      el?.focus({ preventScroll: true });
       return;
     }
     setFieldError(null);
@@ -300,7 +308,7 @@ export function EntryForm({
       return;
     }
     idemKeys.clear();
-    toast.success(isEdit ? "Entry updated" : "Entry created");
+    toast.success(isEdit ? "Entry saved" : "Entry saved");
     if (onSuccess) { onSuccess(); return; }
     const spend = kind === "material" || kind === "expense" || kind === "labour" || kind === "machinery";
     if (spend && res.data) {
@@ -313,9 +321,9 @@ export function EntryForm({
   async function handleDelete() {
     if (!entryId || kind === "dynamic") return;
     const confirmed = await confirmDialog({
-      title: "Delete Log Entry",
-      message: "Are you sure you want to delete this log entry? This action cannot be undone.",
-      confirmLabel: "Delete Entry",
+      title: "Delete this entry?",
+      message: "It is removed from the site and its totals. This cannot be undone.",
+      confirmLabel: "Delete entry",
       tone: "danger",
     });
     if (!confirmed) return;
@@ -332,255 +340,213 @@ export function EntryForm({
     router.replace(successDestination());
   }
 
+  const errorFor = (name: string) => (fieldError?.field === name ? fieldError.message : null);
+  const row = (f: EntryField, wide: boolean) => (
+    <div key={f.name} className={wide ? "col-span-2" : "min-w-0"}>
+      <FieldRow
+        field={f}
+        value={values[f.name]}
+        onChange={(v) => update(f.name, v)}
+        categoryId={catalogParentIdFor(f)}
+        siteId={siteId}
+        allowedUnitNames={kind === "material" ? (materialUnitRule?.allowedNames ?? undefined) : undefined}
+        error={errorFor(f.name)}
+      />
+    </div>
+  );
+  /** Two to a line; a lone last one takes the whole line. */
+  const paired = (list: EntryField[]) => (
+    <Card className="grid grid-cols-2 gap-card">
+      {list.map((f, index) => row(f, isCounted(f) || (index === list.length - 1 && index % 2 === 0)))}
+    </Card>
+  );
+
+  const basics = fields.filter((f) => BASICS.has(f.name));
+  const notes = fields.filter((f) => NOTES.has(f.name));
+  // Counted ones lead, so the rest pair up under them.
+  const amounts = fields
+    .filter((f) => !BASICS.has(f.name) && !NOTES.has(f.name))
+    .sort((a, b) => Number(isCounted(b)) - Number(isCounted(a)));
+
   return (
-    <form onSubmit={handleSubmit} className="card-standard p-6 space-y-5">
-      {fields.map((f) => {
-        if (kind === "labour" && f.name === "peopleCount") {
-          return (
-            <LabourCostFields
-              key="labour-cost-fields"
-              splitLabour={splitLabour}
-              values={values}
-              update={update}
-              fieldError={fieldError}
-            />
-          );
-        }
-        // The cost box above already holds the salary input, so wagePerHead only
-        // marks where overtime goes: right after the cost fields.
-        if (kind === "labour" && f.name === "wagePerHead") {
-          return (
-            <LabourOvertimeFields key="labour-overtime" otEnabled={otEnabled} onToggle={handleToggleOt} hint={overtimeHint(splitLabour)}>
-              <FieldRow
-                field={OT_AMOUNT_FIELD}
-                value={values.otTotalAmount}
-                onChange={(v) => update(OT_AMOUNT_FIELD.name, v)}
-                categoryId=""
-                role={role}
-                siteId={siteId}
-                error={fieldError?.field === OT_AMOUNT_FIELD.name ? fieldError.message : undefined}
-              />
-            </LabourOvertimeFields>
-          );
-        }
-        return (
-          <FieldRow
-            key={f.name}
-            field={f}
-            value={values[f.name]}
-            onChange={(v) => update(f.name, v)}
-            categoryId={catalogParentIdFor(f)}
-            role={role}
-            siteId={siteId}
-            allowedUnitNames={kind === "material" ? (materialUnitRule?.allowedNames ?? undefined) : undefined}
-            error={fieldError?.field === f.name ? fieldError.message : undefined}
-          />
-        );
-      })}
-      <div className="pt-4 space-y-3">
-        <button
-          type="submit"
-          disabled={submitting}
-          className="btn-primary w-full py-3.5 flex items-center justify-center gap-2"
-        >
-          {isEdit ? <Save className="w-[18px] h-[18px]" /> : <CheckCircle2 className="w-[18px] h-[18px]" />}
-          {submitting ? "Saving…" : isEdit ? "Update Entry" : "Submit Entry"}
-        </button>
-        {isEdit ? (
-          <button
-            type="button"
-            onClick={() => void handleDelete()}
-            disabled={deleting}
-            className="w-full flex items-center justify-center gap-2 py-3 rounded-xl border border-red-500/30 bg-red-500/10 text-xs font-semibold text-red-400 hover:bg-red-500/20 transition disabled:opacity-50"
-          >
-            <Trash2 className="w-[18px] h-[18px]" />
-            {deleting ? "Deleting…" : "Delete Entry"}
-          </button>
-        ) : null}
+    <form onSubmit={handleSubmit} noValidate className="cols">
+      <div>
+        {paired(basics)}
+        {kind === "labour" ? (
+          <LabourCostFields splitLabour={splitLabour} values={values} update={update} fieldError={fieldError} />
+        ) : (
+          amounts.length > 0 && (
+            <Card className="grid grid-cols-2 gap-card">
+              {amounts.map((f) => {
+                const pair = amounts.filter((other) => !isCounted(other));
+                const at = pair.indexOf(f);
+                return row(f, isCounted(f) || (at === pair.length - 1 && at % 2 === 0));
+              })}
+            </Card>
+          )
+        )}
+      </div>
+
+      <div>
+        <Card className="grid gap-card">
+          {kind === "labour" && (
+            <>
+              <Toggle checked={otEnabled} onChange={(next) => void handleToggleOt(next)} label="Overtime" />
+              {otEnabled && (
+                <FieldRow
+                  field={OT_AMOUNT_FIELD}
+                  value={values.otTotalAmount}
+                  onChange={(v) => update(OT_AMOUNT_FIELD.name, v)}
+                  hint={overtimeHint(splitLabour)}
+                  error={errorFor(OT_AMOUNT_FIELD.name)}
+                />
+              )}
+            </>
+          )}
+          {notes.map((f) => (
+            <FieldRow key={f.name} field={f} value={values[f.name]} onChange={(v) => update(f.name, v)} error={errorFor(f.name)} />
+          ))}
+        </Card>
+        <Total kind={kind} values={values} splitLabour={splitLabour} otEnabled={otEnabled} />
+        <Button type="submit" icon={Check} loading={submitting} className="min-h-14">
+          Save entry
+        </Button>
+        {isEdit && (
+          <Button variant="link" icon={Trash2} loading={deleting} className="text-danger" onClick={() => void handleDelete()}>
+            Delete entry
+          </Button>
+        )}
       </div>
     </form>
   );
 }
 
-// Row wrapper: owns the scroll anchor and the inline validation slot so every
-// field kind (including the pickers that render their own label) gets both.
-function Field({
-  name,
-  error,
-  children,
+const isCounted = (field: EntryField) => field.name === "count";
+
+function Total({
+  kind,
+  values,
+  splitLabour,
+  otEnabled,
 }: {
-  name: string;
-  error?: string;
-  children: ReactNode;
+  kind: ReturnType<typeof resolveEntryKind>;
+  values: Record<string, FieldValue>;
+  splitLabour: boolean;
+  otEnabled: boolean;
 }) {
-  return (
-    <div className="flex flex-col gap-2" id={`fieldrow-${name}`}>
-      {children}
-      {error ? (
-        // 12px floor — this is content a user must read, not decoration.
-        <p role="alert" className="text-xs font-semibold text-rose-400">
-          {error}
-        </p>
-      ) : null}
-    </div>
-  );
+  const num = (name: string) => Number(values[name] || 0);
+  switch (kind) {
+    case "labour":
+      return <EntryTotal {...labourTotal(splitLabour, values)} overtime={otEnabled ? num("otTotalAmount") : 0} />;
+    case "material": {
+      // The price of one shows a slipped digit at a glance.
+      const unit = (values.unit as UnitOption | null)?.name;
+      const each = num("quantity") > 0 && num("cost") > 0 ? [{ label: `For one ${unit ?? "unit"}`, amount: num("cost") / num("quantity") }] : [];
+      return <EntryTotal total={num("cost")} lines={each} />;
+    }
+    case "machinery":
+      return <EntryTotal total={num("totalCost")} lines={[]} />;
+    case "expense":
+      return <EntryTotal total={num("amount")} lines={[]} />;
+    default:
+      return null; // An incident costs nothing here.
+  }
 }
 
 function FieldRow({
   field,
   value,
   onChange,
-  categoryId,
-  role,
+  categoryId = "",
   siteId,
   allowedUnitNames,
+  hint,
   error,
 }: {
   field: EntryField;
   value: FieldValue;
   onChange: (v: FieldValue) => void;
-  categoryId: string;
-  role: "Admin" | "Supervisor";
+  categoryId?: string;
   siteId?: string;
   allowedUnitNames?: string[];
-  error?: string;
+  hint?: string;
+  error: string | null;
 }) {
   const id = `field-${field.name}`;
+  const text = String(value ?? "");
 
   if (field.kind === "unit") {
     return (
-      <Field name={field.name} error={error}>
-        <UnitSelect
-          label={field.label}
-          value={value as UnitOption | null}
-          onChange={onChange}
-          required={field.required}
-          allowedNames={allowedUnitNames}
-        />
-      </Field>
+      <UnitSelect
+        id={id}
+        label={field.label}
+        value={value as UnitOption | null}
+        onChange={onChange}
+        required={field.required}
+        allowedNames={allowedUnitNames}
+        error={error}
+      />
     );
   }
-
   if (field.kind === "subcategory") {
     return (
-      <Field name={field.name} error={error}>
-        <SubcategoryCombobox
-          label={field.label}
-          noun={field.noun}
-          parentCategoryId={categoryId}
-          value={value as SubcategoryOption | null}
-          onChange={onChange}
-          required={field.required}
-          role={role}
-          siteId={siteId}
-        />
-      </Field>
+      <SubcategoryCombobox
+        id={id}
+        label={field.label}
+        noun={field.noun}
+        parentCategoryId={categoryId}
+        value={value as SubcategoryOption | null}
+        onChange={onChange}
+        required={field.required}
+        siteId={siteId}
+        error={error}
+      />
+    );
+  }
+  if (isCounted(field)) {
+    const { min = 0, max, step = 1, required } = field;
+    return (
+      <CountInput id={id} label={field.label} value={text} onChange={onChange} rules={{ min, max, step, required }} error={error} slider />
     );
   }
 
-  if (field.kind === "select") {
-    return (
-      <Field name={field.name} error={error}>
-        <label htmlFor={id} className={labelClass}>
-          {field.label}
-          {field.required && " *"}
-        </label>
+  const money = field.kind === "number" && /cost|amount/i.test(field.name);
+  return (
+    <Field id={id} label={money ? `${field.label} (₹)` : field.label} hint={hint} error={error}>
+      {field.kind === "select" ? (
         <Select
           id={id}
-          value={String(value ?? "")}
+          value={text}
           onChange={onChange}
           required={field.required}
-          options={[{ value: "", label: "Select…" }, ...(field.options ?? [])]}
+          options={[{ value: "", label: "Choose one" }, ...(field.options ?? [])]}
         />
-      </Field>
-    );
-  }
-
-  if (field.kind === "textarea") {
-    return (
-      <Field name={field.name} error={error}>
-        <label htmlFor={id} className={labelClass}>
-          {field.label}
-          {field.required && " *"}
-        </label>
-        <textarea
+      ) : field.kind === "textarea" ? (
+        <TextArea
           id={id}
-          rows={3}
-          value={String(value ?? "")}
+          rows={2}
+          value={text}
           onChange={(e) => onChange(e.target.value)}
           required={field.required}
-          className={textareaClass}
+          placeholder={HINTS[field.name]}
         />
-      </Field>
-    );
-  }
-
-  if (field.kind === "date") {
-    return (
-      <Field name={field.name} error={error}>
-        <label htmlFor={id} className={labelClass}>
-          {field.label}
-          {field.required && " *"}
-        </label>
-        <DatePicker
+      ) : field.kind === "date" ? (
+        <DatePicker id={id} value={text} onChange={onChange} clearable={!field.required} />
+      ) : (
+        <TextInput
           id={id}
-          value={String(value ?? "")}
-          onChange={onChange}
-          clearable={!field.required}
+          type={field.kind === "number" ? "number" : "text"}
+          inputMode={numericInputModeFor(field)}
+          enterKeyHint="next"
+          value={text}
+          onChange={(e) => onChange(e.target.value)}
+          min={field.min}
+          max={field.max}
+          step={field.step}
+          placeholder={field.placeholder}
+          required={field.required}
         />
-      </Field>
-    );
-  }
-
-  return (
-    <Field name={field.name} error={error}>
-      <label htmlFor={id} className={labelClass}>
-        {field.label}
-        {field.required && " *"}
-      </label>
-      <input
-        id={id}
-        type={field.kind === "number" ? "number" : "text"}
-        inputMode={numericInputModeFor(field)}
-        value={String(value ?? "")}
-        onChange={(e) => onChange(e.target.value)}
-        min={field.min}
-        max={field.max}
-        step={field.step}
-        placeholder={field.placeholder}
-        required={field.required}
-        className={inputClass}
-      />
+      )}
     </Field>
-  );
-}
-
-function LabourOvertimeFields({
-  otEnabled,
-  onToggle,
-  hint,
-  children,
-}: {
-  otEnabled: boolean;
-  onToggle: (next: boolean) => void;
-  hint: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className="space-y-4">
-      <Toggle checked={otEnabled} onChange={onToggle} label="Enable OT" />
-      {otEnabled ? (
-        <section
-          aria-labelledby="overtime-heading"
-          className="space-y-3 rounded-xl border border-white/10 bg-white/[0.03] p-4"
-        >
-          <h3 id="overtime-heading" className="text-xs font-semibold text-blue-400">
-            Overtime (OT)
-          </h3>
-          {children}
-          <p className="text-xs text-slate-400">{hint}</p>
-        </section>
-      ) : null}
-    </div>
   );
 }
