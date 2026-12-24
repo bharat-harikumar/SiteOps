@@ -24,6 +24,8 @@
 - No images or illustrations. Emoji only beside a text label.
 - Keep all visible names used by `e2e/**`: "Company Tools", "items total", "Search company tools", "Locations & stock actions", "Return to godown", "Receive from godown", "Transfer", "Movement history", "Close movement", "Review updated stock", "Try again", "Can't reach SiteOps", "Sign in".
 - Commits carry the author's name only, with no tool attribution.
+- **The original UI stays recoverable** (owner, 2026-12-24). It is kept whole and runnable as tag `original-ui-2026-12` and branch `archive/original-ui`. No commented-out copies in the code. Shared old files (`ModalShell`, `motion.tsx`, `icons.tsx`, the PNG icons, the old CSS classes) and the `motion` package stay in place, unused, until the owner approves Task 30.
+- **Usage:** tasks are built inline. A subagent is used only for tasks that run on a different model (Sonnet).
 
 ## Review Focus
 
@@ -466,10 +468,10 @@ Record before and after in `docs/superpowers/perf/2026-12-redesign.md`. A change
 
 **Skill:** `agent-skills:performance-optimization`, `agent-skills:deprecation-and-migration`
 
-**Files:** Modify `app/providers.tsx`, `package.json`, `package-lock.json` · Delete `components/ui/motion.tsx`
+**Files:** Modify `app/providers.tsx`. The package and `components/ui/motion.tsx` stay until Task 30: unused code is not sent to phones
 
-- [ ] Prove no use is left: `grep -rnE "motion/react|ui/motion" app components lib` prints nothing. The admin tab highlight becomes a CSS transform.
-- [ ] `npm uninstall motion`; `gate:build`; every page about 38 KB lighter. Commit with the figures.
+- [ ] Prove no use is left: `grep -rnE "motion/react|ui/motion" app components lib` prints only `components/ui/motion.tsx`. The admin tab highlight becomes a CSS transform.
+- [ ] `gate:build`; every page about 38 KB lighter. Commit with the figures.
 
 ### Task 27: Load the sign-in client after first paint
 
@@ -514,8 +516,9 @@ Record before and after in `docs/superpowers/perf/2026-12-redesign.md`. A change
 
 **Files:** Modify `app/globals.css`, `app/layout.tsx` · Create `tests/ui/design-tokens-fence.test.ts` · Delete `components/constants/icons.tsx`, `public/icons/{labour,materials,equipment,expenses}-icon.png`
 
+- [ ] **Ask the owner before deleting anything.** Show the list; the archive tag and branch must exist and build first.
 - [ ] Fence test, written first: no Tailwind palette class, hex colour, `backdrop-blur`, `shadow-[`, `rounded-[` or `vh]` in `app/**` and `components/**` `.tsx`/`.ts` or `lib/ui/**`, except `app/styles/**` and `STATUS_BAR_COLOR`. It fails and lists what is left; fix until empty.
-- [ ] Delete the old theme aliases, `.glass-header`, `.nav-blur`, `.card-standard`, `.btn-*`, `.badge-*`, `.input-standard`. Before deleting the PNGs, grep for each name.
+- [ ] After their yes: `npm uninstall motion`, delete `components/ui/motion.tsx` and `ModalShell`, the old theme aliases, `.glass-header`, `.nav-blur`, `.card-standard`, `.btn-*`, `.badge-*`, `.input-standard`. Before deleting the PNGs, grep for each name.
 
 ### Task 31: Accessibility pass
 
