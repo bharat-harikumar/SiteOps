@@ -20,6 +20,8 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
+    "gate": "node scripts/gate.mjs",
+    "gate:build": "node scripts/gate.mjs build",
     "audit:ci": "npm audit --omit=dev --audit-level=high"
   },
   "overrides": {

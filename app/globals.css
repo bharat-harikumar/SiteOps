@@ -1,4 +1,9 @@
-@import "tailwindcss";
+/* Only real source: by default Tailwind also reads docs and tests, and ships
+   every class name they mention. */
+@import "tailwindcss" source(none);
+@source "./";
+@source "../components";
+@source "../lib";
 
 /* Type floor: 12px (text-xs) is the smallest size anywhere; 14px+ for labels
    on interactive controls. Sentence case, weights 400-600, no tracked caps. Field supervisors read this app outdoors on
