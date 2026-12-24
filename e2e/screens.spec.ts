@@ -144,7 +144,7 @@ test("supervisors cannot open company tools or any admin page", async ({ page, t
     const url = path({ source: tools.source, categories: tools.categories, entryId: "" });
     if (url === "/app/sites/new") continue; // redirects instead
     await page.goto(url);
-    await expect(page.getByText("This page could not be found."), url).toBeVisible();
+    await expect(page.getByText("Page not found"), url).toBeVisible();
   }
 });
 

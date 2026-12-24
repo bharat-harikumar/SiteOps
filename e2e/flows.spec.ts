@@ -100,3 +100,39 @@ test("an admin edits a site from its page", async ({ page, tools }) => {
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Roof slab")).toBeVisible();
 });
+
+test("a half-typed entry survives a stray tap on the menu, and can be started again", async ({ page, tools }) => {
+  await page.goto(`/app/logs/new/${tools.categories.labour}?siteId=${tools.source}`);
+  const pay = page.getByLabel("Pay per person (₹)");
+  // Nobody is signed in to the fixture, and hearing so clears what was typed.
+  await page.waitForLoadState("networkidle");
+  await pay.fill("900");
+  await page.getByRole("link", { name: "Home" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Sites" })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByText("Picked up where you left off")).toBeVisible();
+  await expect(pay).toHaveValue("900");
+
+  await page.getByRole("button", { name: "Start again" }).click();
+  await expect(pay).toHaveValue("");
+  await expect(page.getByText("Picked up where you left off")).toHaveCount(0);
+});
+
+test("an entry is edited from its sheet, and Back returns to the list", async ({ page, tools }) => {
+  await tools.seedLabour(tools.source, 1);
+  await page.goto(`/app/sites/${tools.source}/operations/all`);
+  await page.getByRole("button", { name: /^Brickwork/ }).click();
+  await page.getByRole("dialog", { name: "Brickwork" }).getByRole("link", { name: "Edit" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Edit entry" })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("heading", { level: 1, name: "All entries" })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("a wrong link leads home, not to a blank page", async ({ page, tools }) => {
+  void tools;
+  await page.goto("/app/admin/users"); // Not for a supervisor.
+  await expect(page.getByRole("heading", { level: 1, name: "Page not found" })).toBeVisible();
+  await page.getByRole("link", { name: "Go to Home" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Sites" })).toBeVisible();
+});
