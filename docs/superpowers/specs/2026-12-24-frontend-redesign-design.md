@@ -54,7 +54,7 @@ leave the installed app faster and safer than it is today.
 | `field-line` | `#767c7f` | `#6f777b` | Field and control outline |
 | `accent` / `accent-edge` / `on-accent` | `#23292d` / `#171b1e` / `#ffffff` | `#f0b56b` / `#dfa052` / `#291a05` | Main button |
 | `accent-text` / `accent-soft` | `#824506` / `#ecdcc4` | `#f3c284` / `#41372a` | Links, icon tiles |
-| `viz` | `#b4640f` | `#f0b56b` | Charts, slider, active dot |
+| `viz` | `#c97420` | `#f0b56b` | Charts, slider, active dot |
 | `tile` / `tile-edge` / `on-tile` / `tile-viz` | `#23292d` / `#171b1e` / `#f6f3ed` / `#f0a64f` | `#343c40` / `#282f32` / `#f6f3ed` / `#f0a64f` | The one dark tile per screen |
 | `danger` / `danger-soft` | `#a8322a` / `#f0d9d5` | `#ff9d8f` / `#472a28` | Errors, delete |
 | `warning` / `warning-soft` | `#6d4b00` / `#efe2c4` | `#f0c873` / `#40351f` | Pending |
@@ -83,13 +83,13 @@ The prototype used sample data. With no backend change, these parts use what the
 | Prototype | Real source today | What ships |
 |---|---|---|
 | Home tile: spent per day, all sites | New read-only endpoint `daily-spend` | Today's spend and one column per day for the last 7 days, across the active sites the user may see. Overtime included, as in every site total |
-| Home site pass: people, tools, budget | People and tools: none | Entries today, spent today, budget used. One call to the existing `operation-summary` for one site, loaded after first paint |
+| Home site pass: people, tools, budget | People and tools: none | People this week's day, tools at the site and budget used, from calls that already exist, loaded after first paint |
 | Site: people this week | Existing labour entries list | Loaded only when scrolled near. Hidden if the 200-row cap is hit, offline with no copy, or on error |
 | Site: cost by stage | Loaded only on the Work stages page | A link row on Site; the split is on Work stages |
 | Entries: crew dials | Loaded only on the work-type page | Dials on the work-type page, where the target is edited |
 | Entry total | Excludes overtime | Stays excluded; overtime shown on its own line |
 | Analytics: total, per day | Counts by type | Worked out from those counts |
-| Tools heading "Tools" | Tests and users know "Company Tools" | "Company Tools" |
+| Tools heading "Tools" | Tests and users knew "Company Tools" | "Tools", as in the artifact |
 
 ## Behaviour that must survive
 
