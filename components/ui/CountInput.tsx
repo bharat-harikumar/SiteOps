@@ -6,18 +6,19 @@ import { startTransition, useState, type CSSProperties } from "react";
 import { clampPercent, countScale } from "@/lib/ui/scale";
 
 import { IconButton } from "./Button";
-import { useFieldState } from "./Field";
 
 const SLIDER_LIMIT = 1000; // Past this a finger cannot pick a number.
 
 /**
  * Counting people or things: type it, tap − / +, or drag the numbered slider.
+ * It shows its own label, so it does not go inside a Field.
  * Works on the form's own strings, so an empty field stays empty and never
  * turns into 0, and anything odd ("3.5") is left for the form's validator.
  */
 export function CountInput({
   id,
   label,
+  error,
   value,
   onChange,
   rules,
@@ -26,13 +27,13 @@ export function CountInput({
 }: {
   id: string;
   label: string;
+  error?: string | null;
   value: string;
   onChange: (next: string) => void;
   rules: { min: number; max?: number; step: number; required?: boolean };
   slider?: boolean;
   floor?: 20 | 100;
 }) {
-  const fieldState = useFieldState();
   // While a finger is on the slider the number follows it here, and the form
   // around it catches up without holding the finger back.
   const [drag, setDrag] = useState<{ from: string; now: string; scale: ReturnType<typeof countScale> } | null>(null);
@@ -53,8 +54,11 @@ export function CountInput({
   }
 
   return (
-    <div className="grid gap-2.5">
+    <div className="grid gap-3">
       <div className="flex items-center gap-3">
+        <label htmlFor={id} className="min-w-0 flex-1 text-lg font-medium leading-tight tracking-tight">
+          {label}
+        </label>
         <IconButton
           label={`One fewer: ${label}`}
           icon={Minus}
@@ -62,14 +66,15 @@ export function CountInput({
           onClick={() => stepTo(Math.ceil(number ?? 0) - 1)}
         />
         <input
-          {...fieldState}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${id}-error` : undefined}
           id={id}
           type="number"
           inputMode="numeric"
           value={shown}
           onChange={(event) => onChange(event.target.value)}
           {...rules}
-          className="field-box num min-h-12 w-full min-w-0 flex-1 px-3 text-center text-2xl font-semibold"
+          className="field-box count-box num h-12.5 w-19.5 shrink-0 text-center text-[1.75rem] tracking-tight"
         />
         <IconButton
           label={`One more: ${label}`}
@@ -110,6 +115,11 @@ export function CountInput({
             onPointerCancel={() => finishDrag(drag?.from ?? value)}
           />
         </div>
+      )}
+      {error && (
+        <p id={`${id}-error`} role="alert" className="text-sm font-medium text-danger">
+          {error}
+        </p>
       )}
     </div>
   );

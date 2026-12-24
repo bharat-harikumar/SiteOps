@@ -1,16 +1,17 @@
-import { PageStack, Skeleton } from "@/components/ui/page-primitives";
+import { PageHeading, Skeleton } from "@/components/ui/page-primitives";
 
 export default function Loading() {
   return (
-    <PageStack>
-      <Skeleton className="h-16" />
-      <div className="grid gap-card lg:grid-cols-2 lg:items-start">
-        <Skeleton className="h-112" />
-        <div className="grid gap-2.5">
-          <Skeleton className="h-40" />
-          <Skeleton className="h-40" />
-        </div>
+    <div role="status" aria-busy="true" aria-label="Loading requests" className="cols">
+      <PageHeading title="Requests" subtitle="Ask the office for resources" />
+      <div>
+        {[0, 1, 2].map((row) => (
+          <Skeleton key={row} className="h-17" />
+        ))}
       </div>
-    </PageStack>
+      <div>
+        <Skeleton className="h-100" />
+      </div>
+    </div>
   );
 }

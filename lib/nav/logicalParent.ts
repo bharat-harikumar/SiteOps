@@ -38,7 +38,17 @@ export function logicalParent(pathname: string): string {
     return "/app/logs/new";
   }
 
-  // Everything else — the admin pages, the request queues, /app/logs/:entryId,
+  // /app/sites/:id/tools — the tools at one site.
+  if (segments[1] === "sites" && segments[3] === "tools" && segments.length === 4) {
+    return `/app/sites/${segments[2]}`;
+  }
+
+  // The admin pages open from the list on Approvals.
+  if (segments[1] === "admin" && segments.length === 3 && segments[2] !== "approvals") {
+    return "/app/admin/approvals";
+  }
+
+  // Everything else — the request queues, /app/logs/:entryId,
   // /app/transfers/new, and the top-level sections — hangs off the dashboard.
   return DASHBOARD;
 }

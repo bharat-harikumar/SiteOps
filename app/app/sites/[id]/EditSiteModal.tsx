@@ -30,7 +30,7 @@ export function EditSiteModal({
     <Sheet
       open={open}
       onClose={onClose}
-      title="Edit Site"
+      title="Edit site"
       footer={
         <>
           <Button variant="raised" onClick={onClose}>
@@ -104,7 +104,7 @@ function EditSiteForm({
       <Field id="edit-site-name" label="Name" required>
         <TextInput id="edit-site-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={255} />
       </Field>
-      <Field id="edit-site-phase" label="Phase">
+      <Field id="edit-site-phase" label="Current work stage">
         <TextInput id="edit-site-phase" value={phase} onChange={(e) => setPhase(e.target.value)} maxLength={100} />
       </Field>
       <Field id="edit-site-budget" label="Budget (₹)">
@@ -123,7 +123,7 @@ function EditSiteForm({
           id="edit-site-status"
           value={status}
           onChange={(value) => setStatus(value as Site["status"])}
-          options={["In Progress", "Blocked", "Completed"].map((v) => ({ value: v, label: v }))}
+          options={["In Progress", "Blocked", "Completed"].map((v) => ({ value: v, label: v === "In Progress" ? "In progress" : v }))}
         />
       </Field>
       <Field id="edit-site-supervisor" label="Supervisor">

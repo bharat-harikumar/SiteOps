@@ -11,33 +11,40 @@ export function PageStack({ children, className = "" }: { children: ReactNode; c
   return <div className={`flex flex-col gap-card ${className}`}>{children}</div>;
 }
 
-/** The one h1 of a page. */
-export function PageHeading({
-  title,
-  subtitle,
-  actions,
-}: {
-  title: ReactNode;
-  subtitle?: ReactNode;
-  actions?: ReactNode;
-}) {
+/** The one h1 of a page. It shows in the header bar, beside the back button. */
+export function PageHeading({ title, subtitle }: { title: string; subtitle?: ReactNode }) {
   return (
-    <div className="flex items-start justify-between gap-3">
-      <div className="min-w-0">
-        <h1 className="text-[1.6875rem] font-semibold leading-tight tracking-tight text-ink [overflow-wrap:anywhere]">
-          {title}
-        </h1>
-        {subtitle && <p className="mt-1 text-sm text-ink-muted">{subtitle}</p>}
+    <div className="page-title">
+      <div className="shell-row">
+        <div>
+          {/* A long name steps down in size on a phone instead of being cut. */}
+          <h1
+            className={`-mb-1.5 truncate pb-1.5 font-medium leading-[1.12] tracking-tight text-ink ${title.length > 12 ? "text-xl lg:text-title" : "text-title"}`}
+            title={title}
+          >
+            {title}
+          </h1>
+          {subtitle && <p className="mt-1 truncate text-sm leading-tight text-ink-muted">{subtitle}</p>}
+        </div>
       </div>
-      {actions && <div className="flex shrink-0 gap-2">{actions}</div>}
+    </div>
+  );
+}
+
+/** A heading above a group of cards or rows. */
+export function SectionHeading({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <h2 className="text-lg font-medium leading-tight tracking-tight">{children}</h2>
+      {aside}
     </div>
   );
 }
 
 export function EmptyState({ title, hint, action }: { title: ReactNode; hint?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="rounded-card border border-dashed border-field-line px-6 py-12 text-center">
-      <p className="font-semibold text-ink">{title}</p>
+    <div className="raised rounded-card px-5 py-10 text-center">
+      <p className="text-lg font-medium text-ink">{title}</p>
       {hint && <p className="mx-auto mt-1 max-w-sm text-sm text-ink-muted">{hint}</p>}
       {action && <div className="mt-5 flex justify-center">{action}</div>}
     </div>
@@ -61,9 +68,4 @@ export function ErrorNotice({ message, onRetry }: { message: ReactNode; onRetry?
 /** A placeholder block. Give it the size of what will replace it. */
 export function Skeleton({ className = "" }: { className?: string }) {
   return <div className={`rounded-card bg-well motion-safe:animate-pulse ${className}`} aria-hidden="true" />;
-}
-
-// Used by the new-site page until it moves to PageHeading.
-export function PageHero({ eyebrow, title, description }: { eyebrow?: string; title: string; description?: string }) {
-  return <PageHeading title={title} subtitle={description ?? eyebrow} />;
 }

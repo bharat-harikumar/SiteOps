@@ -72,7 +72,7 @@ export function SitesNewPageClient({ role, supervisors }: Props) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="raised grid gap-4 rounded-card p-5">
+    <form onSubmit={handleSubmit} className="raised grid gap-card rounded-card p-card">
       <Field id="name" label="Name" required>
         <TextInput id="name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={255} enterKeyHint="next" />
       </Field>
@@ -92,7 +92,7 @@ export function SitesNewPageClient({ role, supervisors }: Props) {
           enterKeyHint="next"
         />
       </Field>
-      <Field id="phase" label="Current Phase">
+      <Field id="phase" label="Current work stage">
         <TextInput
           id="phase"
           value={currentPhase}
@@ -116,7 +116,7 @@ export function SitesNewPageClient({ role, supervisors }: Props) {
         </Field>
       )}
       <Button type="submit" loading={submitting} icon={MapPinPlus} className="mt-1">
-        {submitting ? "Creating…" : "Create Site"}
+        {submitting ? "Creating…" : "Create site"}
       </Button>
     </form>
   );

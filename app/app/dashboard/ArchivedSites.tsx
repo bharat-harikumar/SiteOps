@@ -53,19 +53,19 @@ export function ArchivedSites({ sites }: { sites: ArchivedSite[] }) {
   }
 
   return (
-    <section className="grid gap-2.5">
+    <section className="grid gap-row">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="pressable raised-sm flex min-h-16 w-full items-center gap-3 rounded-card px-3.5 py-2.5 text-left"
+        className="pressable raised-sm flex min-h-16.5 w-full items-center gap-3.25 rounded-row px-3.5 py-2.75 text-left"
       >
         <IconTile icon={Archive} />
         <span className="min-w-0 flex-1">
-          <span className="block font-semibold leading-tight">Archived Sites</span>
-          <span className="mt-1 block text-sm text-ink-muted">View and manage archived projects</span>
+          <span className="block font-semibold leading-tight">Archived sites</span>
+          <span className="mt-1 block text-sm text-ink-muted">Restore or delete them</span>
         </span>
-        <span className="num text-lg font-semibold">{sites.length}</span>
+        <span className="num text-lg font-medium">{sites.length}</span>
         <ChevronDown
           className={`size-5 shrink-0 text-ink-muted transition-transform duration-150 ${open ? "rotate-180" : ""}`}
           aria-hidden
@@ -73,14 +73,14 @@ export function ArchivedSites({ sites }: { sites: ArchivedSite[] }) {
       </button>
 
       {open && (
-        <ul className="grid gap-2.5">
+        <ul className="grid gap-row">
           {sites.map((s) => (
-            <li key={s.siteId} className="raised-sm grid gap-3 rounded-card p-3.5">
+            <li key={s.siteId} className="raised-sm grid gap-3 rounded-row p-3.5">
               <div className="min-w-0">
                 <p className="font-semibold leading-tight [overflow-wrap:anywhere]">{s.name}</p>
                 <p className="mt-1 text-sm text-ink-muted">{s.location}</p>
               </div>
-              <div className="flex flex-wrap gap-2.5">
+              <div className="flex flex-wrap gap-row">
                 <Button
                   variant="raised"
                   size="sm"

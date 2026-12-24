@@ -9,6 +9,7 @@
 @import "./styles/surfaces.css";
 @import "./styles/motion.css";
 @import "./styles/marks.css";
+@import "./styles/shell.css";
 
 /* Type floor: 12px (text-xs) is the smallest size anywhere; 14px+ for labels
    on interactive controls. Sentence case, weights 400-600, no tracked caps. Field supervisors read this app outdoors on
@@ -35,6 +36,10 @@
   --sar: env(safe-area-inset-right);
   --sab: env(safe-area-inset-bottom);
   --sal: env(safe-area-inset-left);
+
+  /* The page title and the round buttons beside it. */
+  --header-top: max(24px, calc(env(safe-area-inset-top) + 8px));
+  --header-h: calc(var(--header-top) + 58px);
 }
 
 @theme {

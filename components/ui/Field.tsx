@@ -29,8 +29,8 @@ export function Field({
     ...(error && { "aria-invalid": true }),
   };
   return (
-    <div className="grid gap-1.5">
-      <label htmlFor={id} className="text-sm font-medium text-ink-muted">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-1.75">
+      <label htmlFor={id} className="text-sm text-ink-muted">
         {label}
         {required && (
           <span className="text-danger" aria-hidden="true">
@@ -54,15 +54,17 @@ export function Field({
 }
 
 export function TextInput({ className = "", ...props }: ComponentProps<"input">) {
-  return <input {...useFieldState()} className={`field-box min-h-12 w-full px-4 text-base ${className}`} {...props} />;
+  return <input {...useFieldState()} className={`field-box min-h-12.5 w-full px-4 text-base ${className}`} {...props} />;
 }
 
-export function TextArea({ className = "", rows = 3, ...props }: ComponentProps<"textarea">) {
+export function TextArea({ className = "", rows = 3, style, ...props }: ComponentProps<"textarea">) {
   return (
     <textarea
       {...useFieldState()}
       rows={rows}
-      className={`field-box w-full resize-y px-4 py-3 text-base ${className}`}
+      // Grows with the text instead of showing a drag corner.
+      style={{ minHeight: `${rows * 1.5 + 1.75}rem`, ...style }}
+      className={`field-box w-full resize-none [field-sizing:content] px-4 py-3.5 text-base ${className}`}
       {...props}
     />
   );

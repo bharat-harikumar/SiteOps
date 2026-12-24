@@ -15,7 +15,7 @@ export function Tile({ children, className = "", as: Tag = "section" }: SurfaceP
 /** A tinted icon. Decorative: the words beside it carry the meaning. */
 export function IconTile({ icon: Icon }: { icon: LucideIcon }) {
   return (
-    <span className="grid size-11 shrink-0 place-items-center rounded-tile bg-accent-soft text-accent-text" aria-hidden="true">
+    <span className="grid size-11 shrink-0 place-items-center rounded-full bg-accent-soft text-accent-text" aria-hidden="true">
       <Icon className="size-5" strokeWidth={1.7} />
     </span>
   );

@@ -12,9 +12,9 @@ export function AppFooterNav({ role }: { role: Role }) {
   const pathname = usePathname();
 
   const navItems = [
-    { label: 'Home', icon: Home, href: '/app/dashboard', active: pathname === '/app/dashboard' || pathname.startsWith('/app/tools') },
+    { label: 'Home', icon: Home, href: '/app/dashboard', active: /^\/app\/(dashboard|sites|tools)\b/.test(pathname) },
     { label: 'Requests', icon: FileText, href: '/app/requests/resource', active: pathname.startsWith('/app/requests') },
-    { label: 'New Log', icon: Plus, href: newLogHref(pathname), active: pathname.startsWith('/app/logs'), primary: true },
+    { label: 'New log', icon: Plus, href: newLogHref(pathname), active: pathname.startsWith('/app/logs'), primary: true },
     { label: 'Transfers', icon: ArrowRightLeft, href: '/app/transfers/new', active: pathname.startsWith('/app/transfers') },
     ...(can(role, 'resource:manage_all')
       ? [{ label: 'Admin', icon: BarChart3, href: '/app/admin/approvals', active: pathname.startsWith('/app/admin') }]
@@ -27,8 +27,11 @@ export function AppFooterNav({ role }: { role: Role }) {
   return (
     <nav
       aria-label="Primary app nav"
-      className="app-nav dock fixed inset-x-4 bottom-[max(0.75rem,calc(env(safe-area-inset-bottom)-0.5rem))] z-50 mx-auto flex h-18 max-w-md items-center rounded-[calc(var(--radius-card)+8px)] px-1.5 lg:inset-x-auto lg:inset-y-0 lg:left-0 lg:h-auto lg:w-24 lg:flex-col lg:gap-2 lg:rounded-none lg:px-3 lg:pb-6 lg:pt-20"
+      className="app-nav dock fixed inset-x-4 bottom-[max(0.75rem,calc(env(safe-area-inset-bottom)-0.5rem))] z-50 mx-auto flex h-18.5 max-w-md items-center rounded-[calc(var(--radius-card)+8px)] px-2 lg:inset-x-auto lg:inset-y-0 lg:left-0 lg:h-auto lg:w-28 lg:flex-col lg:gap-2 lg:rounded-none lg:px-4 lg:py-5.5"
     >
+      <p className="hidden lg:-order-2 pb-2 pt-1 text-[1.0625rem] font-medium lg:block" aria-hidden>
+        SiteOps
+      </p>
       {navItems.map((item) =>
         item.primary ? (
           <Link
@@ -36,7 +39,7 @@ export function AppFooterNav({ role }: { role: Role }) {
             href={item.href}
             aria-label={item.label}
             aria-current={item.active ? 'page' : undefined}
-            className="solid pressable mx-1 -mt-7 grid size-17 shrink-0 place-items-center rounded-full lg:order-first lg:mx-0 lg:mb-3 lg:mt-0 lg:size-15"
+            className="solid pressable mx-1 -mt-7.5 grid size-17.5 shrink-0 place-items-center rounded-full lg:-order-1 lg:mx-0 lg:mb-2 lg:mt-0 lg:h-16 lg:w-full lg:rounded-field"
           >
             <item.icon className="size-7" strokeWidth={1.9} aria-hidden />
           </Link>
@@ -46,7 +49,7 @@ export function AppFooterNav({ role }: { role: Role }) {
             href={item.href}
             aria-current={item.active ? 'page' : undefined}
             className={`pressable grid min-h-14 min-w-0 flex-1 content-center justify-items-center gap-1.5 rounded-control text-xs leading-none lg:w-full lg:flex-none lg:py-2.5 ${
-              item.active ? 'font-semibold text-accent-text lg:bg-accent-soft' : 'text-ink-muted hover:text-ink'
+              item.active ? 'font-semibold text-accent-text' : 'text-ink-muted hover:text-ink'
             }`}
           >
             <item.icon className="size-5.5" strokeWidth={1.7} aria-hidden />

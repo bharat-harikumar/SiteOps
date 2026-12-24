@@ -1,210 +1,186 @@
 'use client';
 
-import { Check, Send, Undo2, X } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 
-import { ApiUnavailableBanner } from '@/components/ui/ApiUnavailableBanner';
-import { requestJson, type ClientResult } from '@/lib/http/client';
-import { createIdempotencyKeys, IDEMPOTENCY_HEADER } from '@/lib/http/idempotencyKey';
-import { useApiResult } from '@/lib/http/useApiQuery';
-import { toastClientError, toastSuccess } from '@/lib/ui/toast';
-import { friendlyErrorMessage } from '@/lib/ui/toastMessages';
+import { FieldReviewCard, type FieldRequest } from '@/components/requests/FieldReviewCard';
+import { ReviewQueue } from '@/components/requests/ReviewQueue';
+import { useReviewQueue } from '@/components/requests/useReviewQueue';
 import { Button } from '@/components/ui/Button';
-import { Field, TextArea, TextInput } from '@/components/ui/Field';
-import { EmptyState, ErrorNotice, PageHeading, PageStack } from '@/components/ui/page-primitives';
+import { Field, TextInput } from '@/components/ui/Field';
+import { PageHeading, SectionHeading } from '@/components/ui/page-primitives';
+import { Segmented } from '@/components/ui/Segmented';
 import { Select } from '@/components/ui/Select';
-import { StatusTag } from '@/components/ui/StatusTag';
+import { Card } from '@/components/ui/Surface';
+import { requestJson } from '@/lib/http/client';
+import { createIdempotencyKeys, IDEMPOTENCY_HEADER } from '@/lib/http/idempotencyKey';
+import { useApiQuery } from '@/lib/http/useApiQuery';
+import { toastClientError, toastSuccess } from '@/lib/ui/toast';
 
-type FieldRequest = {
-  // `id` is the numeric identity column; `fieldRequestId` is the uuid every
-  // /api/requests/field/{id} route matches on. This page used to send `id`,
-  // which always 404'd — fixed while converting the page to SSR.
-  id: number;
-  fieldRequestId: string;
-  siteId: string;
-  proposedName: string;
-  categoryId: string;
-  subcategoryId: string | null;
-  fieldType: 'Number' | 'Text' | 'Dropdown';
-  status: 'Pending' | 'Approved' | 'Declined';
-  requestedBy: string;
-};
+type SiteOption = { siteId: string; name: string };
+type CategoryOption = { categoryId: string; name: string };
 
-const TONES = { Pending: 'pending', Approved: 'done', Declined: 'blocked' } as const;
+// Every /api/requests/field/{id} route matches on this uuid, not the numeric id.
+const idOf = (request: FieldRequest) => request.fieldRequestId;
 
 export function FieldRequestsPageClient({
   initialRequests,
+  sites,
+  categories,
 }: {
   initialRequests: FieldRequest[];
+  sites: SiteOption[];
+  categories: CategoryOption[];
 }) {
-  // Seeded from the server render (audit F16); SWR revalidates on mount.
-  const { data: result, mutate } = useApiResult<FieldRequest[]>('/api/requests/field', {
-    fallbackData: { ok: true, data: initialRequests, status: 200 } as ClientResult<FieldRequest[]>,
-  });
-  // One Idempotency-Key per submission: a retry of the same data cannot save twice.
-  const [idemKeys] = useState(createIdempotencyKeys);
-  const [pendingId, setPendingId] = useState<string | null>(null);
+  const queue = useReviewQueue('/api/requests/field', initialRequests, idOf);
+  const [withdrawing, setWithdrawing] = useState<string | null>(null);
+  const siteName = (id: string) => sites.find((site) => site.siteId === id)?.name ?? 'Archived site';
 
-  async function load() {
-    await mutate();
+  async function withdraw(id: string) {
+    setWithdrawing(id);
+    const result = await requestJson(`/api/requests/field/${id}`, { method: 'DELETE' });
+    setWithdrawing(null);
+    if (!result.ok) {
+      toastClientError(result);
+      return;
+    }
+    toastSuccess('Field request withdrawn');
+    queue.reload();
   }
 
-  async function submit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const form = e.currentTarget;
-    const fd = new FormData(form);
-    const payload: Record<string, string> = {
-      siteId: String(fd.get('siteId') ?? ''),
-      proposedName: String(fd.get('proposedName') ?? ''),
-      categoryId: String(fd.get('categoryId') ?? ''),
-      fieldType: String(fd.get('fieldType') ?? ''),
-    };
-    const subcategoryId = String(fd.get('subcategoryId') ?? '').trim();
-    if (subcategoryId) payload.subcategoryId = subcategoryId;
+  return (
+    <>
+      <PageHeading title="Field requests" subtitle="New fields for the forms" />
+      <div className="cols">
+        <div>
+          <ReviewQueue queue={queue} idOf={idOf} emptyHint="New field requests show here">
+            {(request) => (
+              <FieldReviewCard
+                request={request}
+                place={siteName(request.siteId)}
+                saving={queue.savingId === idOf(request) || withdrawing === idOf(request)}
+                onReview={(status, merge) => void queue.review(idOf(request), status, merge)}
+                onWithdraw={() => void withdraw(idOf(request))}
+              />
+            )}
+          </ReviewQueue>
+        </div>
+        <div>
+          <ProposeField sites={sites} categories={categories} onSent={queue.reload} />
+        </div>
+      </div>
+    </>
+  );
+}
 
-    const body = JSON.stringify(payload);
-    const next = await requestJson<FieldRequest>('/api/requests/field', {
+function ProposeField({ sites, categories, onSent }: { sites: SiteOption[]; categories: CategoryOption[]; onSent: () => void }) {
+  // One Idempotency-Key per submission: a retry of the same data cannot save twice.
+  const [idemKeys] = useState(createIdempotencyKeys);
+  const [siteId, setSiteId] = useState('');
+  const [proposedName, setProposedName] = useState('');
+  const [categoryId, setCategoryId] = useState('');
+  const [subcategoryId, setSubcategoryId] = useState('');
+  const [fieldType, setFieldType] = useState<FieldRequest['fieldType']>('Text');
+  const [tried, setTried] = useState(false);
+  const [sending, setSending] = useState(false);
+  const { data: tree } = useApiQuery<{ subcategories: { subcategoryId: string; name: string }[] }>(
+    categoryId ? `/api/forms/categories/${categoryId}` : null,
+  );
+
+  const errors = {
+    site: siteId ? null : 'Choose a site',
+    name: proposedName.trim() ? null : 'Give the field a name',
+    category: categoryId ? null : 'Choose a category',
+  };
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setTried(true);
+    const first = Object.entries(errors).find(([, message]) => message)?.[0];
+    if (first) {
+      document.getElementById(`field-${first}`)?.focus();
+      return;
+    }
+    const body = JSON.stringify({
+      siteId,
+      proposedName: proposedName.trim(),
+      categoryId,
+      fieldType,
+      subcategoryId: subcategoryId || undefined,
+    });
+    setSending(true);
+    const result = await requestJson<FieldRequest>('/api/requests/field', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', [IDEMPOTENCY_HEADER]: idemKeys.keyFor(body) },
       body,
     });
-
-    if (next.ok) {
-      idemKeys.clear();
-      toastSuccess('Field request submitted');
-      form.reset();
-      await load();
+    setSending(false);
+    if (!result.ok) {
+      toastClientError(result); // What was typed stays for another try.
       return;
     }
-    toastClientError(next);
-    await mutate(next, { revalidate: false });
+    idemKeys.clear();
+    toastSuccess('Field request sent');
+    setProposedName('');
+    setTried(false);
+    onSent();
   }
-
-  async function review(id: string, nextStatus: 'Approved' | 'Declined') {
-    setPendingId(id);
-    const next = await requestJson<FieldRequest>(`/api/requests/field/${id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status: nextStatus }),
-    });
-    if (next.ok) {
-      toastSuccess(`Field request ${nextStatus.toLowerCase()}`);
-      await load();
-    } else {
-      toastClientError(next);
-      await mutate(next, { revalidate: false });
-    }
-    setPendingId(null);
-  }
-
-  async function withdraw(id: string) {
-    setPendingId(id);
-    const next = await requestJson(`/api/requests/field/${id}`, { method: 'DELETE' });
-    if (next.ok) {
-      toastSuccess('Field request withdrawn');
-      await load();
-    } else {
-      toastClientError(next);
-      await mutate(next, { revalidate: false });
-    }
-    setPendingId(null);
-  }
-
-  const items = result?.ok ? result.data : [];
 
   return (
-    <PageStack>
-      <PageHeading title="Field Requests" subtitle="Propose new fields and review pending requests" />
-
-      {result && !result.ok && result.kind === 'endpoint_unavailable' ? (
-        <ApiUnavailableBanner endpoint={result.endpoint} method={result.method} />
-      ) : null}
-      {result && !result.ok && result.kind !== 'endpoint_unavailable' ? (
-        <ErrorNotice message={friendlyErrorMessage(result.code)} />
-      ) : null}
-
-      <div className="grid gap-card lg:grid-cols-2 lg:items-start">
-        <form onSubmit={submit} className="raised grid gap-4 rounded-card p-card">
-          <h2 className="text-lg font-semibold tracking-tight">Propose a Field</h2>
-          <Field id="siteId" label="Site ID">
-            <TextInput id="siteId" name="siteId" required />
-          </Field>
-          <Field id="proposedName" label="Proposed Name">
-            <TextInput id="proposedName" name="proposedName" required />
-          </Field>
-          <Field id="categoryId" label="Category ID">
-            <TextInput id="categoryId" name="categoryId" required />
-          </Field>
-          <Field id="subcategoryId" label="Subcategory ID (optional)">
-            <TextInput id="subcategoryId" name="subcategoryId" />
-          </Field>
-          <Field id="fieldType" label="Field Type">
+    <Card>
+      <form onSubmit={submit} noValidate className="grid gap-card">
+        <SectionHeading>Propose a field</SectionHeading>
+        <Field id="field-name" label="Name" error={tried ? errors.name : null}>
+          <TextInput id="field-name" value={proposedName} onChange={(event) => setProposedName(event.target.value)} maxLength={100} />
+        </Field>
+        <Segmented
+          label="Kind of answer"
+          value={fieldType}
+          onChange={setFieldType}
+          options={[
+            { value: 'Text', label: 'Text' },
+            { value: 'Number', label: 'Number' },
+            { value: 'Dropdown', label: 'List' },
+          ]}
+        />
+        <Field id="field-site" label="Site" error={tried ? errors.site : null}>
+          <Select
+            id="field-site"
+            value={siteId}
+            onChange={setSiteId}
+            options={[{ value: '', label: 'Choose a site' }, ...sites.map((site) => ({ value: site.siteId, label: site.name }))]}
+          />
+        </Field>
+        <Field id="field-category" label="Category" error={tried ? errors.category : null}>
+          <Select
+            id="field-category"
+            value={categoryId}
+            onChange={(value) => {
+              setCategoryId(value);
+              setSubcategoryId('');
+            }}
+            options={[
+              { value: '', label: 'Choose a category' },
+              ...categories.map((category) => ({ value: category.categoryId, label: category.name })),
+            ]}
+          />
+        </Field>
+        {tree && tree.subcategories.length > 0 && (
+          <Field id="field-subcategory" label="Only for one type (optional)">
             <Select
-              id="fieldType"
-              name="fieldType"
-              defaultValue="Text"
-              options={["Text", "Number", "Dropdown"].map((v) => ({ value: v, label: v }))}
+              id="field-subcategory"
+              value={subcategoryId}
+              onChange={setSubcategoryId}
+              options={[
+                { value: '', label: 'Every type' },
+                ...tree.subcategories.map((sub) => ({ value: sub.subcategoryId, label: sub.name })),
+              ]}
             />
           </Field>
-          <Button type="submit" icon={Send}>
-            Submit Request
-          </Button>
-        </form>
-
-        <section className="grid gap-2.5">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="text-lg font-semibold tracking-tight">Request Queue</h2>
-            <span className="num text-sm font-semibold text-ink-muted">{items.length}</span>
-          </div>
-
-          {items.length === 0 ? (
-            result?.ok ? (
-              <EmptyState title="No field requests found." />
-            ) : (
-              <p className="text-sm text-ink-muted">Loading…</p>
-            )
-          ) : (
-            <ul className="grid gap-2.5">
-              {items.map((request) => (
-                <li key={request.fieldRequestId} className="raised-sm grid gap-3 rounded-card p-card [overflow-wrap:anywhere]">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="font-semibold">{request.proposedName}</p>
-                      <p className="text-sm text-ink-muted">Site {request.siteId}</p>
-                    </div>
-                    <StatusTag tone={TONES[request.status]}>{request.status}</StatusTag>
-                  </div>
-                  <dl className="grid gap-2 rounded-control bg-well p-3 text-sm sm:grid-cols-3">
-                    {[
-                      ['Type', request.fieldType],
-                      ['Category', request.categoryId],
-                      ['Subcat', request.subcategoryId ?? '—'],
-                    ].map(([term, value]) => (
-                      <div key={term} className="min-w-0">
-                        <dt className="text-xs text-ink-muted">{term}</dt>
-                        <dd className="font-medium">{value}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                  {request.status === 'Pending' ? (
-                    <div className="flex flex-wrap gap-2">
-                      <Button size="sm" icon={Check} disabled={pendingId === request.fieldRequestId} onClick={() => review(request.fieldRequestId, 'Approved')}>
-                        Approve
-                      </Button>
-                      <Button size="sm" variant="raised" icon={X} disabled={pendingId === request.fieldRequestId} onClick={() => review(request.fieldRequestId, 'Declined')}>
-                        Decline
-                      </Button>
-                      <Button size="sm" variant="raised" icon={Undo2} disabled={pendingId === request.fieldRequestId} onClick={() => withdraw(request.fieldRequestId)}>
-                        Withdraw
-                      </Button>
-                    </div>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      </div>
-    </PageStack>
+        )}
+        <Button type="submit" loading={sending}>
+          Send request
+        </Button>
+      </form>
+    </Card>
   );
 }

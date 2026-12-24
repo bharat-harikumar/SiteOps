@@ -1,6 +1,8 @@
 import { headers } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
+import { Suspense } from 'react';
 
+import { Skeleton } from '@/components/ui/page-primitives';
 import { can } from '@/lib/auth/capabilities';
 import { checkOwnership } from '@/lib/auth/ownership';
 import { safeGetSessionFromHeaders } from '@/lib/auth/session';
@@ -10,6 +12,7 @@ import { listSupervisors, type SupervisorOption } from '@/lib/users/listSupervis
 import { serializeRow } from '@/lib/utils/serialize';
 
 import SiteDetailPageClient from './SiteDetailPageClient';
+import { StageCosts } from './StageCosts';
 
 export default async function SiteDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const session = safeGetSessionFromHeaders(await headers());
@@ -37,6 +40,11 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
 
   return (
     <SiteDetailPageClient
+      stageCosts={
+        <Suspense fallback={<Skeleton className="h-68" />}>
+          <StageCosts siteId={siteId} />
+        </Suspense>
+      }
       siteId={siteId}
       initialSite={serializeRow(site) as any}
       initialSummary={serializeRow(initialSummary) as any}

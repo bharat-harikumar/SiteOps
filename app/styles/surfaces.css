@@ -107,6 +107,14 @@
       0 8px 22px var(--shade);
   }
 
+  /* On larger screens the same menu is a plain rail beside the page. */
+  @media (min-width: 1024px) {
+    .dock {
+      background: none;
+      box-shadow: none;
+    }
+  }
+
   /* A menu or picker floating over the page. */
   .popover {
     background-color: var(--card);
@@ -117,16 +125,22 @@
     animation: fade-in 120ms var(--ease-out);
   }
 
-  /* Fields always carry an outline: a sunken shadow alone is lost in sunlight. */
+  /* A field is pressed into the card. The outline shows only for an error, or
+     for someone whose device asks for more contrast. */
   .field-box {
-    border: 1px solid var(--field-line);
-    border-radius: var(--radius-control);
+    border: 1px solid transparent;
+    border-radius: var(--radius-field);
     background-color: var(--well);
+    box-shadow:
+      inset 3px 3px 7px var(--shade),
+      inset -3px -3px 7px var(--glint);
     color: var(--ink);
+    font-weight: 500;
   }
 
   .field-box::placeholder {
     color: var(--ink-muted);
+    font-weight: 400;
     opacity: 1;
   }
 
@@ -137,7 +151,7 @@
 
 @layer base {
   :focus-visible {
-    outline: 2px solid var(--viz);
+    outline: 2px solid var(--accent-text);
     outline-offset: 2px;
   }
 }
@@ -154,8 +168,12 @@
     outline-offset: -1px;
   }
 
+  .field-box {
+    border-color: var(--field-line);
+  }
+
   :focus-visible {
-    outline: 3px solid var(--viz);
+    outline: 3px solid var(--accent-text);
     outline-offset: 2px;
   }
 }

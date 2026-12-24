@@ -1,9 +1,9 @@
 'use client';
 
-import { Plus, Search, X } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
-import { Button, IconButton } from '@/components/ui/Button';
+import { Button } from '@/components/ui/Button';
 import { ButtonLink } from '@/components/ui/ButtonLink';
 import { TextInput } from '@/components/ui/Field';
 import { Segmented } from '@/components/ui/Segmented';
@@ -12,19 +12,18 @@ import { EmptyState } from '@/components/ui/page-primitives';
 import { SiteRow, type SiteRowData } from './SiteRow';
 
 const FILTERS = [
-  { value: 'All', label: 'All' },
-  { value: 'In Progress', label: 'In Progress' },
+  { value: 'All', label: 'All sites' },
+  { value: 'In Progress', label: 'Active' },
   { value: 'Blocked', label: 'Blocked' },
-  { value: 'Completed', label: 'Completed' },
+  { value: 'Completed', label: 'Done' },
 ] as const;
 type Filter = (typeof FILTERS)[number]['value'];
 
 const COLLAPSED_COUNT = 5;
 
-export function SitesCard({ sites, canCreate }: { sites: SiteRowData[]; canCreate: boolean }) {
+export function SitesList({ sites, canCreate }: { sites: SiteRowData[]; canCreate: boolean }) {
   const [filter, setFilter] = useState<Filter>('All');
   const [query, setQuery] = useState('');
-  const [searchOpen, setSearchOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
 
   const filtered = useMemo(() => {
@@ -39,47 +38,26 @@ export function SitesCard({ sites, canCreate }: { sites: SiteRowData[]; canCreat
   const visible = expanded ? filtered : filtered.slice(0, COLLAPSED_COUNT);
 
   return (
-    <section className="grid gap-3">
-      <div className="flex items-center gap-2.5">
-        <h2 className="text-xl font-semibold tracking-tight">Sites</h2>
-        <span className="num flex-1 text-sm text-ink-muted">{sites.length} active</span>
-        {canCreate && sites.length > 0 && (
-          <ButtonLink href="/app/sites/new" variant="raised" size="sm" icon={Plus}>
-            Add site
-          </ButtonLink>
-        )}
-        <IconButton
-          label={searchOpen ? 'Close search' : 'Search sites'}
-          icon={searchOpen ? X : Search}
-          aria-expanded={searchOpen}
-          onClick={() => {
-            setSearchOpen((v) => !v);
-            if (searchOpen) setQuery('');
-          }}
-        />
-      </div>
-
-      {searchOpen && (
-        <TextInput
-          autoFocus
-          type="search"
-          enterKeyHint="search"
-          aria-label="Search sites"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search by name or location…"
-        />
-      )}
-
+    <section className="grid gap-card" aria-label="All sites">
       <Segmented
         label="Show sites"
         value={filter}
         options={FILTERS}
         onChange={(next) => {
           setFilter(next);
-          setExpanded(false);
         }}
       />
+
+      {expanded && (
+        <TextInput
+          type="search"
+          enterKeyHint="search"
+          aria-label="Search sites"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search by name or place"
+        />
+      )}
 
       {visible.length === 0 ? (
         sites.length === 0 ? (
@@ -95,10 +73,10 @@ export function SitesCard({ sites, canCreate }: { sites: SiteRowData[]; canCreat
             }
           />
         ) : (
-          <EmptyState title="No sites match your filters" />
+          <EmptyState title={query ? 'No site matches that' : 'No sites here'} hint={query ? 'Check the spelling, or clear the search' : 'Try another tab above'} />
         )
       ) : (
-        <ul className="grid gap-2.5">
+        <ul className="grid gap-row">
           {visible.map((site) => (
             <li key={site.id}>
               <SiteRow site={site} />
@@ -107,8 +85,15 @@ export function SitesCard({ sites, canCreate }: { sites: SiteRowData[]; canCreat
         </ul>
       )}
 
-      {filtered.length > COLLAPSED_COUNT && (
-        <Button variant="raised" size="sm" aria-expanded={expanded} onClick={() => setExpanded((v) => !v)}>
+      {(expanded || filtered.length > COLLAPSED_COUNT) && (
+        <Button
+          variant="link"
+          aria-expanded={expanded}
+          onClick={() => {
+            setExpanded(!expanded);
+            setQuery('');
+          }}
+        >
           {expanded ? 'Show less' : `Show all ${filtered.length} sites`}
         </Button>
       )}

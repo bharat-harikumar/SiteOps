@@ -16,12 +16,12 @@ export function ToolSummaryTile() {
   return (
     <Link href="/app/tools" className="pressable raised block rounded-card p-card">
       <span className="flex items-center justify-between">
-        <span className="text-lg font-semibold">Company Tools</span>
-        <ArrowUpRight className="size-5 text-ink-muted" strokeWidth={1.7} aria-hidden />
+        <span className="text-lg font-medium tracking-tight">Company tools</span>
+        <ArrowUpRight className="size-5" strokeWidth={1.7} aria-hidden />
       </span>
-      <span className="mt-4 flex gap-8">
-        <Figure value={show(totals?.free)} label="In godown" />
+      <span className="mt-4 flex gap-6.5">
         <Figure value={show(totals?.deployed)} label="At sites" />
+        <Figure value={show(totals?.free)} label="In godown" />
       </span>
     </Link>
   );
@@ -30,8 +30,8 @@ export function ToolSummaryTile() {
 function Figure({ value, label }: { value: number | string; label: string }) {
   return (
     <span>
-      <span className="num block text-[1.75rem] font-semibold leading-none tracking-tight">{value}</span>
-      <span className="mt-1.5 block text-sm text-ink-muted">{label}</span>
+      <span className="num block text-[1.75rem] font-medium leading-none tracking-tight">{value}</span>
+      <span className="mt-1 block text-sm text-ink-muted">{label}</span>
     </span>
   );
 }

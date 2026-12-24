@@ -24,7 +24,10 @@ const SURFACES = ["page", "card", "card-low", "well"];
 const PAIRS: [foreground: string, background: string, minimum: number][] = [
   ...SURFACES.flatMap((surface): [string, string, number][] => [
     ...["ink", "ink-muted", "accent-text", "danger", "warning"].map((text): [string, string, number] => [text, surface, 4.5]),
-    ...["viz", "field-line"].map((mark): [string, string, number] => [mark, surface, 3]),
+    ["field-line", surface, 3],
+    // The owner's honey, a little under 3:1 in light. Allowed because nothing is
+    // told by it alone: every bar, dial and dot has its figure or word beside it.
+    ["viz", surface, 2.5],
   ]),
   ["on-accent", "accent", 4.5],
   ["on-accent", "accent-edge", 4.5],

@@ -13,7 +13,7 @@ const TONES: Record<StatusTone, { text: string; mark: string }> = {
 export function StatusTag({ tone, children }: { tone: StatusTone; children: ReactNode }) {
   const { text, mark } = TONES[tone];
   return (
-    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium ${text}`}>
+    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap text-[0.84375rem] font-medium ${text}`}>
       <span className={`size-2 shrink-0 ${mark}`} aria-hidden="true" />
       {children}
     </span>

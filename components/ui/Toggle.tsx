@@ -16,15 +16,15 @@ export function Toggle({
       role="switch"
       aria-checked={checked}
       onClick={() => onChange(!checked)}
-      className="flex min-h-11 w-full items-center justify-between gap-4 text-left font-medium text-ink"
+      className="flex min-h-11 w-full items-center justify-between gap-4 text-left font-semibold text-ink"
     >
       {label}
       <span
         aria-hidden="true"
-        className={`relative h-8 w-14 shrink-0 rounded-full border ${checked ? "border-viz bg-viz" : "border-field-line bg-well"}`}
+        className={`relative h-8 w-14 shrink-0 rounded-full ${checked ? "bg-viz" : "sunken outline outline-1 -outline-offset-1 outline-line"}`}
       >
         <span
-          className={`absolute left-0.5 top-0.5 size-6.5 rounded-full bg-knob transition-transform duration-150 ease-out ${checked ? "translate-x-6" : ""}`}
+          className={`absolute left-1 top-1 size-6 rounded-full bg-knob transition-transform duration-150 ease-out ${checked ? "translate-x-6" : ""}`}
         />
       </span>
     </button>

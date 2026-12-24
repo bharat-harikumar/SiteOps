@@ -54,7 +54,7 @@ type Props = {
 const POPOVER_MAX = 288;
 
 const TRIGGER = {
-  md: "field-box flex min-h-12 w-full items-center justify-between gap-2 px-4 text-left text-base",
+  md: "field-box flex min-h-12.5 w-full items-center justify-between gap-2 px-4 text-left text-base",
   sm: "field-box flex min-h-11 w-full items-center justify-between gap-2 px-3 text-left text-sm",
 };
 
@@ -303,7 +303,7 @@ export function Select({
         onKeyDown={onTriggerKey}
         className={`${TRIGGER[size]} cursor-pointer disabled:cursor-not-allowed disabled:opacity-55 ${triggerClassName ?? ""}`}
       >
-        <span className={`min-w-0 truncate ${selected ? "" : "text-ink-muted"}`}>
+        <span className={`min-w-0 truncate ${selected?.value ? "" : "font-normal text-ink-muted"}`}>
           {selected ? selected.label : placeholder}
         </span>
         <ChevronDown

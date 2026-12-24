@@ -32,7 +32,7 @@ describe("IconButton", () => {
   it("has a name and a 44px target", () => {
     const button = tag(html(IconButton, { label: "Search", icon: Search }), "button");
     expect(button).toContain('aria-label="Search"');
-    expect(button).toMatch(/\bsize-11\b/);
+    expect(button).toMatch(/\bsize-11\.5\b/);
   });
 });
 

@@ -1,8 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 
+import { PeopleThisWeek } from '@/components/operations/PeopleThisWeek';
+import { SiteToolsCard } from '@/components/tools/SiteToolsCard';
+import { Button } from '@/components/ui/Button';
+import { PageHeading } from '@/components/ui/page-primitives';
 import { can } from '@/lib/auth/capabilities';
 import type { SiteOperationSummary } from '@/lib/db/queries/entries';
 import { requestJson } from '@/lib/http/client';
@@ -13,7 +17,6 @@ import { notifyError } from '@/lib/ui/toast';
 import { EditSiteModal } from './EditSiteModal';
 import { SiteProgressCard } from './SiteProgressCard';
 import { TodayList } from './TodayList';
-import { WeekCrew } from './WeekCrew';
 
 export type Site = {
   id: number;
@@ -36,6 +39,7 @@ export default function SiteDetailPageClient({
   trackedSpend,
   role,
   supervisors,
+  stageCosts,
 }: {
   siteId: string;
   initialSite: Site;
@@ -43,6 +47,8 @@ export default function SiteDetailPageClient({
   trackedSpend: string;
   role: 'Admin' | 'Supervisor';
   supervisors: Supervisor[];
+  /** Streamed in by the page, so it never holds the rest back. */
+  stageCosts: ReactNode;
 }) {
   const router = useNavRouter();
   const [deletingSite, setDeletingSite] = useState(false);
@@ -54,7 +60,7 @@ export default function SiteDetailPageClient({
     if (!canDeleteSite) return;
     const confirmed = await confirmDialog({
       title: 'Archive site?',
-      message: `Archive "${site.name}". It moves to Archived Sites on Home (restorable), and the name becomes available for reuse.`,
+      message: `Archive "${site.name}". It moves to Archived sites on Home (restorable), and the name becomes available for reuse.`,
       confirmLabel: 'Archive',
       cancelLabel: 'Cancel',
       tone: 'danger',
@@ -72,21 +78,33 @@ export default function SiteDetailPageClient({
   }
 
   return (
-    <div className="grid gap-card lg:grid-cols-2 lg:items-start lg:gap-5">
-      <SiteProgressCard
-        site={site}
-        trackedSpend={trackedSpend}
-        archiving={deletingSite}
-        onEdit={canEditSite ? () => setEditOpen(true) : undefined}
-        onArchive={canDeleteSite ? () => void handleDeleteSite() : undefined}
-      />
-      <div className="grid gap-card">
-        <TodayList siteId={siteId} initialSummary={initialSummary} />
-        <WeekCrew siteId={siteId} />
+    <>
+      <PageHeading title={site.name} subtitle={site.location} />
+      <div className="cols cols-even">
+        <div>
+          <SiteProgressCard
+            site={site}
+            trackedSpend={trackedSpend}
+            onEdit={canEditSite ? () => setEditOpen(true) : undefined}
+          />
+          <PeopleThisWeek siteId={siteId} siteName={site.name} className="max-lg:order-2" />
+        </div>
+        <div>
+          <TodayList siteId={siteId} initialSummary={initialSummary} className="max-lg:order-1" />
+          <div className="grid gap-card max-lg:order-3">
+            {stageCosts}
+            <SiteToolsCard siteId={siteId} />
+            {canDeleteSite && (
+              <Button variant="link" className="text-danger" loading={deletingSite} onClick={() => void handleDeleteSite()}>
+                Archive site
+              </Button>
+            )}
+          </div>
+        </div>
       </div>
       {canEditSite && (
         <EditSiteModal open={editOpen} onClose={() => setEditOpen(false)} site={site} supervisors={supervisors} />
       )}
-    </div>
+    </>
   );
 }

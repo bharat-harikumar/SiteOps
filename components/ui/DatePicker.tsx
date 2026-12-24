@@ -239,7 +239,7 @@ export function DatePicker({
         aria-expanded={open}
         {...fieldState}
         onClick={() => setOpen(!open)}
-        className="field-box flex min-h-12 w-full cursor-pointer items-center justify-between gap-2 px-4 text-left text-base"
+        className="field-box flex min-h-12.5 w-full cursor-pointer items-center justify-between gap-2 px-4 text-left text-base"
       >
         <span className={value ? "" : "text-ink-muted"}>{formatDateFieldValue(value)}</span>
         <CalendarDays aria-hidden className="size-5 shrink-0 text-ink-muted" strokeWidth={1.7} />

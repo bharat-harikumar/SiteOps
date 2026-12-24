@@ -4,7 +4,6 @@ import { Bell, ChevronLeft, Search, User } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
-import type { Role } from '@/lib/auth/roles';
 import { useApiQuery } from '@/lib/http/useApiQuery';
 import { UNREAD_BADGE_KEY } from '@/lib/http/notificationsKeys';
 import { IconButton } from '@/components/ui/Button';
@@ -14,20 +13,17 @@ import { parentIsBehind, readStack } from '@/lib/nav/navStack';
 import { useNavStack } from '@/lib/nav/useNavStack';
 
 type Props = {
-  // Use the canonical Role type rather than a duplicated literal union. The
-  // branches below are label-only (display copy), not access gates — anything
-  // access-relevant must go through can() (lib/auth/capabilities).
-  role: Role;
-  // Signed-in account, shown next to the avatar on wider screens.
-  email?: string;
   // Server-seeded unread count so the badge renders instantly on first paint
   // (no cold client fetch); SWR revalidates in the background.
   initialUnread?: number;
 };
 
+// The screens the menu opens. They have nothing above them, so no back button.
+const TOP_LEVEL = ['/app/dashboard', '/app/requests/resource', '/app/transfers/new', '/app/admin/approvals'];
+
 type UnreadResponse = { total: number };
 
-export function AppHeader({ role, email = '', initialUnread = 0 }: Props) {
+export function AppHeader({ initialUnread = 0 }: Props) {
   const pathname = usePathname();
   const router = useRouter();
   const isDashboard = pathname === '/app/dashboard';
@@ -84,27 +80,24 @@ export function AppHeader({ role, email = '', initialUnread = 0 }: Props) {
   }
 
   return (
-    <header className="fixed inset-x-0 top-0 z-50 bg-page pl-(--sal) pr-(--sar) pt-(--sat) lg:left-24 lg:pl-0">
-      <div className="mx-auto flex h-16 max-w-7xl items-center gap-2.5 px-5 lg:px-8">
-        {!isDashboard && <IconButton label="Go back" icon={ChevronLeft} onClick={goUp} />}
-        <div className="min-w-0 flex-1 leading-none">
-          <p className="truncate text-lg font-semibold tracking-tight">SiteOps</p>
-          <p className="mt-1 truncate text-xs text-ink-muted">
-            {role}
-            {email && <span className="hidden sm:inline"> · {email}</span>}
-          </p>
-        </div>
+    // The page's own PageHeading sits over the empty middle; app/styles/shell.css.
+    <header className="app-header fixed inset-x-0 top-0 z-50 h-(--header-h) bg-page pl-(--sal) pr-(--sar) pt-(--header-top) lg:left-28 lg:pl-0">
+      <div className="shell-row flex items-center gap-2.5" data-home={isDashboard ? '' : undefined}>
+        {!TOP_LEVEL.includes(pathname) && <IconButton label="Go back" icon={ChevronLeft} onClick={goUp} data-up="" />}
+        <span className="flex-1" />
         <IconButton label="Search remarks" icon={Search} onClick={() => setSearchOpen(true)} />
         <IconButton
           label={unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'}
           icon={Bell}
-          badge={unread}
+          badge={unread > 0}
           onClick={() => router.push('/app/notifications')}
         />
         <IconButton
           label="Profile"
           icon={User}
           aria-current={onProfile ? 'page' : undefined}
+          // On phones Home carries it, and a supervisor's menu does too.
+          className={isDashboard ? '' : 'max-lg:hidden'}
           onClick={() => router.push('/app/profile')}
         />
       </div>

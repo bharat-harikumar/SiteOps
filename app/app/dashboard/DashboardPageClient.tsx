@@ -1,17 +1,25 @@
 'use client';
 
+import { Plus } from 'lucide-react';
+
 import type { DashboardData } from '@/lib/services/dashboard';
 
+import { PeopleThisWeek } from '@/components/operations/PeopleThisWeek';
 import { ToolSummaryTile } from '@/components/tools/ToolSummaryTile';
+import { ButtonLink } from '@/components/ui/ButtonLink';
+import { PageHeading } from '@/components/ui/page-primitives';
 import { can } from '@/lib/auth/capabilities';
+import { parseDateValue } from '@/lib/ui/localDate';
+import { useLocalToday } from '@/lib/ui/useLocalToday';
 
 import { ArchivedSites } from './ArchivedSites';
 import { DailySpendTile } from './DailySpendTile';
 import { LatestSitePass } from './LatestSitePass';
-import { SitesCard } from './SitesCard';
+import { SitesList } from './SitesList';
 import type { SiteRowData } from './SiteRow';
 
 export function DashboardPageClient({ data, showToolTile = false }: { data: DashboardData; showToolTile?: boolean }) {
+  const today = useLocalToday();
   const sites: SiteRowData[] = data.sites.map((s) => ({
     id: s.siteId,
     name: s.name,
@@ -21,23 +29,41 @@ export function DashboardPageClient({ data, showToolTile = false }: { data: Dash
     updatedAt: s.updatedAt,
   }));
   const archivedSites = data.archivedSites.map((s) => ({ siteId: s.siteId, name: s.name, location: s.location }));
+  const canCreate = can(data.role, 'site:create');
 
   // Newest first (lib/services/dashboard.ts).
   const latest = data.sites[0];
 
   return (
     <>
-      <h1 className="sr-only">Home</h1>
-      <div className="grid gap-card lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)] lg:items-start lg:gap-5">
-        {latest && (
-          <div className="grid gap-card">
-            <DailySpendTile />
-            <LatestSitePass site={{ ...latest, id: latest.siteId }} />
-          </div>
-        )}
-        <div className={`grid gap-card ${latest ? '' : 'lg:col-span-2'}`}>
-          <SitesCard sites={sites} canCreate={can(data.role, 'site:create')} />
-          {showToolTile ? <ToolSummaryTile /> : null}
+      <PageHeading
+        title="Sites"
+        // The phone's own date; a space until it is known, so nothing moves.
+        subtitle={
+          today
+            ? parseDateValue(today).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^(\w+) /, '$1, ')
+            : '\u00a0'
+        }
+      />
+      <div className="cols">
+        <div>
+          {latest && <DailySpendTile />}
+          {latest && <LatestSitePass site={{ ...latest, id: latest.siteId }} />}
+          <SitesList sites={sites} canCreate={canCreate} />
+        </div>
+        <div>
+          {showToolTile && <ToolSummaryTile />}
+          {latest && (
+            // Larger screens only; hidden, it never loads.
+            <div className="hidden lg:block">
+              <PeopleThisWeek siteId={latest.siteId} siteName={latest.name} />
+            </div>
+          )}
+          {canCreate && latest && (
+            <ButtonLink href="/app/sites/new" variant="raised" icon={Plus}>
+              Add site
+            </ButtonLink>
+          )}
           <ArchivedSites sites={archivedSites} />
         </div>
       </div>

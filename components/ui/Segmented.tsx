@@ -21,7 +21,7 @@ export function Segmented<T extends string>({
             type="button"
             aria-pressed={chosen}
             onClick={() => onChange(option.value)}
-            className={`pressable min-h-11 flex-auto whitespace-nowrap rounded-md px-2 text-sm ${chosen ? "raised-sm font-semibold text-ink" : "text-ink-muted"}`}
+            className={`pressable min-h-11 flex-auto whitespace-nowrap rounded-inner px-1.5 text-sm ${chosen ? "raised-sm font-semibold text-ink" : "text-ink-muted"}`}
           >
             {option.label}
           </button>

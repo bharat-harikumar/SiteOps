@@ -76,10 +76,6 @@
 }
 
 @layer components {
-  .page-enter {
-    animation: fade-in 120ms var(--ease-out);
-  }
-
   /* While someone types on a phone the dock would sit on top of the keyboard. */
   @media (pointer: coarse) and (max-width: 1023px) {
     body:has(

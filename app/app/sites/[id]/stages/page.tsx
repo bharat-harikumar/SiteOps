@@ -3,12 +3,9 @@ import { notFound, redirect } from "next/navigation";
 
 import { checkOwnership } from "@/lib/auth/ownership";
 import { safeGetSessionFromHeaders } from "@/lib/auth/session";
-import { buildStageSummary } from "@/lib/catalog/stageSummaryView";
-import { db } from "@/lib/db/client";
-import { loadActiveCatalogNames } from "@/lib/db/queries/catalogLists";
-import { getStageAggregates } from "@/lib/db/queries/stageSummary";
 import { getSiteById } from "@/lib/db/queries/sites";
 
+import { loadStages } from "./loadStages";
 import StageSummaryClient from "./StageSummaryClient";
 
 export default async function SiteStagesPage({
@@ -29,18 +26,12 @@ export default async function SiteStagesPage({
   if (!site || site.archivedAt) notFound();
   if (!checkOwnership(session.user, site.supervisorId)) notFound();
 
-  // Independent reads; one roundtrip's latency instead of two.
-  const [aggregates, catalogOrder] = await Promise.all([
-    getStageAggregates(db, siteId),
-    loadActiveCatalogNames("Work Stage"),
-  ]);
-
   return (
     <StageSummaryClient
       siteId={siteId}
       siteName={site.name}
       budget={site.budget ? Number(site.budget) : null}
-      rows={buildStageSummary({ aggregates, catalogOrder })}
+      rows={await loadStages(siteId)}
     />
   );
 }

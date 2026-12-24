@@ -13,7 +13,7 @@ import { compactRupees, formatRupees } from '@/lib/ui/money';
 
 import { spendColumns } from './homeView';
 
-/** Today's spend across every active site, and the week behind it. */
+/** Today's spend across every active site, and the days before it. */
 export function DailySpendTile() {
   const today = useLocalToday();
   const { data, error, mutate, isValidating } = useApiQuery<DailySpend>(
@@ -23,17 +23,16 @@ export function DailySpendTile() {
 
   return (
     // One height for loading, failed and loaded, so the page below never moves.
-    <Tile className="flex min-h-54 flex-col">
+    <Tile className="flex min-h-55 flex-col">
       {columns ? (
         <>
-          <p className="num text-[2.375rem] font-semibold leading-none tracking-tight">
+          <p className="num text-[2.375rem] font-medium leading-none tracking-tight">
             <Amount>{formatRupees(columns.at(-1)?.value ?? 0)}</Amount>
           </p>
-          <h2 className="mt-2 text-sm opacity-85">Spent today, all sites</h2>
-          <div className="mt-auto pt-4" data-amount-chart="">
+          <h2 className="mt-1.75 text-sm opacity-85">Spent today, all sites</h2>
+          <div className="mt-auto pt-4.5" data-amount-chart="">
             <CapsuleBars
-              label="Spent per day, last 7 days"
-              showValues
+              label="Spent per day, last 5 days"
               items={columns.map((column) => ({
                 ...column,
                 display: <Amount mask="••">{compactRupees(column.value)}</Amount>,
@@ -43,7 +42,7 @@ export function DailySpendTile() {
         </>
       ) : error ? (
         <div className="my-auto text-center">
-          <h2 className="font-semibold">Spend not available</h2>
+          <h2 className="text-lg font-medium">Spend not available</h2>
           <p className="mb-4 mt-1 text-sm opacity-85">Check your connection and try again.</p>
           <Button variant="raised" size="sm" icon={RotateCw} loading={isValidating} onClick={() => void mutate()}>
             Try again

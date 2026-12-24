@@ -4,13 +4,12 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { confirmDialog } from "@/lib/ui/confirm";
 import { notifyError } from "@/lib/ui/toast";
-import { AlertCircle, AlertTriangle, ChevronRight, Loader2, Plus, Trash2 } from "lucide-react";
+import { AlertCircle, AlertTriangle, Loader2, Trash2 } from "lucide-react";
 
 import { entryTypeFromName } from "@/components/constants/EntryTypeIcon";
 import { Button, IconButton } from "@/components/ui/Button";
 import { Field, TextArea, TextInput } from "@/components/ui/Field";
 import { ListRow } from "@/components/ui/ListRow";
-import { PageHeading, PageStack } from "@/components/ui/page-primitives";
 import { Sheet } from "@/components/ui/Sheet";
 import { TypeIcon } from "@/components/ui/TypeIcon";
 import { requestJson } from "@/lib/http/client";
@@ -58,9 +57,19 @@ type Props = {
 const typeOf = (name: string) =>
   entryTypeFromName(name) ?? (name.toLowerCase().includes("incident") ? "incident" : null);
 
+const HINTS: Record<string, string> = {
+  labour: "Who worked, and pay",
+  material: "Quantity, unit, cost",
+  machinery: "Count, hours, cost",
+  expense: "Any other spend",
+  incident: "Delay or accident",
+};
+const ORDER = Object.keys(HINTS);
+
 export function CategoryPicker({ initialCategories = [], onSelect, role, siteId }: Props) {
   const [catalog, setCatalog] = useState<CategoryOption[]>(initialCategories);
   const [openModal, setOpenModal] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const [name, setName] = useState("");
   const [remarks, setRemarks] = useState("");
   const [fields, setFields] = useState<CustomFieldDraft[]>([]);
@@ -68,6 +77,12 @@ export function CategoryPicker({ initialCategories = [], onSelect, role, siteId 
   const [confirmOverride, setConfirmOverride] = useState<SimilarityCandidate[] | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [similarity, setSimilarity] = useState<SimilarityResponse | null>(null);
+
+  // The five everyday types first, in the order people think of them; then the team's own.
+  const sorted = useMemo(() => {
+    const rank = (c: CategoryOption) => (ORDER.indexOf(typeOf(c.name) ?? "") + ORDER.length + 1) % (ORDER.length + 1);
+    return [...catalog].sort((a, b) => rank(a) - rank(b));
+  }, [catalog]);
 
   const canCreate = useMemo(() => name.trim().length > 0, [name]);
 
@@ -193,45 +208,52 @@ export function CategoryPicker({ initialCategories = [], onSelect, role, siteId 
     setFields((prev) => prev.map((item, i) => (i === index ? { ...item, ...patch } : item)));
 
   return (
-    <PageStack>
-      <PageHeading
-        title="Select Log Category"
-        subtitle="Pick the type of operation you want to record"
-        actions={
-          <Button variant="raised" size="sm" icon={Plus} onClick={() => setOpenModal(true)}>
-            Add
-          </Button>
-        }
-      />
-
-      <ul className="grid gap-2.5 lg:grid-cols-2">
-        {catalog.map((c) => (
-          <li key={c.categoryId}>
-            <ListRow
-              onClick={() => onSelect(c)}
-              leading={<TypeIcon type={typeOf(c.name)} />}
-              // Lets "Machinery/Equipment" break at the slash on a narrow phone.
-              title={c.name.split("/").flatMap((part, i) => (i ? ["/", <wbr key={i} />, part] : [part]))}
-              actions={
-                <>
-                  {role === "Admin" && (
+    <div className="grid gap-card">
+      <ul className="grid gap-row">
+        {sorted.map((c) => {
+          // Lets "Machinery/Equipment" break at the slash on a narrow phone.
+          const title = c.name.split("/").flatMap((part, i) => (i ? ["/", <wbr key={i} />, part] : [part]));
+          const type = typeOf(c.name);
+          return (
+            <li key={c.categoryId}>
+              {removing ? (
+                <ListRow
+                  leading={<TypeIcon type={type} />}
+                  title={title}
+                  actions={
                     <IconButton
+                      bare
                       label={`Delete category ${c.name}`}
-                      title="Delete category"
                       tone="danger"
                       icon={deletingId === c.categoryId ? Loader2 : Trash2}
                       className={deletingId === c.categoryId ? "[&_svg]:animate-spin" : ""}
                       disabled={deletingId === c.categoryId}
                       onClick={() => void handleDelete(c)}
                     />
-                  )}
-                  <IconButton label={`Open ${c.name}`} icon={ChevronRight} onClick={() => onSelect(c)} />
-                </>
-              }
-            />
-          </li>
-        ))}
+                  }
+                />
+              ) : (
+                <ListRow
+                  onClick={() => onSelect(c)}
+                  leading={<TypeIcon type={type} />}
+                  title={title}
+                  subtitle={type ? HINTS[type] : "Added by your team"}
+                />
+              )}
+            </li>
+          );
+        })}
       </ul>
+      <div className="flex justify-center gap-7">
+        <Button variant="link" onClick={() => setOpenModal(true)}>
+          Add a type
+        </Button>
+        {role === "Admin" && (
+          <Button variant="link" aria-pressed={removing} onClick={() => setRemoving(!removing)}>
+            {removing ? "Done" : "Remove a type"}
+          </Button>
+        )}
+      </div>
 
       <Sheet
         open={openModal}
@@ -346,6 +368,6 @@ export function CategoryPicker({ initialCategories = [], onSelect, role, siteId 
           ) : null}
         </div>
       </Sheet>
-    </PageStack>
+    </div>
   );
 }

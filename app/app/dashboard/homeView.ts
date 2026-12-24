@@ -3,9 +3,9 @@ import type { DailySpend } from "@/lib/db/queries/dailySpend";
 import type { SiteOperationSummary } from "@/lib/db/queries/entries";
 import { parseDateValue } from "@/lib/ui/localDate";
 
-/** The week of spend as chart columns. */
+/** The last five days of spend as chart columns. */
 export function spendColumns(days: DailySpend["days"], todayLocal: string): Omit<CapsuleItem, "display">[] {
-  return days.map(({ date, spend }) => {
+  return days.slice(-5).map(({ date, spend }) => {
     const current = date === todayLocal;
     return {
       key: date,
@@ -16,18 +16,10 @@ export function spendColumns(days: DailySpend["days"], todayLocal: string): Omit
   });
 }
 
-/** The three facts on the latest site's pass. */
-export function passFacts(
-  summary: SiteOperationSummary,
-  budget: string | null,
-): { entriesToday: number; spentToday: number; budgetUsed: number | null } {
-  const parts = Object.values(summary);
-  const total = (pick: (part: (typeof parts)[number]) => number | null) =>
-    parts.reduce((sum, part) => sum + (pick(part) ?? 0), 0);
+/** How much of the budget is spent, in percent. Null when no budget is set. */
+export function budgetUsed(summary: SiteOperationSummary, budget: string | null): number | null {
   const limit = Number(budget);
-  return {
-    entriesToday: total((part) => part.todayCount),
-    spentToday: total((part) => part.todaySpend),
-    budgetUsed: limit > 0 ? (total((part) => part.totalSpend) / limit) * 100 : null,
-  };
+  if (!(limit > 0)) return null;
+  const spent = Object.values(summary).reduce((sum, part) => sum + (part.totalSpend ?? 0), 0);
+  return Math.round((spent / limit) * 100);
 }

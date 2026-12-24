@@ -1,16 +1,16 @@
-import { PageStack, Skeleton } from "@/components/ui/page-primitives";
+import { PageHeading, Skeleton } from "@/components/ui/page-primitives";
 
 export default function Loading() {
   return (
-    <PageStack>
-      <Skeleton className="h-16" />
-      <div className="grid gap-card lg:grid-cols-2 lg:items-start">
-        <Skeleton className="h-112" />
-        <div className="grid gap-2.5">
-          <Skeleton className="h-40" />
-          <Skeleton className="h-40" />
-        </div>
+    <div role="status" aria-busy="true" aria-label="Loading field requests" className="cols">
+      <PageHeading title="Field requests" subtitle="New fields for the forms" />
+      <div>
+        <Skeleton className="h-41" />
+        <Skeleton className="h-41" />
       </div>
-    </PageStack>
+      <div>
+        <Skeleton className="h-100" />
+      </div>
+    </div>
   );
 }

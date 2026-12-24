@@ -35,10 +35,13 @@ type Props = {
   onChange: (value: UnitOption | null) => void;
   required?: boolean;
   allowedNames?: string[];
+  id?: string;
+  error?: string | null;
 };
 
-export function UnitSelect({ label, value, onChange, required, allowedNames }: Props) {
-  const id = useId();
+export function UnitSelect({ label, value, onChange, required, allowedNames, id: ownId, error }: Props) {
+  const generatedId = useId();
+  const id = ownId ?? generatedId;
   // Unit catalogs change rarely — cache + dedupe so reopening the form is instant.
   const { data: masterRes } = useApiResult<MasterUnit[]>("/api/catalog/units/master");
   const { data: customRes } = useApiResult<CustomUnit[]>("/api/catalog/units/custom");
@@ -74,7 +77,7 @@ export function UnitSelect({ label, value, onChange, required, allowedNames }: P
   }, [allowedNames, onChange, value]);
 
   return (
-    <Field id={id} label={label} required={required}>
+    <Field id={id} label={label} required={required} error={error}>
       <Select
         id={id}
         value={value ? `${value.mode}:${value.unitId}` : ""}
@@ -89,7 +92,7 @@ export function UnitSelect({ label, value, onChange, required, allowedNames }: P
         label={label}
         aria-label={label}
         options={[
-          { value: "", label: loading ? "Loading…" : "Select…" },
+          { value: "", label: loading ? "Loading…" : "Choose one" },
           ...options.map((option) => ({
             value: `${option.mode}:${option.unitId}`,
             label: option.label,

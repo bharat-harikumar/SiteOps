@@ -17,7 +17,7 @@ export default function OfflinePage() {
     <main className="safe-area-top safe-area-bottom grid min-h-dvh place-items-center px-5">
       <div className="raised flex w-full max-w-sm flex-col items-center rounded-card px-6 py-9 text-center">
         <IconTile icon={CloudOff} />
-        <h1 className="mt-5 text-2xl font-semibold tracking-tight text-ink">Can&apos;t reach SiteOps</h1>
+        <h1 className="mt-5 text-title font-medium tracking-tight text-ink">Can&apos;t reach SiteOps</h1>
         <p className="mt-2 text-ink-muted">
           You&apos;re offline or the connection is too slow right now. Pages you opened recently may still
           work. This one retries by itself when you&apos;re back online.
