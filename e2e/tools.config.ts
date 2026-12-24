@@ -17,7 +17,7 @@ if (!isDisposableTestDatabase(database))
 export default defineConfig({
   testDir: ".",
   testMatch: production
-    ? ["tools-pwa.spec.ts", "pwa-resilience.spec.ts", "screens.spec.ts"]
+    ? ["tools-pwa.spec.ts", "pwa-resilience.spec.ts", "overlays.spec.ts", "screens.spec.ts"]
     : "tools-inventory.spec.ts",
   fullyParallel: false,
   // The dev server compiles pages on demand and cannot serve several at once.

@@ -18,13 +18,13 @@ describe("overlay history", () => {
   it("pushes a sentinel entry when the overlay opens", () => {
     const { history } = fakeHistory();
     pushOverlayEntry(history);
-    expect(history.state).toEqual({ searchOverlay: true });
+    expect(history.state).toEqual({ searchOverlay: 1 });
   });
 
   it("pops the sentinel when the overlay is dismissed", () => {
     const { history, back } = fakeHistory();
     pushOverlayEntry(history);
-    popOverlayEntry(history, { navigating: false });
+    popOverlayEntry(history, 1);
     expect(back).toHaveBeenCalledTimes(1);
   });
 
@@ -32,14 +32,13 @@ describe("overlay history", () => {
     const { history, back } = fakeHistory();
     pushOverlayEntry(history);
     (history as { state: unknown }).state = null; // browser back already fired
-    popOverlayEntry(history, { navigating: false });
+    popOverlayEntry(history, 1);
     expect(back).not.toHaveBeenCalled();
   });
 
-  it("does not pop when the overlay closed to navigate to a search hit", () => {
-    const { history, back } = fakeHistory();
-    pushOverlayEntry(history);
-    popOverlayEntry(history, { navigating: true });
-    expect(back).not.toHaveBeenCalled();
+  it("counts how deep stacked overlays are", () => {
+    const { history } = fakeHistory({ __NA: true });
+    expect(pushOverlayEntry(history)).toBe(1);
+    expect(pushOverlayEntry(history)).toBe(2);
   });
 });

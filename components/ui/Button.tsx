@@ -1,21 +1,20 @@
 import { Loader2, type LucideIcon } from "lucide-react";
-import Link from "next/link";
 import type { ComponentProps } from "react";
 
-type Variant = "solid" | "raised" | "danger";
-type Size = "md" | "sm";
+export type ButtonVariant = "solid" | "raised" | "danger";
+export type ButtonSize = "md" | "sm";
 
-const VARIANTS: Record<Variant, string> = {
+const VARIANTS: Record<ButtonVariant, string> = {
   solid: "solid",
   raised: "raised-sm text-ink",
   danger: "raised-sm text-danger",
 };
-const SIZES: Record<Size, string> = {
+const SIZES: Record<ButtonSize, string> = {
   md: "min-h-12 px-5 text-base",
   sm: "min-h-11 px-4 text-sm",
 };
 
-const look = (variant: Variant, size: Size, className = "") =>
+export const buttonLook = (variant: ButtonVariant, size: ButtonSize, className = "") =>
   `pressable inline-flex items-center justify-center gap-2 rounded-control text-center font-semibold disabled:opacity-55 ${VARIANTS[variant]} ${SIZES[size]} ${className}`;
 
 export function Button({
@@ -28,13 +27,13 @@ export function Button({
   className,
   children,
   ...props
-}: ComponentProps<"button"> & { variant?: Variant; size?: Size; loading?: boolean; icon?: LucideIcon }) {
+}: ComponentProps<"button"> & { variant?: ButtonVariant; size?: ButtonSize; loading?: boolean; icon?: LucideIcon }) {
   return (
     <button
       type={type}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
-      className={look(variant, size, className)}
+      className={buttonLook(variant, size, className)}
       {...props}
     >
       {loading ? (
@@ -44,22 +43,6 @@ export function Button({
       )}
       {children}
     </button>
-  );
-}
-
-export function ButtonLink({
-  variant = "solid",
-  size = "md",
-  icon: Icon,
-  className,
-  children,
-  ...props
-}: ComponentProps<typeof Link> & { variant?: Variant; size?: Size; icon?: LucideIcon }) {
-  return (
-    <Link className={look(variant, size, className)} {...props}>
-      {Icon && <Icon className="size-5 shrink-0" strokeWidth={1.7} aria-hidden />}
-      {children}
-    </Link>
   );
 }
 

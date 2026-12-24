@@ -1,0 +1,100 @@
+/* Sheets and dialogs: where they sit and how they enter and leave. Only opacity
+   and transform move. EXIT_MS in components/ui/Sheet.tsx matches the exit. */
+@layer components {
+  .sheet {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    justify-content: center;
+    background-color: var(--scrim);
+    animation: fade-in 180ms var(--ease-out);
+  }
+
+  .sheet-panel {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    background-color: var(--card);
+    color: var(--ink);
+    outline: none;
+  }
+
+  .sheet[data-placement="bottom"] {
+    align-items: flex-end;
+  }
+
+  .sheet[data-placement="center"] {
+    align-items: center;
+    padding: 20px;
+  }
+
+  .sheet[data-placement="side"] {
+    justify-content: flex-end;
+  }
+
+  .sheet[data-placement="bottom"] > .sheet-panel,
+  .sheet[data-placement="center"] > .sheet-panel {
+    max-width: 32rem;
+    max-height: min(85dvh, calc(100dvh - env(safe-area-inset-top) - 24px));
+    border-radius: var(--radius-card);
+    animation: rise-in 180ms var(--ease-out);
+  }
+
+  .sheet[data-placement="bottom"] > .sheet-panel {
+    border-end-end-radius: 0;
+    border-end-start-radius: 0;
+  }
+
+  .sheet[data-placement="side"] > .sheet-panel,
+  .sheet[data-placement="full"] > .sheet-panel {
+    height: 100dvh;
+    padding-top: env(safe-area-inset-top);
+    background-color: var(--page);
+  }
+
+  .sheet[data-placement="side"] > .sheet-panel {
+    max-width: 28rem;
+    animation: slide-in 200ms var(--ease-out);
+  }
+
+  .sheet[data-state="closing"] {
+    pointer-events: none;
+    animation: fade-out 140ms var(--ease-out) forwards;
+  }
+
+  /* A bottom sheet becomes a dialog once there is room for one. */
+  @media (min-width: 640px) {
+    .sheet[data-placement="bottom"] {
+      align-items: center;
+      padding: 24px;
+    }
+
+    .sheet[data-placement="bottom"] > .sheet-panel {
+      border-radius: var(--radius-card);
+    }
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes rise-in {
+  from {
+    transform: translateY(16px);
+  }
+}
+
+@keyframes slide-in {
+  from {
+    transform: translateX(24px);
+  }
+}

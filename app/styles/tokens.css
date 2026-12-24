@@ -2,6 +2,7 @@
    file names a colour. Contrast is checked by tests/ui/tokens.test.ts.
    Dark comes first and also covers a page with no theme set. */
 :root {
+  --scrim: #0000007a;
   --status-bar: #23292d; /* Same as STATUS_BAR_COLOR in lib/ui/theme.ts */
 }
 
