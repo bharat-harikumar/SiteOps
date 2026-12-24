@@ -27,7 +27,7 @@ export function AppFooterNav({ role }: { role: Role }) {
   return (
     <nav
       aria-label="Primary app nav"
-      className="app-nav raised fixed inset-x-4 bottom-[max(0.75rem,calc(env(safe-area-inset-bottom)-0.5rem))] z-50 mx-auto flex h-18 max-w-md items-center rounded-[calc(var(--radius-card)+8px)] px-1.5 lg:inset-x-auto lg:inset-y-0 lg:left-0 lg:h-auto lg:w-24 lg:flex-col lg:gap-2 lg:rounded-none lg:px-3 lg:pb-6 lg:pt-20"
+      className="app-nav dock fixed inset-x-4 bottom-[max(0.75rem,calc(env(safe-area-inset-bottom)-0.5rem))] z-50 mx-auto flex h-18 max-w-md items-center rounded-[calc(var(--radius-card)+8px)] px-1.5 lg:inset-x-auto lg:inset-y-0 lg:left-0 lg:h-auto lg:w-24 lg:flex-col lg:gap-2 lg:rounded-none lg:px-3 lg:pb-6 lg:pt-20"
     >
       {navItems.map((item) =>
         item.primary ? (

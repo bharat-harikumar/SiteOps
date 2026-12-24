@@ -82,7 +82,7 @@ The prototype used sample data. With no backend change, these parts use what the
 
 | Prototype | Real source today | What ships |
 |---|---|---|
-| Home tile: spent per day, all sites | New read-only endpoint `daily-spend` | Today's spend and one column per day for the last 7 days, across the active sites the user may see. Overtime excluded, as in every other total |
+| Home tile: spent per day, all sites | New read-only endpoint `daily-spend` | Today's spend and one column per day for the last 7 days, across the active sites the user may see. Overtime included, as in every site total |
 | Home site pass: people, tools, budget | People and tools: none | Entries today, spent today, budget used. One call to the existing `operation-summary` for one site, loaded after first paint |
 | Site: people this week | Existing labour entries list | Loaded only when scrolled near. Hidden if the 200-row cap is hit, offline with no copy, or on error |
 | Site: cost by stage | Loaded only on the Work stages page | A link row on Site; the split is on Work stages |
