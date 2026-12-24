@@ -1,7 +1,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
-import { PageHero, PageStack } from "@/components/ui/page-primitives";
+import { PageHeading, PageStack } from "@/components/ui/page-primitives";
 import { can } from "@/lib/auth/capabilities";
 import { safeGetSessionFromHeaders } from "@/lib/auth/session";
 import { listSupervisors, type SupervisorOption } from "@/lib/users/listSupervisors";
@@ -20,12 +20,8 @@ export default async function SitesNewPage() {
   const supervisors: SupervisorOption[] = await listSupervisors();
 
   return (
-    <PageStack>
-      <PageHero
-        eyebrow="Create site"
-        title="New construction site"
-        description="Provide site basics. You can fine-tune budget and phase later."
-      />
+    <PageStack className="mx-auto max-w-xl">
+      <PageHeading title="Create Site" subtitle="Provide site basics. You can fine-tune budget and phase later." />
       <SitesNewPageClient
         role={session.user.role as "Admin" | "Supervisor"}
         supervisors={supervisors}

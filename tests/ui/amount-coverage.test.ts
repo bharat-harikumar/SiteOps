@@ -33,7 +33,10 @@ function unmaskedCurrency(rel: string): string[] {
 // Amounts held in variables (`{todaySpend}`, `{stat.val}`, notification text)
 // can't be found by the scan above, so these files must use <Amount> directly.
 const VARIABLE_AMOUNT_SURFACES = [
-  "app/app/sites/[id]/SiteDetailPageClient.tsx",
+  "app/app/sites/[id]/SiteProgressCard.tsx",
+  "app/app/sites/[id]/TodayList.tsx",
+  "app/app/dashboard/DailySpendTile.tsx",
+  "app/app/dashboard/LatestSitePass.tsx",
   "app/app/notifications/page.tsx",
 ];
 

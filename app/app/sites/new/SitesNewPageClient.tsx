@@ -9,6 +9,8 @@ import { notifyError } from "@/lib/ui/toast";
 import { can } from "@/lib/auth/capabilities";
 import { requestJson } from "@/lib/http/client";
 import { createIdempotencyKeys, IDEMPOTENCY_HEADER } from "@/lib/http/idempotencyKey";
+import { Button } from "@/components/ui/Button";
+import { Field, TextInput } from "@/components/ui/Field";
 import { Select } from "@/components/ui/Select";
 
 type Supervisor = { userId: string; displayName: string };
@@ -19,10 +21,6 @@ type Props = {
 };
 
 type CreatedSite = { siteId: string };
-
-const labelClass = "text-xs font-semibold text-on-surface-variant";
-const inputClass =
-  "h-11 w-full rounded border border-outline bg-surface-container-lowest px-3 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary";
 
 export function SitesNewPageClient({ role, supervisors }: Props) {
   const router = useNavRouter();
@@ -74,59 +72,52 @@ export function SitesNewPageClient({ role, supervisors }: Props) {
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <header>
-        <h2 className="text-lg font-semibold text-white">Create Site</h2>
-        <p className="text-sm text-on-surface-variant">
-          Add a new construction site to your operations roster
-        </p>
-      </header>
-
-      <form onSubmit={handleSubmit} className="flex flex-col gap-4 rounded-xl border border-outline-variant bg-surface-container-lowest p-4">
-        <div className="flex flex-col gap-2">
-          <label htmlFor="name" className={labelClass}>Name *</label>
-          <input id="name" type="text" value={name} onChange={(e) => setName(e.target.value)} required maxLength={255} className={inputClass} />
-        </div>
-
-        <div className="flex flex-col gap-2">
-          <label htmlFor="location" className={labelClass}>Location *</label>
-          <input id="location" type="text" value={location} onChange={(e) => setLocation(e.target.value)} required maxLength={255} className={inputClass} />
-        </div>
-
-        <div className="flex flex-col gap-2">
-          <label htmlFor="budget" className={labelClass}>Budget (₹) *</label>
-          <input id="budget" type="number" inputMode="decimal" min="0" step="0.01" value={budget} onChange={(e) => setBudget(e.target.value)} required className={inputClass} />
-        </div>
-
-        <div className="flex flex-col gap-2">
-          <label htmlFor="phase" className={labelClass}>Current Phase</label>
-          <input id="phase" type="text" value={currentPhase} onChange={(e) => setCurrentPhase(e.target.value)} placeholder="e.g. Foundation" maxLength={100} className={inputClass} />
-        </div>
-
-        {can(role, "resource:manage_all") && (
-          <div className="flex flex-col gap-2">
-            <label htmlFor="supervisor" className={labelClass}>Supervisor</label>
-            <Select
-              id="supervisor"
-              value={supervisorId}
-              onChange={setSupervisorId}
-              options={[
-                { value: "", label: "Assign to me" },
-                ...supervisors.map((s) => ({ value: s.userId, label: s.displayName })),
-              ]}
-            />
-          </div>
-        )}
-
-        <button
-          type="submit"
-          disabled={submitting}
-          className="mt-2 flex h-11 w-full items-center justify-center gap-2 rounded bg-primary text-xs font-semibold text-on-primary hover:bg-blue-400 disabled:opacity-60"
-        >
-          <MapPinPlus className="w-[18px] h-[18px]" />
-          {submitting ? "Creating…" : "Create Site"}
-        </button>
-      </form>
-    </div>
+    <form onSubmit={handleSubmit} className="raised grid gap-4 rounded-card p-5">
+      <Field id="name" label="Name" required>
+        <TextInput id="name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={255} enterKeyHint="next" />
+      </Field>
+      <Field id="location" label="Location" required>
+        <TextInput id="location" value={location} onChange={(e) => setLocation(e.target.value)} required maxLength={255} enterKeyHint="next" />
+      </Field>
+      <Field id="budget" label="Budget (₹)" required>
+        <TextInput
+          id="budget"
+          type="number"
+          inputMode="decimal"
+          min="0"
+          step="0.01"
+          value={budget}
+          onChange={(e) => setBudget(e.target.value)}
+          required
+          enterKeyHint="next"
+        />
+      </Field>
+      <Field id="phase" label="Current Phase">
+        <TextInput
+          id="phase"
+          value={currentPhase}
+          onChange={(e) => setCurrentPhase(e.target.value)}
+          placeholder="e.g. Foundation"
+          maxLength={100}
+          enterKeyHint="done"
+        />
+      </Field>
+      {can(role, "resource:manage_all") && (
+        <Field id="supervisor" label="Supervisor">
+          <Select
+            id="supervisor"
+            value={supervisorId}
+            onChange={setSupervisorId}
+            options={[
+              { value: "", label: "Assign to me" },
+              ...supervisors.map((s) => ({ value: s.userId, label: s.displayName })),
+            ]}
+          />
+        </Field>
+      )}
+      <Button type="submit" loading={submitting} icon={MapPinPlus} className="mt-1">
+        {submitting ? "Creating…" : "Create Site"}
+      </Button>
+    </form>
   );
 }

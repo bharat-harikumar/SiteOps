@@ -1,15 +1,15 @@
-import { PageStack } from "@/components/ui/page-primitives";
+import { Skeleton } from "@/components/ui/page-primitives";
 
 export default function Loading() {
   return (
-    <PageStack>
-      <section className="h-32 animate-pulse rounded-2xl bg-surface-container-low" />
-      <section className="h-24 animate-pulse rounded-2xl bg-surface-container-low" />
-      <section className="space-y-3">
-        <div className="h-20 animate-pulse rounded-2xl bg-surface-container-low" />
-        <div className="h-20 animate-pulse rounded-2xl bg-surface-container-low" />
-        <div className="h-20 animate-pulse rounded-2xl bg-surface-container-low" />
-      </section>
-    </PageStack>
+    <div role="status" aria-busy="true" aria-label="Loading site" className="grid gap-card lg:grid-cols-2 lg:items-start lg:gap-5">
+      <Skeleton className="h-148" />
+      <div className="grid gap-2.5">
+        <Skeleton className="h-7 w-24" />
+        {[0, 1, 2, 3, 4].map((row) => (
+          <Skeleton key={row} className="h-17" />
+        ))}
+      </div>
+    </div>
   );
 }

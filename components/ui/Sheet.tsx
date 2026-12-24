@@ -1,7 +1,7 @@
 "use client";
 
 import { X } from "lucide-react";
-import { useEffect, useId, useRef, type ReactNode, type RefObject } from "react";
+import { Fragment, useEffect, useId, useRef, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 
 import { useBackDismiss } from "@/lib/nav/useBackDismiss";
@@ -88,6 +88,12 @@ export function Sheet({
   const last = useRef(content);
   if (open) last.current = content;
 
+  // Each opening starts afresh, even one that interrupts the closing animation:
+  // a form inside must not bring back what was just cancelled.
+  const opening = useRef({ count: 0, wasOpen: false });
+  if (open && !opening.current.wasOpen) opening.current.count += 1;
+  opening.current.wasOpen = open;
+
   if (!mounted) return null;
   const shown = last.current;
 
@@ -126,7 +132,7 @@ export function Sheet({
           <div
             className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-1 ${shown.footer ? "pb-4" : "pb-[calc(env(safe-area-inset-bottom)+1.25rem)]"}`}
           >
-            {shown.children}
+            <Fragment key={opening.current.count}>{shown.children}</Fragment>
           </div>
         )}
         {shown.footer && (

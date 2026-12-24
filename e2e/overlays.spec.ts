@@ -77,3 +77,26 @@ test.describe("calendar and dropdown on a phone", () => {
     await expect(page.getByRole("heading", { name: "Log Labour" })).toBeVisible();
   });
 });
+
+test("editing a site shows the change at once, and reopening starts from the saved values", async ({ page, tools }) => {
+  await tools.asAdmin();
+  await page.goto(`/app/sites/${tools.source}`);
+  await page.getByRole("button", { name: "Edit site" }).click();
+  const sheet = page.getByRole("dialog", { name: "Edit Site" });
+  // A dropdown inside a sheet: choosing an option must not close the sheet.
+  await sheet.getByRole("combobox", { name: "Status" }).click();
+  await page.getByRole("option", { name: "Blocked" }).click();
+  await page.waitForTimeout(300);
+  await expect(sheet.getByRole("combobox", { name: "Status" })).toContainText("Blocked");
+  await sheet.getByLabel("Phase").fill("Roof slab");
+  await sheet.getByRole("button", { name: "Save" }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(page.getByRole("img", { name: /now at Roof slab/ })).toBeVisible();
+  await expect(page.getByText("Blocked")).toBeVisible();
+
+  await page.getByRole("button", { name: "Edit site" }).click();
+  await sheet.getByLabel("Phase").fill("Not saved");
+  await sheet.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: "Edit site" }).click();
+  await expect(sheet.getByLabel("Phase")).toHaveValue("Roof slab");
+});
