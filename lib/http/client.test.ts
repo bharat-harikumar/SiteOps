@@ -141,5 +141,19 @@ describe('requestJson', () => {
       expect(result.ok).toBe(false);
       if (!result.ok) expect(result.code).toBe('TIMEOUT');
     });
+
+    describe('an answer cut off by a lost signal', () => {
+      const cutOff = (async () =>
+        new Response('{"success":true,"da', { status: 200, headers: { 'content-type': 'application/json' } })) as typeof fetch;
+
+      it('is a failed load, so no page draws itself from nothing', async () => {
+        const result = await requestJson('/api/tools/dashboard', {}, cutOff);
+        expect(result).toMatchObject({ ok: false, kind: 'network_error' });
+      });
+
+      it('is still a finished save, since the server had already said yes', async () => {
+        expect(await requestJson('/api/entries/labour', { method: 'POST' }, cutOff)).toEqual({ ok: true, data: null });
+      });
+    });
   });
 });

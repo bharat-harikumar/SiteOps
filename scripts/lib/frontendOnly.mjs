@@ -5,6 +5,8 @@ const ALLOWED = [
   // Owner-approved exception: the read-only daily spend for the Home tile.
   /^app\/api\/dashboard\/daily-spend\//,
   /^lib\/db\/queries\/dailySpend(\.test)?\.ts$/,
+  // Runs in the browser only: how a page asks the server for something.
+  /^lib\/http\/client(\.test)?\.ts$/,
   // Owner-approved exception: the Analytics query failed on every load.
   /^lib\/db\/queries\/adminAnalytics(\.test)?\.ts$/,
 ];

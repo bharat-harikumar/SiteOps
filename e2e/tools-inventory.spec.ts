@@ -255,6 +255,7 @@ test('failed categories can be retried without leaving the new-tool dialog', asy
   await page.getByRole('button', { name: 'New tool type', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'New tool type', exact: true });
   await expect(dialog.getByRole('button', { name: 'Retry categories', exact: true })).toBeVisible();
+  await page.waitForLoadState('networkidle'); // A load still on its way would succeed and take the button with it.
   fail = false;
   await dialog.getByRole('button', { name: 'Retry categories', exact: true }).click();
   await expect(dialog.getByRole('combobox', { name: 'Category', exact: true })).toBeEnabled();
