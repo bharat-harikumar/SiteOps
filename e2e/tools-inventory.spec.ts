@@ -44,12 +44,12 @@ test("partial and full returns refresh counts and retain movement history", asyn
     .getByRole("button", { name: "Return to godown", exact: true })
     .click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByRole("textbox", { name: /Quantity/ }).fill("5");
+  await dialog.getByRole("spinbutton", { name: "Quantity" }).fill("5");
   await expect(dialog.getByText("Only 2 available.")).toBeVisible();
   await expect(
     dialog.getByRole("button", { name: "Return to godown", exact: true }),
   ).toBeDisabled();
-  await dialog.getByRole("textbox", { name: /Quantity/ }).fill("1");
+  await dialog.getByRole("spinbutton", { name: "Quantity" }).fill("1");
   await dialog
     .getByRole("button", { name: `Return 1 × ${tools.toolName}`, exact: true })
     .click();
@@ -122,7 +122,7 @@ test("conflict preserves input and requires explicit review", async ({
     .getByRole("button", { name: "Return to godown", exact: true })
     .click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByRole("textbox", { name: /Quantity/ }).fill("2");
+  await dialog.getByRole("spinbutton", { name: "Quantity" }).fill("2");
   const moved = await page.request.post(`/api/sites/${tools.source}/tools`, {
     data: {
       kind: "receive",
@@ -135,7 +135,7 @@ test("conflict preserves input and requires explicit review", async ({
   await dialog
     .getByRole("button", { name: `Return 2 × ${tools.toolName}`, exact: true })
     .click();
-  await expect(dialog.getByRole("textbox", { name: /Quantity/ })).toHaveValue(
+  await expect(dialog.getByRole("spinbutton", { name: "Quantity" })).toHaveValue(
     "2",
   );
   await expect(
@@ -201,14 +201,14 @@ test("company overview is readable on a narrow phone and links to site stock", a
   await page.setViewportSize({ width: 320, height: 740 });
   await page.goto("/app/tools");
   await expect(
-    page.getByRole("heading", { name: "Company Tools" }),
+    page.getByRole("heading", { name: "Tools", exact: true }),
   ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "New tool type", exact: true }),
   ).toBeVisible();
-  await expect(page.getByText("items total", { exact: false })).toBeVisible();
+  await expect(page.getByText("Items in total")).toBeVisible();
   await page.getByLabel("Search company tools").fill(tools.toolName);
-  await page.getByText("Locations & stock actions", { exact: true }).click();
+  await page.getByRole("button", { name: `Locations and stock for ${tools.toolName}` }).click();
   await expect(
     page.locator(`a[href="/app/sites/${tools.source}/tools"]`),
   ).toBeVisible();

@@ -1,6 +1,5 @@
 "use client";
 
-import { Search } from "lucide-react";
 import { useDeferredValue, useMemo, useState } from "react";
 
 import EntryLogList from "@/components/operations/EntryLogList";
@@ -11,7 +10,7 @@ import ManpowerProgress from "@/components/operations/ManpowerProgress";
 import { buildGroupedRows, buildMaterialQuantityTotals, entryMatchesSearch } from "@/components/operations/categoryView";
 import { type Entry, formatQuantityTotals } from "@/components/operations/entryFormat";
 import { countActiveFilters } from "@/components/operations/filterCount";
-import { TextInput } from "@/components/ui/Field";
+import { SearchInput } from "@/components/ui/SearchInput";
 import { PageHeading } from "@/components/ui/page-primitives";
 import type { EntryType } from "@/lib/db/queries/entries";
 import type { LabourProgress } from "@/lib/db/queries/labourTargets";
@@ -94,18 +93,7 @@ export default function CategoryDetailPageClient({
         <SortField value={filters.sort} onChange={(sort) => set({ sort })} withSpend />
       </FilterBar>
       {initialEntries.length > 5 && (
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-4 top-3.75 size-5 text-ink-muted" strokeWidth={1.7} aria-hidden />
-          <TextInput
-            type="search"
-            enterKeyHint="search"
-            aria-label="Search remarks and amounts"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search remarks or amount"
-            className="pl-11.5"
-          />
-        </div>
+        <SearchInput label="Search remarks and amounts" placeholder="Search remarks or amount" value={search} onChange={setSearch} />
       )}
       <ListSummary count={shown.length} spend={totalSpend} extra={quantity} limited />
       <EntryLogList

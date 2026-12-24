@@ -1,15 +1,22 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { SWRConfig } from "swr";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ToolRow } from "./ToolRow";
 import { SiteToolsCard } from "./SiteToolsCard";
 import { ToolHistory } from "./ToolHistory";
 import { ToolMovementForm } from "./ToolMovementForm";
 import { SiteTools } from "./SiteTools";
 import { ToolsHub } from "./ToolsHub";
-import { ToolAddModal } from "./ToolAddModal";
+import { ToolAddForm } from "./ToolAddModal";
 import { ToolSummaryTile } from "./ToolSummaryTile";
+
+// A sheet draws into the page body, which a server render does not have.
+vi.mock("@/components/ui/Sheet", async () => {
+  const { createElement: h } = await import("react");
+  type Props = { open: boolean } & Record<"title" | "description" | "children" | "footer", string>;
+  return { Sheet: (p: Props) => (p.open ? h("div", null, p.title, p.description, p.children, p.footer) : null) };
+});
 
 const tool = {
   toolId: "t",
@@ -67,10 +74,11 @@ describe("tool navigation and readable inventory", () => {
   });
   it("puts category failure recovery inside the creation dialog", () => {
     const html = renderToStaticMarkup(
-      createElement(ToolAddModal, {
-        open: true,
-        onClose: () => {},
-        onCreated: () => {},
+      createElement(ToolAddForm, {
+        id: "add",
+        busy: false,
+        onBusy: () => {},
+        onSaved: async () => {},
         categories: [],
         categoriesError: true,
         onRetryCategories: () => {},
@@ -105,7 +113,7 @@ describe("tool navigation and readable inventory", () => {
         createElement(ToolsHub),
       ),
     );
-    expect(html).toContain("items total");
+    expect(html).toContain("Items in total");
     expect(html).toContain("New tool type");
     expect(html).not.toContain("By Site");
     expect(html).not.toContain("free pool");
@@ -113,10 +121,11 @@ describe("tool navigation and readable inventory", () => {
   });
   it("makes new tool registration distinct from stock additions", () => {
     const html = renderToStaticMarkup(
-      createElement(ToolAddModal, {
-        open: true,
-        onClose: () => {},
-        onCreated: () => {},
+      createElement(ToolAddForm, {
+        id: "add",
+        busy: false,
+        onBusy: () => {},
+        onSaved: async () => {},
         categories: [
           {
             categoryId: "c",
@@ -128,8 +137,7 @@ describe("tool navigation and readable inventory", () => {
         ],
       }),
     );
-    expect(html).toContain("New tool type");
-    expect(html).toContain("Initial quantity in godown");
+    expect(html).toContain("How many are in the godown now");
     expect(html).not.toContain("HND");
   });
   it("places scoped movements inside the current site", () => {

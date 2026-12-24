@@ -1,9 +1,14 @@
 "use client";
 
+import { ChevronDown, Clock, Minus, Plus, Send } from "lucide-react";
 import Link from "next/link";
-import { Send } from "lucide-react";
+import { useId, useState } from "react";
+
+import { Button, IconButton } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Surface";
 import type { ToolDTO } from "@/lib/client/tools";
 
+/** One kind of tool: how many are in the godown and out, where they are, and what can be done with them. */
 export function ToolRow({
   tool,
   categoryName,
@@ -15,84 +20,71 @@ export function ToolRow({
   sites: { siteId: string; name: string }[];
   onAction: (action: "send" | "add" | "remove" | "history") => void;
 }) {
+  const id = useId();
+  const [open, setOpen] = useState(false);
   const atSites = tool.assignments.reduce((sum, item) => sum + item.qty, 0);
   return (
-    <article className="card-standard p-4 sm:p-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 flex-1 basis-40">
-          <h3 className="break-words text-base font-semibold leading-snug text-white">
-            {tool.name}
-          </h3>
-          <p className="mt-1 text-xs text-slate-400">{categoryName}</p>
+    <Card as="article">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0 [overflow-wrap:anywhere]">
+          <h3 className="text-lg font-medium leading-tight tracking-tight">{tool.name}</h3>
+          <p className="mt-0.5 text-sm text-ink-muted">{categoryName}</p>
         </div>
-        <button
-          type="button"
-          onClick={() => onAction("send")}
+        <Button
+          size="sm"
+          icon={Send}
+          className="shrink-0"
           disabled={tool.free < 1}
-          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-600 px-3 text-sm font-semibold text-white transition-colors hover:bg-blue-500 disabled:cursor-not-allowed disabled:bg-white/5 disabled:text-slate-400"
+          aria-label={`Send to site: ${tool.name}`}
+          onClick={() => onAction("send")}
         >
-          <Send className="h-4 w-4" aria-hidden="true" />
-          Send to site
-        </button>
+          Send
+        </Button>
       </div>
-      <p className="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-sm text-slate-300">
+      <div className="mt-2 flex items-center gap-5.5 text-sm text-ink-muted">
         <span>
-          <strong className="tabular-nums text-white">{tool.free}</strong> in
-          godown
+          <b className="num text-xl font-medium text-ink">{tool.free}</b> in godown
         </span>
         <span>
-          <strong className="tabular-nums text-white">{atSites}</strong> at
-          sites
+          <b className="num text-xl font-medium text-ink">{atSites}</b> at sites
         </span>
-      </p>
-      {tool.free === 0 ? (
-        <p className="mt-2 text-xs text-slate-400">
-          None available to send from godown
-        </p>
-      ) : null}
-      <details className="mt-2 border-t border-white/5">
-        <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-blue-400 focus-visible:outline-blue-500">
-          Locations &amp; stock actions
-        </summary>
-        {tool.assignments.length ? (
-          <ul className="mb-3 divide-y divide-white/5">
-            {tool.assignments.map((a) => (
-              <li key={a.siteId}>
-                <Link
-                  href={`/app/sites/${encodeURIComponent(a.siteId)}/tools`}
-                  className="flex min-h-11 items-center justify-between gap-3 py-2 text-sm text-slate-300 hover:text-blue-400"
-                >
-                  <span className="min-w-0 break-words">
-                    {sites.find((s) => s.siteId === a.siteId)?.name ?? "Site"}
-                  </span>
-                  <span className="shrink-0 tabular-nums">{a.qty} here →</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="pb-3 text-sm text-slate-400">No tools at sites</p>
-        )}
-        <div className="flex flex-wrap gap-2">
-          {(
-            [
-              ["add", "Add stock"],
-              ["remove", "Remove damaged / lost stock"],
-              ["history", "Movement history"],
-            ] as const
-          ).map(([action, label]) => (
-            <button
-              key={action}
-              type="button"
-              onClick={() => onAction(action)}
-              disabled={action === "remove" && tool.free === 0}
-              className="min-h-11 rounded-lg border border-white/10 px-3 text-sm text-slate-300 transition-colors hover:bg-white/5 disabled:opacity-40"
-            >
-              {label}
-            </button>
+        <IconButton
+          bare
+          label={`Locations and stock for ${tool.name}`}
+          icon={ChevronDown}
+          aria-expanded={open}
+          aria-controls={id}
+          className={`-mr-2.5 ml-auto [&_svg]:transition-transform ${open ? "[&_svg]:rotate-180" : ""}`}
+          onClick={() => setOpen(!open)}
+        />
+      </div>
+      <div id={id} hidden={!open} className="mt-2 border-t border-line pt-3">
+        {tool.assignments.length === 0 && <p className="text-sm text-ink-muted">All of them are in the godown</p>}
+        <ul>
+          {tool.assignments.map((item) => (
+            <li key={item.siteId}>
+              <Link
+                href={`/app/sites/${encodeURIComponent(item.siteId)}/tools`}
+                className="flex min-h-11 items-center justify-between gap-3 [overflow-wrap:anywhere]"
+              >
+                <span className="min-w-0">{sites.find((site) => site.siteId === item.siteId)?.name ?? "Site"}</span>
+                <span className="num font-medium">{item.qty}</span>
+              </Link>
+            </li>
           ))}
+        </ul>
+        <div className="mt-3 flex flex-wrap gap-2.25">
+          <Button size="sm" variant="raised" icon={Plus} onClick={() => onAction("add")}>
+            Add stock
+          </Button>
+          <Button size="sm" variant="raised" icon={Minus} disabled={tool.free === 0} onClick={() => onAction("remove")}>
+            Remove damaged or lost
+          </Button>
+          <Button size="sm" variant="raised" icon={Clock} onClick={() => onAction("history")}>
+            History
+          </Button>
         </div>
-      </details>
-    </article>
+      </div>
+    </Card>
   );
 }

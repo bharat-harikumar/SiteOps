@@ -24,6 +24,7 @@ export function CountInput({
   rules,
   slider = false,
   floor = 20,
+  disabled = false,
 }: {
   id: string;
   label: string;
@@ -33,6 +34,7 @@ export function CountInput({
   rules: { min: number; max?: number; step: number; required?: boolean };
   slider?: boolean;
   floor?: 20 | 100;
+  disabled?: boolean;
 }) {
   // While a finger is on the slider the number follows it here, and the form
   // around it catches up without holding the finger back.
@@ -62,7 +64,7 @@ export function CountInput({
         <IconButton
           label={`One fewer: ${label}`}
           icon={Minus}
-          disabled={number === null || number <= min}
+          disabled={disabled || number === null || number <= min}
           onClick={() => stepTo(Math.ceil(number ?? 0) - 1)}
         />
         <input
@@ -72,6 +74,7 @@ export function CountInput({
           type="number"
           inputMode="numeric"
           value={shown}
+          disabled={disabled}
           onChange={(event) => onChange(event.target.value)}
           {...rules}
           className="field-box count-box num h-12.5 w-19.5 shrink-0 text-center text-[1.75rem] tracking-tight"
@@ -79,7 +82,7 @@ export function CountInput({
         <IconButton
           label={`One more: ${label}`}
           icon={Plus}
-          disabled={number !== null && number >= max}
+          disabled={disabled || (number !== null && number >= max)}
           onClick={() => stepTo(Math.floor(number || 0) + 1)}
         />
       </div>
@@ -98,6 +101,7 @@ export function CountInput({
           </div>
           <input
             type="range"
+            disabled={disabled}
             aria-label={`${label}, slider`}
             min={0}
             max={scale.max}
