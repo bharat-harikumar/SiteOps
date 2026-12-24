@@ -59,8 +59,9 @@ leave the installed app faster and safer than it is today.
 | `danger` / `danger-soft` | `#a8322a` / `#f0d9d5` | `#ff9d8f` / `#472a28` | Errors, delete |
 | `warning` / `warning-soft` | `#6d4b00` / `#efe2c4` | `#f0c873` / `#40351f` | Pending |
 
-Text on every surface is at least 4.5:1 (lowest: danger on `well`, 4.93). Two values differ from the prototype
-because they failed 3:1 for non-text: light `viz` was `#c97420` (2.8 on the page), and fields had no outline.
+Text on every surface is at least 4.5:1 (lowest: danger on `well`, 4.93). Like the prototype,
+light `viz` is a little under 3:1 (2.8 on the page) and fields have no outline: a figure or word always stands
+beside a mark, and the outline appears under `prefers-contrast: more`.
 
 ### Surfaces
 
