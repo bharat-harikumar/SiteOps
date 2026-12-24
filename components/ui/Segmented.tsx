@@ -12,7 +12,7 @@ export function Segmented<T extends string>({
   options: readonly { value: T; label: string }[];
 }) {
   return (
-    <div role="group" aria-label={label} className="sunken flex gap-0.5 rounded-control p-1">
+    <div role="group" aria-label={label} className="sunken scrollbar-none flex gap-0.5 overflow-x-auto rounded-control p-1">
       {options.map((option) => {
         const chosen = option.value === value;
         return (
@@ -21,7 +21,7 @@ export function Segmented<T extends string>({
             type="button"
             aria-pressed={chosen}
             onClick={() => onChange(option.value)}
-            className={`pressable min-h-11 flex-auto rounded-md px-2 text-sm ${chosen ? "raised-sm font-semibold text-ink" : "text-ink-muted"}`}
+            className={`pressable min-h-11 flex-auto whitespace-nowrap rounded-md px-2 text-sm ${chosen ? "raised-sm font-semibold text-ink" : "text-ink-muted"}`}
           >
             {option.label}
           </button>

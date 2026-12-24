@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 
 import { useBackDismiss } from "@/lib/nav/useBackDismiss";
+import { parseDateValue, toDateValue } from "@/lib/ui/localDate";
 import { useFocusTrap } from "@/lib/ui/useFocusTrap";
 
 import { Button, IconButton } from "./Button";
@@ -33,19 +34,6 @@ function measureCalendar(trigger: HTMLElement): CalendarPos {
   // With too little room on both sides, cover the field rather than run off the screen.
   const lowest = window.innerHeight - CALENDAR_HEIGHT - 8;
   return { left, width, top: Math.max(8, Math.min(rect.bottom + 8, lowest)) };
-}
-
-export function parseDateValue(value: string) {
-  const [year, month, day] = value.split("-").map(Number);
-  if (!year || !month || !day) return new Date(Number.NaN);
-  return new Date(year, month - 1, day);
-}
-
-export function toDateValue(date: Date) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
 }
 
 export function monthLabel(date: Date) {

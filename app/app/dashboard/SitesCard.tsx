@@ -1,30 +1,31 @@
 'use client';
 
+import { Plus, Search, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { motion } from 'motion/react';
-import { CheckCircle2, Ban, Layers, RefreshCw, Search, SlidersHorizontal, X } from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
+
+import { Button, IconButton } from '@/components/ui/Button';
+import { ButtonLink } from '@/components/ui/ButtonLink';
+import { TextInput } from '@/components/ui/Field';
+import { Segmented } from '@/components/ui/Segmented';
+import { EmptyState } from '@/components/ui/page-primitives';
 
 import { SiteRow, type SiteRowData } from './SiteRow';
 
-const FILTERS: { label: 'All' | 'In Progress' | 'Blocked' | 'Completed'; icon: LucideIcon }[] = [
-  { label: 'All', icon: Layers },
-  { label: 'In Progress', icon: RefreshCw },
-  { label: 'Blocked', icon: Ban },
-  { label: 'Completed', icon: CheckCircle2 },
-];
-type Filter = (typeof FILTERS)[number]['label'];
+const FILTERS = [
+  { value: 'All', label: 'All' },
+  { value: 'In Progress', label: 'In Progress' },
+  { value: 'Blocked', label: 'Blocked' },
+  { value: 'Completed', label: 'Completed' },
+] as const;
+type Filter = (typeof FILTERS)[number]['value'];
 
 const COLLAPSED_COUNT = 5;
 
-export function SitesCard({ sites }: { sites: SiteRowData[] }) {
+export function SitesCard({ sites, canCreate }: { sites: SiteRowData[]; canCreate: boolean }) {
   const [filter, setFilter] = useState<Filter>('All');
   const [query, setQuery] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
-  const [filterOpen, setFilterOpen] = useState(true);
   const [expanded, setExpanded] = useState(false);
-
-  const liveCount = sites.length;
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -38,118 +39,79 @@ export function SitesCard({ sites }: { sites: SiteRowData[] }) {
   const visible = expanded ? filtered : filtered.slice(0, COLLAPSED_COUNT);
 
   return (
-    <section>
-      {/* Section title + controls (lives outside the card, matching the design) */}
-      <div className="mb-3 flex items-center justify-between gap-3 px-1">
-        <div className="flex items-center gap-2.5">
-          <h2 className="text-2xl font-semibold tracking-tight text-white">Sites</h2>
-          <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px] shadow-emerald-400" />
-          <span className="flex items-baseline gap-1.5">
-            <span className="text-lg font-semibold tabular-nums text-white">{liveCount}</span>
-            <span className="text-xs font-semibold text-emerald-400">Live</span>
-          </span>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            aria-label={searchOpen ? 'Close search' : 'Search sites'}
-            aria-expanded={searchOpen}
-            onClick={() => {
-              setSearchOpen((v) => !v);
-              if (searchOpen) setQuery('');
-            }}
-            className={`grid h-10 w-10 cursor-pointer place-items-center rounded-xl border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/50 ${
-              searchOpen
-                ? 'border-blue-500/40 bg-blue-500/10 text-blue-400'
-                : 'border-white/10 bg-white/5 text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            {searchOpen ? <X className="h-4 w-4" /> : <Search className="h-4 w-4" />}
-          </button>
-          <button
-            type="button"
-            aria-label={filterOpen ? 'Hide filters' : 'Show filters'}
-            aria-expanded={filterOpen}
-            onClick={() => setFilterOpen((v) => !v)}
-            className={`grid h-10 w-10 cursor-pointer place-items-center rounded-xl border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/50 ${
-              filterOpen
-                ? 'border-blue-500/40 bg-blue-500/10 text-blue-400'
-                : 'border-white/10 bg-white/5 text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            <SlidersHorizontal className="h-4 w-4" />
-          </button>
-        </div>
+    <section className="grid gap-3">
+      <div className="flex items-center gap-2.5">
+        <h2 className="text-xl font-semibold tracking-tight">Sites</h2>
+        <span className="num flex-1 text-sm text-ink-muted">{sites.length} active</span>
+        {canCreate && sites.length > 0 && (
+          <ButtonLink href="/app/sites/new" variant="raised" size="sm" icon={Plus}>
+            Add site
+          </ButtonLink>
+        )}
+        <IconButton
+          label={searchOpen ? 'Close search' : 'Search sites'}
+          icon={searchOpen ? X : Search}
+          aria-expanded={searchOpen}
+          onClick={() => {
+            setSearchOpen((v) => !v);
+            if (searchOpen) setQuery('');
+          }}
+        />
       </div>
 
-      {/* Search input */}
-      {searchOpen ? (
-        <input
+      {searchOpen && (
+        <TextInput
           autoFocus
-          type="text"
+          type="search"
+          enterKeyHint="search"
+          aria-label="Search sites"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search by name or location…"
-          className="input-standard mb-3"
         />
-      ) : null}
+      )}
 
-      {/* Filter chips */}
-      {filterOpen ? (
-        <div className="no-scrollbar mb-3 flex gap-2 overflow-x-auto pb-1">
-          {FILTERS.map(({ label, icon: Icon }) => {
-            const active = label === filter;
-            return (
-              <button
-                key={label}
-                type="button"
-                onClick={() => {
-                  setFilter(label);
-                  setExpanded(false);
-                }}
-                className={`flex shrink-0 cursor-pointer items-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-semibold tracking-tight transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/50 ${
-                  active
-                    ? 'bg-blue-500 text-slate-950 shadow-lg shadow-blue-500/20'
-                    : 'border border-white/10 bg-white/5 text-slate-400 hover:bg-white/10 hover:text-slate-200'
-                }`}
-              >
-                <Icon className="h-4 w-4" />
-                {label}
-              </button>
-            );
-          })}
-        </div>
-      ) : null}
+      <Segmented
+        label="Show sites"
+        value={filter}
+        options={FILTERS}
+        onChange={(next) => {
+          setFilter(next);
+          setExpanded(false);
+        }}
+      />
 
-      {/* Rows */}
-      <motion.div
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="card-standard"
-      >
-        {visible.length === 0 ? (
-          <p className="px-5 py-10 text-center text-sm text-slate-500">
-            {sites.length === 0 ? 'No active sites yet.' : 'No sites match your filters.'}
-          </p>
+      {visible.length === 0 ? (
+        sites.length === 0 ? (
+          <EmptyState
+            title="No active sites yet"
+            hint={canCreate ? undefined : 'Your admin will add you to a site.'}
+            action={
+              canCreate && (
+                <ButtonLink href="/app/sites/new" icon={Plus}>
+                  Add your first site
+                </ButtonLink>
+              )
+            }
+          />
         ) : (
-          <div className="divide-y divide-white/5">
-            {visible.map((site) => (
-              <SiteRow key={site.id} site={site} />
-            ))}
-          </div>
-        )}
+          <EmptyState title="No sites match your filters" />
+        )
+      ) : (
+        <ul className="grid gap-2.5">
+          {visible.map((site) => (
+            <li key={site.id}>
+              <SiteRow site={site} />
+            </li>
+          ))}
+        </ul>
+      )}
 
-        {/* Show all / collapse */}
-        {filtered.length > COLLAPSED_COUNT ? (
-          <button
-            type="button"
-            onClick={() => setExpanded((v) => !v)}
-            className="w-full cursor-pointer border-t border-white/5 px-5 py-3 text-center text-xs font-semibold text-blue-400 transition-colors hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/50"
-          >
-            {expanded ? 'Show less' : `Show all ${filtered.length} sites`}
-          </button>
-        ) : null}
-      </motion.div>
+      {filtered.length > COLLAPSED_COUNT && (
+        <Button variant="raised" size="sm" aria-expanded={expanded} onClick={() => setExpanded((v) => !v)}>
+          {expanded ? 'Show less' : `Show all ${filtered.length} sites`}
+        </Button>
+      )}
     </section>
   );
 }
