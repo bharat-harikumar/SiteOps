@@ -1,232 +1,204 @@
 'use client';
 
-import { Check, Factory, HardHat, Package, Send, Wallet, X, type LucideIcon } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 
-import { ApiUnavailableBanner } from '@/components/ui/ApiUnavailableBanner';
-import { requestJson, type ClientResult } from '@/lib/http/client';
-import { createIdempotencyKeys, IDEMPOTENCY_HEADER } from '@/lib/http/idempotencyKey';
-import { useApiResult } from '@/lib/http/useApiQuery';
+import { RequestStatusTag } from '@/components/requests/ReviewCard';
+import type { RequestStatus } from '@/components/requests/useReviewQueue';
+import { Button } from '@/components/ui/Button';
+import { Field, TextArea } from '@/components/ui/Field';
+import { ListRow } from '@/components/ui/ListRow';
+import { EmptyState, ErrorNotice, PageHeading, SectionHeading } from '@/components/ui/page-primitives';
+import { Segmented } from '@/components/ui/Segmented';
+import { Select } from '@/components/ui/Select';
+import { Sheet } from '@/components/ui/Sheet';
+import { Card } from '@/components/ui/Surface';
+import { TypeIcon } from '@/components/ui/TypeIcon';
+import { requestJson } from '@/lib/http/client';
+import { IDEMPOTENCY_HEADER } from '@/lib/http/idempotencyKey';
+import { useApiQuery } from '@/lib/http/useApiQuery';
+import { ago } from '@/lib/ui/ago';
+import { useDraft } from '@/lib/ui/draft';
 import { toastClientError, toastSuccess } from '@/lib/ui/toast';
-import { friendlyErrorMessage } from '@/lib/ui/toastMessages';
-import { Select } from "@/components/ui/Select";
+
+type RequestType = 'Labour' | 'Materials' | 'Money' | 'Machinery';
 
 type ResourceRequest = {
-  // `id` is the numeric identity column; `requestId` is the uuid every
-  // /api/requests/resource/{id} route matches on. This page used to send `id`,
-  // which always 404'd — fixed while converting the page to SSR.
-  id: number;
+  // Every /api/requests/resource/{id} route matches on this uuid, not the numeric id.
   requestId: string;
   siteId: string;
-  requestType: 'Labour' | 'Materials' | 'Money' | 'Machinery';
+  requestType: RequestType;
   details: string;
   reason: string;
-  status: 'Pending' | 'Approved' | 'Declined';
-  requestedBy: string;
+  status: RequestStatus;
+  createdAt: string | Date;
 };
 
-const labelClass = 'text-xs font-semibold text-on-surface-variant';
-const inputClass =
-  'h-11 w-full rounded border border-outline bg-surface-container-lowest px-3 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary';
-const textareaClass =
-  'min-h-[88px] w-full rounded border border-outline bg-surface-container-lowest p-3 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary';
+const TYPES = [
+  { value: 'Labour', label: 'Labour' },
+  { value: 'Materials', label: 'Materials' },
+  { value: 'Money', label: 'Money' },
+  { value: 'Machinery', label: 'Machine' },
+] as const;
 
-const TYPE_ICONS: Record<ResourceRequest['requestType'], LucideIcon> = {
-  Labour: HardHat,
-  Materials: Package,
-  Money: Wallet,
-  Machinery: Factory,
-};
-
-function statusChip(status: ResourceRequest['status']) {
-  switch (status) {
-    case 'Approved':
-      return 'bg-primary-container text-on-primary-container';
-    case 'Declined':
-      return 'bg-red-500/10 text-red-300';
-    default:
-      return 'bg-slate-500/15 text-slate-300';
-  }
-}
+const ICONS = { Labour: 'labour', Materials: 'material', Money: 'expense', Machinery: 'machinery' };
+const FIRST = 5; // So the form below stays within reach.
+const MIN_TEXT = 10; // The server refuses anything shorter.
 
 export function ResourceRequestsPageClient({
   initialRequests,
+  sites,
 }: {
   initialRequests: ResourceRequest[];
+  sites: { siteId: string; name: string }[];
 }) {
-  // Seeded from the server render so the first paint shows real rows instead
-  // of "Loading…"; SWR still revalidates once on mount (audit F16).
-  const { data: result, mutate } = useApiResult<ResourceRequest[]>('/api/requests/resource', {
-    fallbackData: { ok: true, data: initialRequests, status: 200 } as ClientResult<ResourceRequest[]>,
+  // Seeded from the server render; SWR refreshes it once on mount (audit F16).
+  const { data = initialRequests, error, mutate } = useApiQuery<ResourceRequest[]>('/api/requests/resource', {
+    fallbackData: initialRequests,
   });
-  // One Idempotency-Key per submission: a retry of the same data cannot save twice.
-  const [idemKeys] = useState(createIdempotencyKeys);
-  const [pendingId, setPendingId] = useState<string | null>(null);
-
-  async function load() {
-    await mutate();
-  }
-
-  async function submit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const form = e.currentTarget;
-    const fd = new FormData(form);
-    const body = JSON.stringify({
-      siteId: String(fd.get('siteId') ?? ''),
-      type: String(fd.get('type') ?? ''),
-      details: String(fd.get('details') ?? ''),
-      reason: String(fd.get('reason') ?? ''),
-    });
-    const next = await requestJson<ResourceRequest>('/api/requests/resource', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', [IDEMPOTENCY_HEADER]: idemKeys.keyFor(body) },
-      body,
-    });
-
-    if (next.ok) {
-      idemKeys.clear();
-      toastSuccess('Request submitted');
-      form.reset();
-      await load();
-      return;
-    }
-    toastClientError(next);
-    await mutate(next, { revalidate: false });
-  }
-
-  async function review(id: string, nextStatus: 'Approved' | 'Declined') {
-    setPendingId(id);
-    const next = await requestJson<ResourceRequest>(`/api/requests/resource/${id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status: nextStatus }),
-    });
-    if (next.ok) {
-      toastSuccess(`Request ${nextStatus.toLowerCase()}`);
-      await load();
-    } else {
-      toastClientError(next);
-      await mutate(next, { revalidate: false });
-    }
-    setPendingId(null);
-  }
-
-  const items = result?.ok ? result.data : [];
+  const [showAll, setShowAll] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const open = data.find((request) => request.requestId === openId);
+  const siteName = (id: string) => sites.find((site) => site.siteId === id)?.name ?? 'Archived site';
 
   return (
-    <div className="space-y-5 pb-20">
-      <header>
-        <h2 className="text-2xl font-semibold tracking-tight text-on-surface">Resource Requests</h2>
-        <p className="text-sm text-on-surface-variant">
-          Request labour, materials, machinery, or funds
-        </p>
-      </header>
-
-      {result && !result.ok && result.kind === 'endpoint_unavailable' ? (
-        <ApiUnavailableBanner endpoint={result.endpoint} method={result.method} />
-      ) : null}
-      {result && !result.ok && result.kind !== 'endpoint_unavailable' ? (
-        <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
-          {friendlyErrorMessage(result.code)}
-        </div>
-      ) : null}
-
-      <form onSubmit={submit} className="card-standard flex flex-col gap-4 rounded-2xl p-4">
-        <h3 className="text-lg font-semibold tracking-tight text-on-surface">New Request</h3>
-        <div className="flex flex-col gap-2">
-          <label htmlFor="siteId" className={labelClass}>Site ID</label>
-          <input id="siteId" name="siteId" required className={inputClass} />
-        </div>
-        <div className="flex flex-col gap-2">
-          <label htmlFor="type" className={labelClass}>Resource Type</label>
-          <Select
-            id="type"
-            name="type"
-            defaultValue="Materials"
-            options={["Labour", "Materials", "Money", "Machinery"].map((v) => ({ value: v, label: v }))}
-          />
-        </div>
-        <div className="flex flex-col gap-2">
-          <label htmlFor="details" className={labelClass}>Details</label>
-          <textarea id="details" name="details" required minLength={10} className={textareaClass} />
-        </div>
-        <div className="flex flex-col gap-2">
-          <label htmlFor="reason" className={labelClass}>Reason</label>
-          <textarea id="reason" name="reason" required minLength={10} className={textareaClass} />
-        </div>
-        <button
-          type="submit"
-          className="mt-2 flex h-11 w-full items-center justify-center gap-2 rounded bg-primary text-xs font-semibold text-on-primary hover:bg-blue-400"
-        >
-          <Send className="w-[18px] h-[18px]" />
-          Submit Request
-        </button>
-      </form>
-
-      <section className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h3 className="text-lg font-semibold text-on-surface">Request Queue</h3>
-          <span className="rounded-full bg-surface-container-low px-2 py-1 text-xs font-semibold text-on-surface-variant">
-            {items.length}
-          </span>
-        </div>
-
-        <div className="card-standard divide-y divide-outline-variant rounded-2xl">
-          {items.length === 0 ? (
-            <div className="p-4 text-sm text-on-surface-variant">
-              {result?.ok ? 'No resource requests found.' : 'Loading…'}
-            </div>
+    <>
+      <PageHeading title="Requests" subtitle="Ask the office for resources" />
+      <div className="cols">
+        <div>
+          {error && <ErrorNotice message="This list may be out of date." onRetry={() => void mutate()} />}
+          {data.length === 0 ? (
+            <EmptyState title="No requests yet" hint="Ask for people, materials, money or a machine, and follow the answer here" />
           ) : (
-            items.map((request) => (
-              <article key={request.requestId} className="flex flex-col gap-2 p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-start gap-3 min-w-0">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-container text-on-primary-container">
-                      {(() => {
-                        const TypeIcon = TYPE_ICONS[request.requestType];
-                        return <TypeIcon className="w-5 h-5" />;
-                      })()}
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-sm font-semibold text-on-surface capitalize">{request.requestType}</div>
-                      <div className="text-xs font-semibold text-on-surface-variant">Site {request.siteId}</div>
-                    </div>
-                  </div>
-                  <span className={`rounded-full px-2 py-1 text-xs font-semibold capitalize ${statusChip(request.status)}`}>
-                    {request.status}
-                  </span>
-                </div>
-                <p className="text-sm text-on-surface">{request.details}</p>
-                <p className="text-xs font-semibold text-on-surface-variant">
-                  <span className="font-medium">Reason:</span> {request.reason}
-                </p>
-                {request.status === 'Pending' ? (
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      disabled={pendingId === request.requestId}
-                      onClick={() => review(request.requestId, 'Approved')}
-                      className="flex h-11 items-center gap-1 rounded bg-primary px-3 text-xs font-semibold text-on-primary disabled:opacity-60"
-                    >
-                      <Check className="w-4 h-4" />
-                      Approve
-                    </button>
-                    <button
-                      type="button"
-                      disabled={pendingId === request.requestId}
-                      onClick={() => review(request.requestId, 'Declined')}
-                      className="flex h-11 items-center gap-1 rounded border border-outline px-3 text-xs font-semibold text-on-surface-variant disabled:opacity-60"
-                    >
-                      <X className="w-4 h-4" />
-                      Decline
-                    </button>
-                  </div>
-                ) : null}
-              </article>
-            ))
+            <ul className="grid gap-row">
+              {(showAll ? data : data.slice(0, FIRST)).map((request) => (
+                <li key={request.requestId}>
+                  <ListRow
+                    onClick={() => setOpenId(request.requestId)}
+                    leading={<TypeIcon type={ICONS[request.requestType]} />}
+                    title={<span className="line-clamp-2">{request.details}</span>}
+                    subtitle={siteName(request.siteId)}
+                    status={<RequestStatusTag status={request.status} />}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+          {data.length > FIRST && (
+            <Button variant="link" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>
+              {showAll ? 'Show less' : `Show all ${data.length}`}
+            </Button>
           )}
         </div>
-      </section>
-    </div>
+        <div>
+          <NewRequest sites={sites} onSent={() => void mutate()} />
+        </div>
+      </div>
+
+      <Sheet open={Boolean(open)} onClose={() => setOpenId(null)} title={open ? `${open.requestType} request` : ''}>
+        {open && (
+          <dl className="grid gap-3.5 [overflow-wrap:anywhere]">
+            {[
+              ['Answer', <RequestStatusTag key="status" status={open.status} />],
+              ['Site', siteName(open.siteId)],
+              ['Details', open.details],
+              ['Reason', open.reason],
+              ['Sent', ago(open.createdAt)],
+            ].map(([term, value]) => (
+              <div key={term as string}>
+                <dt className="text-sm text-ink-muted">{term}</dt>
+                <dd className="mt-0.5">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </Sheet>
+    </>
+  );
+}
+
+function NewRequest({ sites, onSent }: { sites: { siteId: string; name: string }[]; onSent: () => void }) {
+  const draft = useDraft<{ siteId: string; type: RequestType; details: string; reason: string }>('request');
+  const [siteId, setSiteId] = useState(draft.value?.siteId ?? (sites.length === 1 ? sites[0].siteId : ''));
+  const [type, setType] = useState<RequestType>(draft.value?.type ?? 'Materials');
+  const [details, setDetails] = useState(draft.value?.details ?? '');
+  const [reason, setReason] = useState(draft.value?.reason ?? '');
+  useEffect(() => {
+    if (details || reason) draft.save({ siteId, type, details, reason });
+    else draft.clear();
+  }, [draft, siteId, type, details, reason]);
+  const [tried, setTried] = useState(false);
+  const [sending, setSending] = useState(false);
+
+  const short = (text: string) => (text.trim().length < MIN_TEXT ? `Write at least ${MIN_TEXT} letters` : null);
+  const errors = { site: siteId ? null : 'Choose a site', details: short(details), reason: short(reason) };
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setTried(true);
+    const first = Object.entries(errors).find(([, message]) => message)?.[0];
+    if (first) {
+      document.getElementById(`request-${first}`)?.focus();
+      return;
+    }
+    const body = JSON.stringify({ siteId, type, details: details.trim(), reason: reason.trim() });
+    setSending(true);
+    const result = await requestJson<ResourceRequest>('/api/requests/resource', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', [IDEMPOTENCY_HEADER]: draft.idemKeys.keyFor(body) },
+      body,
+    });
+    setSending(false);
+    if (!result.ok) {
+      toastClientError(result); // What was typed stays for another try.
+      return;
+    }
+    draft.clear();
+    toastSuccess('Request sent');
+    setDetails('');
+    setReason('');
+    setTried(false);
+    onSent();
+  }
+
+  return (
+    <Card>
+      <form onSubmit={submit} noValidate className="grid gap-card">
+        <SectionHeading>New request</SectionHeading>
+        <Segmented label="What you need" value={type} onChange={setType} options={TYPES} />
+        <Field id="request-site" label="Site" error={tried ? errors.site : null}>
+          <Select
+            id="request-site"
+            value={siteId}
+            onChange={setSiteId}
+            options={[
+              { value: '', label: sites.length ? 'Choose a site' : 'You have no sites yet' },
+              ...sites.map((site) => ({ value: site.siteId, label: site.name })),
+            ]}
+          />
+        </Field>
+        <Field id="request-details" label="Details" error={tried ? errors.details : null}>
+          <TextArea
+            id="request-details"
+            value={details}
+            onChange={(event) => setDetails(event.target.value)}
+            maxLength={1000}
+            placeholder="How much, and by when"
+          />
+        </Field>
+        <Field id="request-reason" label="Reason" error={tried ? errors.reason : null}>
+          <TextArea
+            id="request-reason"
+            rows={2}
+            value={reason}
+            onChange={(event) => setReason(event.target.value)}
+            maxLength={500}
+            placeholder="What it is for"
+          />
+        </Field>
+        <Button type="submit" loading={sending}>
+          Send request
+        </Button>
+      </form>
+    </Card>
   );
 }

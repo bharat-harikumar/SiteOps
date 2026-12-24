@@ -1,15 +1,13 @@
-import { PageStack } from "@/components/ui/page-primitives";
+import { PageLoading } from "@/components/ui/PageLoading";
 
 export default function Loading() {
   return (
-    <PageStack>
-      <section className="h-40 animate-pulse rounded-2xl bg-surface-container-low" aria-busy="true" aria-label="Loading accounts" />
-      <section className="space-y-3 rounded-2xl bg-surface-container-low p-5">
-        <div className="h-11 w-full animate-pulse rounded bg-surface-container md:w-80" />
-        {Array.from({ length: 5 }).map((_, i) => (
-          <div key={i} className="h-14 animate-pulse rounded-xl bg-surface-container" />
-        ))}
-      </section>
-    </PageStack>
+    <PageLoading
+      label="Loading accounts"
+      title="Users"
+      subtitle="Accounts and access"
+      main={["h-12.5 max-lg:order-1", "h-13 max-lg:order-1", "h-17 max-lg:order-1", "h-17 max-lg:order-1", "h-17 max-lg:order-1", "h-17 max-lg:order-1", "h-17 max-lg:order-1"]}
+      aside={["h-22", "h-12.5"]}
+    />
   );
 }

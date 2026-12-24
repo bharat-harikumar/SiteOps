@@ -2,9 +2,12 @@ import { isNull } from 'drizzle-orm';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 
+import { loadRequestNames } from '@/components/requests/requestNames';
 import { TransferForm } from '@/components/transfers/TransferForm';
+import { TransfersToReview } from '@/components/transfers/TransferReview';
 import { safeGetSessionFromHeaders } from '@/lib/auth/session';
 import { db } from '@/lib/db/client';
+import { listTransfersFor } from '@/lib/db/queries/transfersList';
 import { sites } from '@/lib/db/schema';
 
 export const dynamic = 'force-dynamic';
@@ -17,17 +20,10 @@ export default async function TransfersNewPage({
   const session = await safeGetSessionFromHeaders(await headers());
   if (!session) redirect('/auth/sign-in');
 
+  // Only a supervisor can ask for a transfer. An admin comes here to answer them.
   if (session.user.role !== 'Supervisor') {
-    return (
-      <div className="max-w-2xl mx-auto pt-4 pb-20 px-4">
-        <div className="card-standard p-6">
-          <h2 className="text-xl font-semibold tracking-tight text-on-surface">Supervisors only</h2>
-          <p className="mt-2 text-sm text-on-surface-variant">
-            Cross-site transfers can only be requested by Supervisors
-          </p>
-        </div>
-      </div>
-    );
+    const [transfers, names] = await Promise.all([listTransfersFor(session.user), loadRequestNames()]);
+    return <TransfersToReview transfers={transfers} names={names} />;
   }
 
   const { fromSite } = await searchParams;

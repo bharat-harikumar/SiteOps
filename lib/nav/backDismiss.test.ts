@@ -2,13 +2,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { attachBackDismiss } from "./backDismiss";
 
+// Behaves like the browser: back() moves to the previous entry, then fires popstate.
 function fakeWindow() {
   const listeners = new Set<() => void>();
-  const back = vi.fn();
+  const entries: unknown[] = [null];
+  const back = vi.fn(() => {
+    entries.pop();
+    [...listeners].forEach((fn) => fn());
+  });
   const history = {
-    state: null as unknown,
+    get state() {
+      return entries[entries.length - 1];
+    },
     pushState(state: unknown) {
-      history.state = state;
+      entries.push(state);
     },
     back,
   };
@@ -18,7 +25,10 @@ function fakeWindow() {
       addEventListener: (_: "popstate", fn: () => void) => listeners.add(fn),
       removeEventListener: (_: "popstate", fn: () => void) => listeners.delete(fn),
     },
-    firePopState: () => [...listeners].forEach((fn) => fn()),
+    backGesture: () => {
+      back();
+      back.mockClear(); // so the assertions below count only our own calls
+    },
     listenerCount: () => listeners.size,
     back,
   };
@@ -34,27 +44,27 @@ describe("attachBackDismiss", () => {
   it("pushes the back sentinel when the overlay opens", () => {
     const { win } = fakeWindow();
     attachBackDismiss(win, () => vi.fn(), () => false);
-    expect(win.history.state).toEqual({ searchOverlay: true });
+    expect(win.history.state).toEqual({ searchOverlay: 1 });
   });
 
   it("closes the overlay on the back gesture", () => {
-    const { win, firePopState } = fakeWindow();
+    const { win, backGesture } = fakeWindow();
     const onClose = vi.fn();
     attachBackDismiss(win, () => onClose, () => false);
-    firePopState();
+    backGesture();
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it("calls the latest onClose without re-attaching when the overlay re-renders", () => {
     // Regression: re-attaching on every new inline onClose ran history.back(),
     // whose async popstate then closed the overlay the moment it opened.
-    const { win, firePopState, back } = fakeWindow();
+    const { win, backGesture, back } = fakeWindow();
     let current = vi.fn();
     const first = current;
     attachBackDismiss(win, () => current, () => false);
     current = vi.fn(); // a re-render hands the overlay a new inline onClose
 
-    firePopState();
+    backGesture();
     expect(first).not.toHaveBeenCalled();
     expect(current).toHaveBeenCalledTimes(1);
     expect(back).not.toHaveBeenCalled();
@@ -80,7 +90,7 @@ describe("attachBackDismiss", () => {
   it("survives React Strict Mode's attach → detach → attach on mount", () => {
     // Regression: the immediate history.back() in the first detach fired a
     // popstate after the re-attach, closing a dialog that mounted open.
-    const { win, firePopState, back } = fakeWindow();
+    const { win, backGesture, back } = fakeWindow();
     const onClose = vi.fn();
     const pushes = vi.spyOn(win.history, "pushState");
 
@@ -91,7 +101,34 @@ describe("attachBackDismiss", () => {
     expect(back).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
     expect(pushes).toHaveBeenCalledTimes(1); // one sentinel, reused
-    firePopState();
+    backGesture();
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  describe("an overlay opened over another", () => {
+    function stacked() {
+      const browser = fakeWindow();
+      const closeSheet = vi.fn();
+      const closePicker = vi.fn();
+      const detachSheet = attachBackDismiss(browser.win, () => closeSheet, () => false);
+      const detachPicker = attachBackDismiss(browser.win, () => closePicker, () => false);
+      return { ...browser, closeSheet, closePicker, detachSheet, detachPicker };
+    }
+
+    it("back closes only the top one", () => {
+      const { backGesture, closeSheet, closePicker } = stacked();
+      backGesture();
+      expect(closePicker).toHaveBeenCalledTimes(1);
+      expect(closeSheet).not.toHaveBeenCalled();
+    });
+
+    it("picking an option leaves the sheet under it open", () => {
+      const { detachPicker, closeSheet, back, win } = stacked();
+      detachPicker();
+      vi.runOnlyPendingTimers();
+      expect(back).toHaveBeenCalledTimes(1);
+      expect(closeSheet).not.toHaveBeenCalled();
+      expect(win.history.state).toEqual({ searchOverlay: 1 });
+    });
   });
 });

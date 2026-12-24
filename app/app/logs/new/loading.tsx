@@ -1,10 +1,13 @@
-import { PageStack } from "@/components/ui/page-primitives";
+import { PageLoading } from "@/components/ui/PageLoading";
 
 export default function Loading() {
   return (
-    <PageStack>
-      <section className="h-32 animate-pulse rounded-2xl bg-surface-container-low" />
-      <section className="h-48 animate-pulse rounded-2xl bg-surface-container-low" />
-    </PageStack>
+    <PageLoading
+      label="Loading types"
+      title="New log"
+      subtitle="What are you logging?"
+      main={["h-17", "h-17", "h-17", "h-17", "h-17", "h-17"]}
+      aside={["h-41"]}
+    />
   );
 }

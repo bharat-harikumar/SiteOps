@@ -3,7 +3,9 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
-import { ModalShell } from "@/components/ui/motion";
+import { Button } from "@/components/ui/Button";
+import { Sheet } from "@/components/ui/Sheet";
+import { ErrorNotice, Skeleton } from "@/components/ui/page-primitives";
 import { requestJson } from "@/lib/http/client";
 import { notifyError } from "@/lib/ui/toast";
 import { Checkbox, Radio } from "@/components/ui/Checkbox";
@@ -26,6 +28,7 @@ export function AllowedUnitsEditor({ subcategoryId, name, onClose }: Props) {
   const [defaultUnitId, setDefaultUnitId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -43,7 +46,7 @@ export function AllowedUnitsEditor({ subcategoryId, name, onClose }: Props) {
     return () => {
       active = false;
     };
-  }, [subcategoryId]);
+  }, [subcategoryId, attempt]);
 
   function toggle(unitId: string) {
     setSelected((prev) => {
@@ -76,64 +79,62 @@ export function AllowedUnitsEditor({ subcategoryId, name, onClose }: Props) {
   }
 
   return (
-    <ModalShell
+    <Sheet
       open
       onClose={onClose}
-      className="w-full max-w-md rounded-2xl border border-outline-variant bg-surface-container-lowest p-4"
-    >
-      <div className="space-y-3">
-        <h3 className="text-lg font-semibold text-white">Allowed units — {name}</h3>
-        {loadFailed ? (
-          <p className="text-sm text-error">Failed to load units</p>
-        ) : !data ? (
-          <p className="text-sm text-on-surface-variant">Loading…</p>
-        ) : (
+      title={`Units for ${name}`}
+      description="Tick the units this material can use. Tick none to allow every unit."
+      footer={
+        data ? (
           <>
-            <p className="text-xs text-on-surface-variant">
-              Select the units allowed for this material. Leave all unchecked to allow every active unit.
-            </p>
-            <ul className="max-h-72 space-y-1 overflow-y-auto">
-              {data.activeUnits.map((unit) => {
-                const checked = selected.has(unit.unitId);
-                return (
-                  <li key={unit.unitId} className="flex items-center justify-between rounded-lg px-2 py-1.5 hover:bg-surface-container-low">
-                    <label className="flex items-center gap-2 text-sm text-white">
-                      <Checkbox checked={checked} onChange={() => toggle(unit.unitId)} />
-                      {unit.label}
-                    </label>
-                    <label className={`flex items-center gap-1 text-xs ${checked ? "text-on-surface-variant" : "opacity-30"}`}>
-                      <Radio
-                        name="default-unit"
-                        disabled={!checked}
-                        checked={defaultUnitId === unit.unitId}
-                        onChange={() => setDefaultUnitId(unit.unitId)}
-                      />
-                      Default
-                    </label>
-                  </li>
-                );
-              })}
-            </ul>
-            <div className="flex gap-2 pt-1">
-              <button
-                type="button"
-                disabled={saving}
-                onClick={() => void save()}
-                className="flex-1 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary disabled:opacity-60"
-              >
-                {saving ? "Saving…" : "Save"}
-              </button>
-              <button
-                type="button"
-                onClick={onClose}
-                className="rounded-xl border border-outline px-4 py-2.5 text-sm font-semibold text-on-surface-variant"
-              >
-                Cancel
-              </button>
-            </div>
+            <Button variant="raised" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button loading={saving} onClick={() => void save()}>
+              Save units
+            </Button>
           </>
-        )}
-      </div>
-    </ModalShell>
+        ) : undefined
+      }
+    >
+      {loadFailed ? (
+        <ErrorNotice
+          message="Could not load the units."
+          onRetry={() => {
+            setLoadFailed(false);
+            setAttempt((n) => n + 1);
+          }}
+        />
+      ) : !data ? (
+        <div role="status" aria-busy="true" aria-label="Loading units" className="grid gap-row">
+          {[0, 1, 2].map((row) => (
+            <Skeleton key={row} className="h-11" />
+          ))}
+        </div>
+      ) : (
+        <ul>
+          {data.activeUnits.map((unit) => {
+            const checked = selected.has(unit.unitId);
+            return (
+              <li key={unit.unitId} className="flex items-center justify-between gap-3 border-b border-line last:border-0">
+                <label className="flex min-h-12.5 min-w-0 flex-1 items-center gap-3 [overflow-wrap:anywhere]">
+                  <Checkbox checked={checked} onChange={() => toggle(unit.unitId)} />
+                  {unit.label}
+                </label>
+                <label className={`flex min-h-11 shrink-0 items-center gap-2 text-sm text-ink-muted ${checked ? "" : "opacity-40"}`}>
+                  <Radio
+                    name="default-unit"
+                    disabled={!checked}
+                    checked={defaultUnitId === unit.unitId}
+                    onChange={() => setDefaultUnitId(unit.unitId)}
+                  />
+                  Default
+                </label>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Sheet>
   );
 }

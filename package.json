@@ -20,6 +20,9 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
+    "gate": "node scripts/gate.mjs",
+    "gate:build": "node scripts/gate.mjs build",
+    "gate:browser": "node scripts/gate.mjs browser",
     "audit:ci": "npm audit --omit=dev --audit-level=high"
   },
   "overrides": {
@@ -37,8 +40,7 @@
     "drizzle-orm": "^0.45.2",
     "googleapis": "^173.0.0",
     "lucide-react": "^0.546.0",
-    "motion": "^12.38.0",
-    "next": "^16.2.9",
+    "next": "^16.5.3",
     "postgres": "^3.4.7",
     "posthog-js": "^1.205.0",
     "react": "^19.2.5",

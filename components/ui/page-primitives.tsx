@@ -1,58 +1,71 @@
-'use client';
+import { RotateCw, TriangleAlert } from "lucide-react";
+import type { ReactNode } from "react";
 
-import { AlertCircle } from 'lucide-react';
+import { Button } from "./Button";
 
-// ApiUnavailableBanner is the canonical implementation in
-// `components/ui/ApiUnavailableBanner.tsx` — re-exported here for the
-// historical import path. Two divergent copies caused theme clashes.
-export { ApiUnavailableBanner } from '@/components/ui/ApiUnavailableBanner';
+// The canonical banner lives in ApiUnavailableBanner.tsx; re-exported for the
+// historical import path.
+export { ApiUnavailableBanner } from "@/components/ui/ApiUnavailableBanner";
 
-export function SimpleCard({ children, className = '' }: { children: React.ReactNode; className?: string }) {
-  return <div className={`card-standard p-5 ${className}`}>{children}</div>;
+export function PageStack({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return <div className={`flex flex-col gap-card ${className}`}>{children}</div>;
 }
 
-export function PageHeading({ title, subtitle }: { title: string; subtitle?: string }) {
+/** The one h1 of a page. It shows in the header bar, beside the back button. */
+export function PageHeading({ title, subtitle }: { title: string; subtitle?: ReactNode }) {
   return (
-    <div className="px-1 mb-8">
-      <h2 className="text-2xl font-semibold tracking-tight text-white">{title}</h2>
-      {subtitle && <p className="text-sm text-slate-500 font-medium mt-1.5">{subtitle}</p>}
+    <div className="page-title">
+      <div className="shell-row">
+        <div>
+          {/* A long name steps down in size on a phone instead of being cut. */}
+          <h1
+            className={`-mb-1.5 truncate pb-1.5 font-medium leading-[1.12] tracking-tight text-ink ${title.length > 12 ? "text-xl lg:text-title" : "text-title"}`}
+            title={title}
+          >
+            {title}
+          </h1>
+          {subtitle && <p className="mt-0.5 truncate text-sm leading-[1.35] text-ink-muted">{subtitle}</p>}
+        </div>
+      </div>
     </div>
   );
 }
 
-export function EmptyState({ message = 'No data found' }: { message?: string }) {
+/** A heading above a group of cards or rows. */
+export function SectionHeading({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
   return (
-    <div className="text-center py-24 bg-white/2 rounded-2xl border border-dashed border-white/5">
-      <AlertCircle className="w-12 h-12 text-slate-600 mx-auto mb-4" aria-hidden />
-      {/* The only text on an otherwise blank screen, so it clears the 12px floor. */}
-      <p className="text-slate-400 text-xs font-semibold">{message}</p>
+    <div className="flex items-center justify-between gap-3">
+      <h2 className="text-lg font-medium leading-tight tracking-tight">{children}</h2>
+      {aside}
     </div>
   );
 }
 
-export function PageStack({ children, className = '' }: { children: React.ReactNode; className?: string }) {
-  return <div className={`flex flex-col gap-6 pb-20 ${className}`}>{children}</div>;
-}
-
-export function PageHero({
-  children,
-  className = '',
-  eyebrow,
-  title,
-  description,
-}: {
-  children?: React.ReactNode;
-  className?: string;
-  eyebrow?: string;
-  title?: string;
-  description?: string;
-}) {
+export function EmptyState({ title, hint, action }: { title: ReactNode; hint?: ReactNode; action?: ReactNode }) {
   return (
-    <div className={`rounded-2xl bg-slate-900/60 border border-white/[0.06] p-6 ${className}`}>
-      {eyebrow && <p className="text-xs font-semibold text-blue-400 mb-2">{eyebrow}</p>}
-      {title && <h2 className="text-2xl font-semibold tracking-tight text-white mb-1">{title}</h2>}
-      {description && <p className="text-sm text-slate-500 font-medium">{description}</p>}
-      {children}
+    <div className="raised rounded-card px-5 py-10 text-center">
+      <p className="text-lg font-medium text-ink">{title}</p>
+      {hint && <p className="mx-auto mt-1 max-w-sm text-sm text-ink-muted">{hint}</p>}
+      {action && <div className="mt-5 flex justify-center">{action}</div>}
     </div>
   );
+}
+
+export function ErrorNotice({ message, onRetry }: { message: ReactNode; onRetry?: () => void }) {
+  return (
+    <div role="alert" className="flex flex-wrap items-center gap-3 rounded-card bg-danger-soft px-4 py-3 text-danger">
+      <TriangleAlert className="size-5 shrink-0" strokeWidth={1.7} aria-hidden />
+      <p className="min-w-0 flex-1 text-sm font-medium">{message}</p>
+      {onRetry && (
+        <Button variant="raised" size="sm" icon={RotateCw} onClick={onRetry}>
+          Try again
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/** A placeholder block. Give it the size of what will replace it. */
+export function Skeleton({ className = "" }: { className?: string }) {
+  return <div className={`rounded-card bg-well motion-safe:animate-pulse ${className}`} aria-hidden="true" />;
 }

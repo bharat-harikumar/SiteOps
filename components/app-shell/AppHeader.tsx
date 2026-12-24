@@ -4,29 +4,26 @@ import { Bell, ChevronLeft, Search, User } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
-import type { Role } from '@/lib/auth/roles';
 import { useApiQuery } from '@/lib/http/useApiQuery';
 import { UNREAD_BADGE_KEY } from '@/lib/http/notificationsKeys';
+import { IconButton } from '@/components/ui/Button';
 import { GlobalSearchOverlay } from '@/components/search/GlobalSearchOverlay';
 import { logicalParent } from '@/lib/nav/logicalParent';
 import { parentIsBehind, readStack } from '@/lib/nav/navStack';
 import { useNavStack } from '@/lib/nav/useNavStack';
 
 type Props = {
-  // Use the canonical Role type rather than a duplicated literal union. The
-  // branches below are label-only (display copy), not access gates — anything
-  // access-relevant must go through can() (lib/auth/capabilities).
-  role: Role;
-  // Signed-in account, shown next to the avatar on wider screens.
-  email?: string;
   // Server-seeded unread count so the badge renders instantly on first paint
   // (no cold client fetch); SWR revalidates in the background.
   initialUnread?: number;
 };
 
+// The screens the menu opens. They have nothing above them, so no back button.
+const TOP_LEVEL = ['/app/dashboard', '/app/requests/resource', '/app/transfers/new', '/app/admin/approvals'];
+
 type UnreadResponse = { total: number };
 
-export function AppHeader({ role, email = '', initialUnread = 0 }: Props) {
+export function AppHeader({ initialUnread = 0 }: Props) {
   const pathname = usePathname();
   const router = useRouter();
   const isDashboard = pathname === '/app/dashboard';
@@ -64,98 +61,47 @@ export function AppHeader({ role, email = '', initialUnread = 0 }: Props) {
     setSearchOpen(false);
   }, [pathname]);
 
+  function goUp() {
+    // The chevron means "up one level", not "back". Its destination is always
+    // the route's logical parent, so the arrow reads the same on every screen no
+    // matter how the user arrived — and it can never walk out of the app the way
+    // honouring raw history could (a tab that had visited another site first
+    // reports history.length > 1 even on a deep-linked arrival).
+    //
+    // Going up is still done with back() when the entry behind us really is that
+    // parent, because only back() restores the parent list's scroll position.
+    // Same destination either way.
+    const parent = logicalParent(pathname);
+    if (parentIsBehind(readStack(window.sessionStorage), parent)) {
+      router.back();
+    } else {
+      // Going up from an entry form keeps the site already chosen.
+      const siteId = parent === '/app/logs/new' && new URLSearchParams(window.location.search).get('siteId');
+      router.push(siteId ? `${parent}?siteId=${encodeURIComponent(siteId)}` : parent);
+    }
+  }
+
   return (
-    <header className="glass-header safe-area-top fixed top-0 left-0 right-0 z-50 border-b border-white/5 bg-background">
-      <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          {!isDashboard ? (
-            <button
-              onClick={() => {
-                // The chevron means "up one level", not "back". Its destination
-                // is always the route's logical parent, so the arrow reads the
-                // same on every screen no matter how the user arrived — and it
-                // can never walk out of the app the way honouring raw history
-                // could (a tab that had visited another site first reports
-                // history.length > 1 even on a deep-linked arrival).
-                //
-                // Going up is still done with back() when the entry behind us
-                // really is that parent, because only back() restores the
-                // parent list's scroll position. Same destination either way.
-                const parent = logicalParent(pathname);
-                if (typeof window !== 'undefined' && parentIsBehind(readStack(window.sessionStorage), parent)) {
-                  router.back();
-                } else {
-                  router.push(parent);
-                }
-              }}
-              className="p-3 -ml-3 rounded-xl hover:bg-white/5 transition-colors"
-              aria-label="Go back"
-            >
-              <ChevronLeft className="w-5 h-5 text-slate-400" />
-            </button>
-          ) : (
-            <div className="w-8 h-8 bg-blue-500 rounded-lg flex items-center justify-center text-slate-950 font-semibold shrink-0">
-              S
-            </div>
-          )}
-          <div className="flex flex-col">
-            <span className="text-xl font-semibold tracking-tight text-white leading-none">
-              SiteOps
-            </span>
-            <span className="mt-1.5 text-xs font-medium text-slate-400 leading-none">
-              {role === 'Admin' ? 'Admin' : 'Supervisor'}
-            </span>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => setSearchOpen(true)}
-            className="p-3 text-slate-400 hover:text-blue-400 transition-colors"
-            aria-label="Search remarks"
-          >
-            <Search className="w-5 h-5" />
-          </button>
-
-          <button
-            onClick={() => router.push('/app/notifications')}
-            className="p-3 text-slate-400 hover:text-blue-400 transition-colors relative"
-            // The count lives in the button's own name: an aria-label on a
-            // child span is ignored once the button has one.
-            aria-label={unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'}
-          >
-            <Bell className="w-5 h-5" />
-            {unread > 0 ? (
-              <span
-                aria-hidden
-                className="absolute top-1 right-0.5 min-w-5 h-5 px-1 grid place-items-center bg-blue-600 text-white text-xs font-semibold leading-none tabular-nums rounded-full border-2 border-slate-950"
-              >
-                {unread > 99 ? '99+' : unread}
-              </span>
-            ) : null}
-          </button>
-
-          <div className="h-8 w-px bg-white/5 mx-2 hidden sm:block"></div>
-
-          <button
-            onClick={() => router.push('/app/profile')}
-            className="flex items-center gap-3 pl-2 group"
-            aria-label="Profile"
-            aria-current={onProfile ? 'page' : undefined}
-          >
-            <div className="text-right hidden sm:block">
-              <p className="max-w-[14rem] truncate text-xs font-semibold text-white leading-none">{email || 'Signed in'}</p>
-              <p className="text-xs text-slate-400 mt-1">{role}</p>
-            </div>
-            <div
-              className={`w-9 h-9 bg-white/5 rounded-full border flex items-center justify-center group-hover:border-blue-500 transition-colors overflow-hidden ${
-                onProfile ? 'border-blue-500' : 'border-white/5'
-              }`}
-            >
-              <User className={`w-5 h-5 ${onProfile ? 'text-blue-400' : 'text-slate-400'}`} />
-            </div>
-          </button>
-        </div>
+    // The page's own PageHeading sits over the empty middle; app/styles/shell.css.
+    <header className="app-header fixed inset-x-0 top-0 z-50 h-(--header-h) bg-page pl-(--sal) pr-(--sar) pt-(--header-top) lg:left-28 lg:pl-0">
+      <div className="shell-row flex min-h-[51px] items-center gap-2.5" data-home={isDashboard ? '' : undefined}>
+        {!TOP_LEVEL.includes(pathname) && <IconButton label="Go back" icon={ChevronLeft} onClick={goUp} data-up="" />}
+        <span className="flex-1" />
+        <IconButton label="Search remarks" icon={Search} onClick={() => setSearchOpen(true)} />
+        <IconButton
+          label={unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'}
+          icon={Bell}
+          badge={unread > 0}
+          onClick={() => router.push('/app/notifications')}
+        />
+        <IconButton
+          label="Profile"
+          icon={User}
+          aria-current={onProfile ? 'page' : undefined}
+          // On phones Home carries it, and a supervisor's menu does too.
+          className={isDashboard ? '' : 'max-lg:hidden'}
+          onClick={() => router.push('/app/profile')}
+        />
       </div>
 
       <GlobalSearchOverlay open={searchOpen} onClose={() => setSearchOpen(false)} />

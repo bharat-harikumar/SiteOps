@@ -6,7 +6,7 @@ import type { EntryField } from "./entryFieldRegistry";
 // switches OT on. It is not in REGISTRY_BY_TYPE because it is conditional.
 export const OT_AMOUNT_FIELD: EntryField = {
   name: "otTotalAmount",
-  label: "OT Amount",
+  label: "Total overtime amount",
   kind: "number",
   required: true,
   placeholder: "e.g. 1500",

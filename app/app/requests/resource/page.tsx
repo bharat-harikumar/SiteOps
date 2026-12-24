@@ -1,8 +1,10 @@
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 
+import { can } from '@/lib/auth/capabilities';
 import { safeGetSessionFromHeaders } from '@/lib/auth/session';
 import { getResourceRequestsFor } from '@/lib/db/queries/resourceRequests';
+import { getAllSites, getSitesBySupervisor } from '@/lib/db/queries/sites';
 
 import { ResourceRequestsPageClient } from './ResourceRequestsPageClient';
 
@@ -17,6 +19,14 @@ export default async function ResourceRequestsPage() {
     redirect('/auth/sign-in');
   }
 
-  const initialRequests = await getResourceRequestsFor(session.user);
-  return <ResourceRequestsPageClient initialRequests={initialRequests} />;
+  const [initialRequests, sites] = await Promise.all([
+    getResourceRequestsFor(session.user),
+    can(session.user.role, 'site:read_all') ? getAllSites() : getSitesBySupervisor(session.user.id),
+  ]);
+  return (
+    <ResourceRequestsPageClient
+      initialRequests={initialRequests}
+      sites={sites.map(({ siteId, name }) => ({ siteId, name }))}
+    />
+  );
 }

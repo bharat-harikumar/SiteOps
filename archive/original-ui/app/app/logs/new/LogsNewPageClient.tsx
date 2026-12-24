@@ -1,0 +1,126 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { motion, AnimatePresence } from "motion/react";
+import { MapPin, ChevronRight, Plus } from "lucide-react";
+
+import { CategoryPicker, type CategoryOption } from "@/components/logs/CategoryPicker";
+import { ReportingFromCard } from "@/components/logs/ReportingFromCard";
+
+type SiteOption = {
+  siteId: string;
+  name: string;
+  location: string;
+};
+
+type Props = {
+  initialCategories: CategoryOption[];
+  initialSites: SiteOption[];
+  siteId?: string;
+  role: "Admin" | "Supervisor";
+};
+
+export function LogsNewPageClient({ initialCategories, initialSites, siteId, role }: Props) {
+  const router = useRouter();
+  const [selectedSiteId, setSelectedSiteId] = useState<string | null>(siteId ?? null);
+
+  const selectedSite = useMemo(
+    () => initialSites.find((s) => s.siteId === selectedSiteId) ?? null,
+    [initialSites, selectedSiteId],
+  );
+
+  return (
+    <div className="max-w-2xl mx-auto pt-4 pb-20">
+      <AnimatePresence mode="wait">
+        {!selectedSiteId ? (
+          /* ── Step 1: Site Selection ── */
+          <motion.div
+            key="step1"
+            initial={{ opacity: 0, x: -20 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: 20 }}
+            className="space-y-4"
+          >
+            <div className="flex items-center justify-between px-1 mb-6">
+              <div>
+                <h3 className="text-xl font-semibold tracking-tight text-white">
+                  Where are you reporting from?
+                </h3>
+                <p className="text-sm text-slate-500 font-medium mt-1.5">
+                  Choose the site this entry is for
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => router.push("/app/sites/new")}
+                className="btn-secondary flex items-center gap-1.5 px-3 py-2 shrink-0"
+              >
+                <Plus className="w-4 h-4" />
+                Add
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3">
+              {initialSites.map((site, i) => (
+                <motion.button
+                  key={site.siteId}
+                  initial={{ opacity: 0, scale: 0.98 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={{ delay: i * 0.07 }}
+                  onClick={() => setSelectedSiteId(site.siteId)}
+                  className="card-standard p-5 flex items-center justify-between text-left hover:bg-white/5 transition active:scale-[0.99]"
+                >
+                  <div className="flex items-center gap-4">
+                    <div className="w-12 h-12 bg-white/5 border border-white/5 rounded-xl flex items-center justify-center shrink-0">
+                      <MapPin className="w-5 h-5 text-slate-500" />
+                    </div>
+                    <div>
+                      <h4 className="font-semibold text-slate-200 tracking-tight">{site.name}</h4>
+                      <p className="text-xs text-slate-500 font-medium">{site.location}</p>
+                    </div>
+                  </div>
+                  <div className="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center text-slate-600 group-hover:bg-blue-500 group-hover:text-slate-950 transition">
+                    <ChevronRight className="w-5 h-5" />
+                  </div>
+                </motion.button>
+              ))}
+            </div>
+          </motion.div>
+        ) : (
+          /* ── Step 2: Category Selection ── */
+          <motion.div
+            key="step2"
+            initial={{ opacity: 0, x: 20 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -20 }}
+            className="space-y-4"
+          >
+            <ReportingFromCard
+              site={selectedSite}
+              action={
+                <button
+                  type="button"
+                  onClick={() => setSelectedSiteId(null)}
+                  className="btn-secondary px-3 py-2 shrink-0"
+                >
+                  Change
+                </button>
+              }
+            />
+
+            <CategoryPicker
+              initialCategories={initialCategories}
+              role={role}
+              siteId={selectedSiteId}
+              onSelect={(c) => {
+                const qs = `?siteId=${encodeURIComponent(selectedSiteId)}`;
+                router.push(`/app/logs/new/${c.categoryId}${qs}`);
+              }}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}

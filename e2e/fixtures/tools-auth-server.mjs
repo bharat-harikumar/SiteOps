@@ -42,3 +42,14 @@ createServer((req, res) => {
   res.writeHead(404);
   res.end('{"error":"No fixture endpoint"}');
 }).listen(55440, "127.0.0.1");
+
+// Stands in for Redis: always empty, and the rate limiter's script always has
+// room ([remaining, limit]). With nothing listening, every request waited 4s.
+const reply = ([command]) => ({ result: /^eval/i.test(command) ? [59, 60] : null });
+createServer(async (req, res) => {
+  let body = "";
+  for await (const chunk of req) body += chunk;
+  const commands = JSON.parse(body);
+  res.setHeader("content-type", "application/json");
+  res.end(JSON.stringify(Array.isArray(commands[0]) ? commands.map(reply) : reply(commands)));
+}).listen(55441, "127.0.0.1");

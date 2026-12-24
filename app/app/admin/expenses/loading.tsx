@@ -1,14 +1,13 @@
-import { PageStack } from "@/components/ui/page-primitives";
+import { PageLoading } from "@/components/ui/PageLoading";
 
 export default function Loading() {
   return (
-    <PageStack>
-      <section className="h-24 animate-pulse rounded-2xl bg-surface-container-low" />
-      <section className="space-y-3">
-        <div className="h-32 animate-pulse rounded-2xl bg-surface-container-low" />
-        <div className="h-32 animate-pulse rounded-2xl bg-surface-container-low" />
-        <div className="h-32 animate-pulse rounded-2xl bg-surface-container-low" />
-      </section>
-    </PageStack>
+    <PageLoading
+      label="Loading expenses"
+      title="Expenses"
+      subtitle="One site at a time"
+      main={["h-19", "h-22", "h-17", "h-17", "h-17"]}
+      aside={[]}
+    />
   );
 }

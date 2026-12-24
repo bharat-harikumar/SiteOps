@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Pencil } from "lucide-react";
 
-import { ModalShell } from "@/components/ui/motion";
+import { Button } from "@/components/ui/Button";
+import { Field, TextInput } from "@/components/ui/Field";
+import { Sheet } from "@/components/ui/Sheet";
 
 type Props = {
   open: boolean;
@@ -45,58 +46,34 @@ export function RenameModal({ open, noun, currentName, onClose, onSubmit }: Prop
   }
 
   return (
-    <ModalShell
+    <Sheet
       open={open}
       onClose={onClose}
-      className="w-full max-w-md rounded-2xl border border-white/10 bg-[#0b1220] p-5 shadow-2xl"
-    >
-      <div className="space-y-4">
-        <div className="flex items-center gap-3">
-          <span className="grid h-10 w-10 place-items-center rounded-2xl bg-blue-500/15 text-blue-400 ring-1 ring-blue-500/20">
-            <Pencil className="h-5 w-5" />
-          </span>
-          <div>
-            <h3 className="text-lg font-semibold text-white">Rename {noun}</h3>
-            <p className="truncate text-xs text-slate-500">Currently "{currentName}"</p>
-          </div>
-        </div>
-
-        <div>
-          <label htmlFor="rename-input" className="mb-1.5 block text-xs font-semibold text-slate-400">
-            New name
-          </label>
-          <input
-            id="rename-input"
-            ref={inputRef}
-            type="text"
-            value={value}
-            onChange={(e) => setValue(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") void handleSubmit();
-            }}
-            placeholder={`${noun} name`}
-            className="input-standard"
-          />
-        </div>
-
-        <div className="flex gap-2 pt-1">
-          <button
-            type="button"
-            onClick={onClose}
-            className="flex-1 rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm font-semibold text-slate-300 transition-colors hover:bg-white/10"
-          >
+      title={`Rename ${noun.toLowerCase()}`}
+      description={`Now called "${currentName}"`}
+      footer={
+        <>
+          <Button variant="raised" onClick={onClose}>
             Cancel
-          </button>
-          <button
-            type="button"
-            disabled={!canSave}
-            onClick={() => void handleSubmit()}
-            className="flex-1 rounded-xl bg-blue-500 px-4 py-2.5 text-sm font-semibold text-slate-950 transition-colors hover:bg-blue-400 disabled:opacity-40"
-          >
-            {saving ? "Saving…" : "Save"}
-          </button>
-        </div>
-      </div>
-    </ModalShell>
+          </Button>
+          <Button type="submit" form="rename-form" loading={saving} disabled={!canSave}>
+            Save name
+          </Button>
+        </>
+      }
+    >
+      <form
+        id="rename-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          void handleSubmit();
+        }}
+      >
+        <Field id="rename-input" label="New name">
+          <TextInput id="rename-input" ref={inputRef} value={value} onChange={(e) => setValue(e.target.value)} />
+        </Field>
+      </form>
+    </Sheet>
   );
 }

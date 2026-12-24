@@ -1,10 +1,20 @@
-@import "tailwindcss";
+/* Only real source: by default Tailwind also reads docs and tests, and ships
+   every class name they mention. */
+@import "tailwindcss" source(none);
+@source "./";
+@source "../components";
+@source "../lib";
+@import "./styles/tokens.css";
+@import "./styles/theme.css";
+@import "./styles/surfaces.css";
+@import "./styles/motion.css";
+@import "./styles/marks.css";
+@import "./styles/shell.css";
 
-/* Type floor: 12px (text-xs) is the smallest size anywhere; 14px+ for labels
-   on interactive controls. Sentence case, weights 400-600, no tracked caps. Field supervisors read this app outdoors on
-   phones — see the 2026-07-17 audit, finding F17. tests/ui/contrast.test.ts
-   fences the user-critical sites and the placeholder contrast floor (WCAG AA
-   4.5:1 on the #020617 surface, which slate-500 does NOT meet at 4.24:1). */
+/* Type floor: 13px (text-xs) is the smallest size anywhere; 14px+ for labels on
+   interactive controls. Sentence case, weights 400-600, no tracked caps:
+   supervisors read this outdoors on phones. Colours, corners and shadows come
+   from app/styles; tests/ui/design-tokens.test.ts fences all of it. */
 
 :root {
   /* Layering scale. Overlays must sit above the fixed header (z-50) or they
@@ -25,46 +35,15 @@
   --sar: env(safe-area-inset-right);
   --sab: env(safe-area-inset-bottom);
   --sal: env(safe-area-inset-left);
+
+  /* The page title and the round buttons beside it. */
+  --header-top: max(24px, calc(env(safe-area-inset-top) + 8px));
+  --header-h: calc(var(--header-top) + 63px);
 }
 
 @theme {
-  --color-brand-primary: #2563eb;
-  --color-brand-secondary: #1e3a8a;
-  --color-accent: #2563eb;
-  --color-surface: #0f172a;
-  --color-background: #020617;
-  --color-border: rgba(255, 255, 255, 0.05);
-  --color-success: #10b981;
-  --color-error: #ef4444;
-  --color-warning: #f59e0b;
-
-  /* compatibility aliases for existing UI code */
-  --color-primary: #2563eb;
-  --color-on-primary: #ffffff;
-  --color-primary-container: #1e3a8a;
-  --color-on-primary-container: #dbeafe;
-  --color-on-surface: #e2e8f0;
-  --color-on-surface-variant: #94a3b8;
-  --color-surface-container-lowest: #0f172a;
-  --color-surface-container-low: #111827;
-  --color-surface-container: #1f2937;
-  --color-outline: #334155;
-  --color-outline-variant: #1e293b;
-
-  /* Stock slate-500 (#64748b) is 4.24:1 on #020617 and ~3.8:1 on cards —
-     under WCAG AA — yet it is the app's secondary text colour in 100+ places.
-     Lifted just enough to pass 4.5:1 on the page, cards and slate-900 panels
-     while staying visibly darker than slate-400, so the hierarchy holds. */
-  --color-slate-500: #748298;
-
-  --font-sans: "Inter", system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", monospace;
-
-  --radius-xs: 4px;
-  --radius-sm: 8px;
-  --radius-md: 10px;
-  --radius-lg: 12px;
-  --radius-xl: 16px;
+  --font-sans: var(--font-rupee), var(--font-outfit), system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
 }
 
 @layer base {
@@ -74,20 +53,60 @@
   }
 
   html {
-    background-color: #020617;
+    background-color: var(--page);
+    /* Rubber-banding the whole page looks like a website; inner lists still
+       scroll on their own. */
+    overscroll-behavior: none;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
   }
 
   body {
-    background-color: #020617;
-    color: #e2e8f0;
+    background-color: var(--page);
+    color: var(--ink);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     min-height: 100dvh;
   }
+
+  /* The strip behind the phone's status bar, above everything: iOS always
+     draws white text there, in either theme. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0 0 auto;
+    height: env(safe-area-inset-top);
+    background-color: var(--status-bar);
+    z-index: 1001;
+    pointer-events: none;
+  }
+
+  /* No double-tap zoom delay and no selected labels on controls. Text itself
+     stays selectable. */
+  button,
+  summary,
+  label,
+  [role="button"],
+  a[href] {
+    touch-action: manipulation;
+  }
+
+  button,
+  summary,
+  [role="button"] {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
 }
 
 @layer components {
+  /* Digits of equal width, so amounts line up in a column. */
+  .num {
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+
   .safe-area-top {
     padding-top: env(safe-area-inset-top);
   }
@@ -95,87 +114,14 @@
   .safe-area-bottom {
     padding-bottom: env(safe-area-inset-bottom);
   }
-
-  .glass-header {
-    position: sticky;
-    top: 0;
-    z-index: 50;
-    /* Solid, not translucent: page titles showed through the header on
-       Android, where the blur often does not render. */
-    background-color: #020617;
-    border-bottom: 1px solid rgba(255,255,255,0.06);
-    flex-shrink: 0;
-    padding-top: env(safe-area-inset-top);
-  }
-
-  .nav-blur {
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    z-index: 50;
-    /* Solid for the same reason as .glass-header: list rows showed through. */
-    background-color: #020617;
-    border-top: 1px solid rgba(255,255,255,0.06);
-    padding-bottom: env(safe-area-inset-bottom);
-  }
-
-  .card-standard {
-    background-color: rgba(15, 23, 42, 0.5);
-    border: 1px solid rgba(255,255,255,0.05);
-    border-radius: 1rem;
-    /* No backdrop blur: cards sit on the flat page colour, so it blurred
-       nothing visible while costing a GPU pass per card on low-end phones. */
-    overflow: hidden;
-  }
-
-  .btn-primary {
-    @apply inline-flex items-center justify-center px-4 py-2 bg-blue-600 text-white font-semibold text-sm rounded-xl hover:bg-blue-500 transition-[background-color,transform] shadow-lg shadow-blue-600/10 disabled:opacity-50 not-disabled:active:scale-[0.97];
-  }
-
-  .btn-secondary {
-    @apply inline-flex items-center justify-center px-4 py-2 bg-white/5 text-slate-300 border border-white/5 font-semibold text-sm rounded-xl hover:bg-white/10 transition-[background-color,transform] not-disabled:active:scale-[0.97];
-  }
-
-  .badge-emerald {
-    @apply px-2.5 py-1 bg-emerald-500/10 text-emerald-400 text-xs font-medium rounded-md capitalize border border-emerald-500/20;
-  }
-
-  .badge-amber {
-    @apply px-2.5 py-1 bg-amber-500/10 text-amber-400 text-xs font-medium rounded-md capitalize border border-amber-500/20;
-  }
-
-  .badge-sky {
-    @apply px-2.5 py-1 bg-blue-500/10 text-blue-400 text-xs font-medium rounded-md capitalize border border-blue-500/20;
-  }
-
-  .input-standard {
-    @apply w-full px-4 py-3 bg-white/5 border border-white/5 rounded-xl text-white text-sm outline-none transition placeholder-slate-400 focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50;
-  }
 }
 
 @layer utilities {
-  .mobile-scroll-area {
-    @apply overflow-y-auto overflow-x-hidden h-full;
-    -webkit-overflow-scrolling: touch;
-    overscroll-behavior-y: contain;
-  }
-
-  .active-press {
-    @apply transition-transform duration-150 ease-out active:scale-[0.97];
-  }
-
-  .pb-safe {
-    padding-bottom: max(env(safe-area-inset-bottom), 0.5rem);
-  }
-
-  .scrollbar-none::-webkit-scrollbar,
-  .no-scrollbar::-webkit-scrollbar {
+  .scrollbar-none::-webkit-scrollbar {
     display: none;
   }
 
-  .scrollbar-none,
-  .no-scrollbar {
+  .scrollbar-none {
     -ms-overflow-style: none;
     scrollbar-width: none;
   }
@@ -222,9 +168,17 @@ html[data-privacy="on"] [data-privacy-scope] [data-amount-mask] {
   display: inline;
 }
 
+/* A chart of amounts gives them away by its shape, so it goes flat as well. */
+html[data-privacy="on"] [data-privacy-scope] [data-amount-chart] .track > span {
+  height: 40% !important;
+}
+
+html[data-privacy="on"] [data-privacy-scope] [data-amount-chart] .track > div {
+  width: 40% !important;
+}
+
 /* Reduced-motion fallback (WCAG 2.3.3): kill CSS transitions/animations for
-   users who request it. motion/react animations are handled separately via
-   <MotionConfig reducedMotion="user"> in app/providers.tsx. */
+   users who request it. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

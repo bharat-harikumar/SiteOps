@@ -8,55 +8,60 @@ import { can } from '@/lib/auth/capabilities';
 import type { Role } from '@/lib/auth/roles';
 import { newLogHref } from '@/lib/nav/siteFromPath';
 
-function cn(...classes: (string | boolean | undefined | null)[]) {
-  return classes.filter(Boolean).join(' ');
-}
+// Pages opened from Home keep it lit. A supervisor has Profile in the menu itself.
+const isUnderHome = (pathname: string, isAdmin: boolean) =>
+  /^\/app\/(dashboard|sites|tools)\b/.test(pathname) || (isAdmin && pathname === '/app/profile');
 
 export function AppFooterNav({ role }: { role: Role }) {
   const pathname = usePathname();
+  const isAdmin = can(role, 'resource:manage_all');
 
   const navItems = [
-    { label: 'Home', icon: Home, href: '/app/dashboard', active: pathname === '/app/dashboard' || pathname.startsWith('/app/tools') },
+    { label: 'Home', icon: Home, href: '/app/dashboard', active: isUnderHome(pathname, isAdmin) },
     { label: 'Requests', icon: FileText, href: '/app/requests/resource', active: pathname.startsWith('/app/requests') },
-    { label: 'New Log', icon: Plus, href: newLogHref(pathname), active: pathname.startsWith('/app/logs'), primary: true },
+    { label: 'New log', icon: Plus, href: newLogHref(pathname), active: pathname.startsWith('/app/logs'), primary: true },
     { label: 'Transfers', icon: ArrowRightLeft, href: '/app/transfers/new', active: pathname.startsWith('/app/transfers') },
-    ...(can(role, 'resource:manage_all')
+    ...(isAdmin
       ? [{ label: 'Admin', icon: BarChart3, href: '/app/admin/approvals', active: pathname.startsWith('/app/admin') }]
       : [{ label: 'Profile', icon: User, href: '/app/profile', active: pathname === '/app/profile' }]),
   ];
 
   // Links, not router.push buttons: they prefetch the tab (faster switches) and
   // keep long-press / open-in-new-tab working.
+  // One nav for both layouts, moved by CSS: a dock on phones, a rail from 1024px.
   return (
-    <nav aria-label="Primary app nav" className="nav-blur fixed bottom-0 left-0 right-0 z-50 border-t border-white/5">
-      <div className="mx-auto flex h-20 max-w-2xl items-center justify-around px-6">
-        {navItems.map((item) =>
-          item.primary ? (
-            <Link
-              key={item.label}
-              href={item.href}
-              aria-label={item.label}
-              aria-current={item.active ? 'page' : undefined}
-              className="-mt-8 grid h-16 w-16 shrink-0 place-items-center rounded-full bg-blue-600 text-white shadow-[0_0_24px] shadow-blue-600/50 ring-8 ring-[#020617] transition-[background-color,transform] duration-150 ease-out hover:bg-blue-500 active:scale-95"
-            >
-              <item.icon className="h-6 w-6" strokeWidth={2} />
-            </Link>
-          ) : (
-            <Link
-              key={item.href}
-              href={item.href}
-              aria-current={item.active ? 'page' : undefined}
-              className={cn(
-                'flex flex-1 select-none flex-col items-center justify-center gap-1.5 transition-[color,transform] duration-150 ease-out active:scale-[0.97]',
-                item.active ? 'text-blue-400' : 'text-slate-400 hover:text-slate-200',
-              )}
-            >
-              <item.icon className="h-6 w-6" strokeWidth={2} />
-              <span className="text-xs font-semibold leading-none">{item.label}</span>
-            </Link>
-          ),
-        )}
-      </div>
+    <nav
+      aria-label="Primary app nav"
+      className="app-nav dock fixed inset-x-4 bottom-[max(0.75rem,calc(env(safe-area-inset-bottom)-0.5rem))] z-50 mx-auto flex h-18.5 max-w-md items-center rounded-dock px-2 lg:inset-x-auto lg:inset-y-0 lg:left-0 lg:h-auto lg:w-28 lg:flex-col lg:gap-2 lg:rounded-none lg:px-4 lg:py-5.5"
+    >
+      <p className="hidden lg:-order-2 pb-2 pt-1 text-[1.0625rem] font-medium lg:block" aria-hidden>
+        SiteOps
+      </p>
+      {navItems.map((item) =>
+        item.primary ? (
+          <Link
+            key={item.label}
+            href={item.href}
+            aria-label={item.label}
+            aria-current={item.active ? 'page' : undefined}
+            className="solid pressable mx-1 -mt-7.5 grid size-17.5 shrink-0 place-items-center rounded-full lg:-order-1 lg:mx-0 lg:mb-2 lg:mt-0 lg:h-16 lg:w-full lg:rounded-field"
+          >
+            <item.icon className="size-7" strokeWidth={1.9} aria-hidden />
+          </Link>
+        ) : (
+          <Link
+            key={item.href}
+            href={item.href}
+            aria-current={item.active ? 'page' : undefined}
+            className={`pressable grid min-h-14 min-w-0 flex-1 content-center justify-items-center gap-1.5 rounded-control text-xs leading-none lg:w-full lg:flex-none lg:py-2.5 ${
+              item.active ? 'font-semibold text-accent-text' : 'text-ink-muted hover:text-ink'
+            }`}
+          >
+            <item.icon className="size-5.5" strokeWidth={1.7} aria-hidden />
+            {item.label}
+          </Link>
+        ),
+      )}
     </nav>
   );
 }

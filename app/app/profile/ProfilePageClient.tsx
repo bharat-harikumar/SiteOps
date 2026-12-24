@@ -1,18 +1,27 @@
 'use client';
 
-import { CircleUserRound, KeyRound, LogOut, Save } from 'lucide-react';
-import Link from 'next/link';
-import { useState } from 'react';
+import { KeyRound, LogOut } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { getSupabaseBrowserClient } from '@/lib/auth/browserClient';
+
+import { initialsFor } from '@/components/admin-users/adminUsersView';
+import { useLastData } from '@/components/catalog/useLastData';
 import { ApiUnavailableBanner } from '@/components/ui/ApiUnavailableBanner';
+import { ListRow } from '@/components/ui/ListRow';
+import { Segmented } from '@/components/ui/Segmented';
+import { Card, IconTile } from '@/components/ui/Surface';
+import { Toggle } from '@/components/ui/Toggle';
+import { ErrorNotice, PageHeading, SectionHeading } from '@/components/ui/page-primitives';
+import { getSupabaseBrowserClient } from '@/lib/auth/browserClient';
 import { requestJson, type ClientResult } from '@/lib/http/client';
 import { useApiResult } from '@/lib/http/useApiQuery';
+import { confirmSignOut } from '@/lib/pwa/confirmSignOut';
+import type { ThemePreference } from '@/lib/ui/theme';
 import { toastClientError, toastSuccess } from '@/lib/ui/toast';
-import { DangerZone } from './DangerZone';
-import { Toggle } from '@/components/ui/Toggle';
 import { usePrivacyMode } from '@/lib/ui/usePrivacyMode';
-import { friendlyErrorMessage } from '@/lib/ui/toastMessages';
+import { useTheme } from '@/lib/ui/useTheme';
+
+import { DangerZone } from './DangerZone';
+import { ProfileDetailsForm } from './ProfileDetailsForm';
 
 type ProfileResponse = {
   // /api/users/me derives `user` from JWT claims — only id, email, role exist.
@@ -29,18 +38,11 @@ type ProfileResponse = {
   } | null;
 };
 
-const labelClass = 'text-xs font-semibold text-on-surface-variant';
-const inputClass =
-  'h-11 w-full rounded border border-outline bg-surface-container-lowest px-3 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary';
-
-function ReadOnlyRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex items-center justify-between border-b border-outline-variant px-4 py-3 last:border-b-0">
-      <span className={labelClass}>{label}</span>
-      <span className="text-sm font-medium text-on-surface">{value}</span>
-    </div>
-  );
-}
+const THEMES: { value: ThemePreference; label: string }[] = [
+  { value: 'system', label: 'Same as phone' },
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+];
 
 export function ProfilePageClient({
   initialProfile,
@@ -51,153 +53,88 @@ export function ProfilePageClient({
   const { data: result, mutate } = useApiResult<ProfileResponse>('/api/users/me', {
     fallbackData: { ok: true, data: initialProfile, status: 200 } as ClientResult<ProfileResponse>,
   });
-  const [saving, setSaving] = useState(false);
   // From the verified server session, so the toggle never flickers away on an SWR error.
   const isAdmin = initialProfile.user.role === 'Admin';
   const [hideAmounts, setHideAmounts] = usePrivacyMode();
+  const { preference, setPreference } = useTheme();
   const router = useRouter();
 
   const handleSignOut = async () => {
+    if (!(await confirmSignOut())) return;
     const supabase = getSupabaseBrowserClient();
     await supabase.auth.signOut();
-    toastSuccess('Signed out successfully');
+    toastSuccess('Signed out');
     router.replace('/auth/sign-in');
     router.refresh();
   };
 
-  async function update(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const fd = new FormData(e.currentTarget);
-    const payload: Record<string, string> = {};
-    const fullName = String(fd.get('fullName') ?? '').trim();
-    const phone = String(fd.get('phone') ?? '').trim();
-    const assignedRegion = String(fd.get('assignedRegion') ?? '').trim();
-    const designation = String(fd.get('designation') ?? '').trim();
-    if (fullName) payload.fullName = fullName;
-    if (phone) payload.phone = phone;
-    if (assignedRegion) payload.assignedRegion = assignedRegion;
-    if (designation) payload.designation = designation;
-
-    setSaving(true);
+  async function save(payload: Record<string, string>) {
     const next = await requestJson<ProfileResponse>('/api/users/me', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
-    setSaving(false);
-
-    if (next.ok) {
-      // PATCH returns the authoritative updated profile — write it straight into
-      // the cache (no refetch needed).
-      await mutate(next, { revalidate: false });
-      toastSuccess('Profile updated');
-    } else {
+    // PATCH returns the updated profile, so it goes straight into the cache. A
+    // failure is not written there, which would blank the page.
+    if (!next.ok) {
       toastClientError(next);
-      await mutate(next, { revalidate: false });
+      return false;
     }
+    await mutate(next, { revalidate: false });
+    toastSuccess('Profile updated');
+    return true;
   }
 
-  const profile = result?.ok ? result.data.profile : null;
-  const user = result?.ok ? result.data.user : null;
+  const { profile, user } = useLastData(result) ?? initialProfile;
 
   return (
-    <div className="space-y-5 pb-20">
-      <section className="card-standard flex flex-col items-center gap-2 rounded-2xl p-6">
-        <div className="flex h-20 w-20 items-center justify-center rounded-full bg-primary-container text-on-primary-container">
-          <CircleUserRound className="w-10 h-10" />
+    <>
+      <PageHeading title="Profile" subtitle="Your account" />
+      <div className="cols cols-even">
+        <div>
+          {result && !result.ok && result.kind === 'endpoint_unavailable' ? (
+            <ApiUnavailableBanner endpoint={result.endpoint} method={result.method} />
+          ) : null}
+          {result && !result.ok && result.kind !== 'endpoint_unavailable' ? (
+            <ErrorNotice message="Could not refresh your details." onRetry={() => void mutate()} />
+          ) : null}
+
+          <Card className="flex items-center gap-4">
+            <span aria-hidden className="grid size-16 shrink-0 place-items-center rounded-full bg-accent-soft text-[1.375rem] font-semibold text-accent-text">
+              {initialsFor(user.email)}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-lg font-medium leading-tight [overflow-wrap:anywhere]">{user.email}</p>
+              <p className="text-sm text-ink-muted [overflow-wrap:anywhere]">
+                {profile?.designation ? `${profile.designation}, ${user.role}` : user.role}
+              </p>
+            </div>
+          </Card>
+
+          <ProfileDetailsForm profile={profile} onSave={save} />
         </div>
-        <h2 className="text-xl font-semibold text-on-surface">{user?.email ?? '—'}</h2>
-        {profile?.designation ? (
-          <p className="text-sm text-on-surface-variant">{profile.designation}</p>
-        ) : null}
-        <span className="mt-1 rounded-full bg-primary-container px-3 py-1 text-xs font-semibold text-on-primary-container">
-          {user?.role ?? '—'}
-        </span>
-      </section>
 
-      {result && !result.ok && result.kind === 'endpoint_unavailable' ? (
-        <ApiUnavailableBanner endpoint={result.endpoint} method={result.method} />
-      ) : null}
-      {result && !result.ok && result.kind !== 'endpoint_unavailable' ? (
-        <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
-          {friendlyErrorMessage(result.code)}
+        <div>
+          <Card className="grid gap-card">
+            <SectionHeading>Appearance</SectionHeading>
+            <Segmented<ThemePreference> label="Appearance" value={preference} onChange={setPreference} options={THEMES} />
+          </Card>
+
+          {isAdmin ? (
+            <section className="raised grid gap-2 rounded-card p-card">
+              <Toggle checked={hideAmounts} onChange={setHideAmounts} label="Hide amounts" />
+              <p className="text-sm text-ink-muted">Shows ₹ **** in place of budgets and amounts, on this device only.</p>
+            </section>
+          ) : null}
+
+          <div className="grid gap-row">
+            <ListRow leading={<IconTile icon={KeyRound} />} title="Change password" subtitle="The one you sign in with" href="/auth/change-password" />
+            <ListRow leading={<IconTile icon={LogOut} />} title="Sign out" subtitle="On this device" onClick={() => void handleSignOut()} />
+          </div>
+
+          {user.role === 'Admin' ? <DangerZone /> : null}
         </div>
-      ) : null}
-
-      <section className="card-standard rounded-2xl">
-        <header className="border-b border-outline-variant px-4 py-3">
-          <h3 className="text-xs font-semibold text-on-surface-variant">Account Details</h3>
-        </header>
-        <ReadOnlyRow label="Name" value={profile?.fullName ?? '—'} />
-        <ReadOnlyRow label="Phone" value={profile?.phone ?? '—'} />
-        <ReadOnlyRow label="Region" value={profile?.assignedRegion ?? '—'} />
-        <ReadOnlyRow label="Designation" value={profile?.designation ?? '—'} />
-      </section>
-
-      {isAdmin ? (
-        <section className="card-standard rounded-2xl p-4 flex flex-col gap-3">
-          <h3 className="text-lg font-semibold tracking-tight text-on-surface">Privacy</h3>
-          <p className="text-xs text-on-surface-variant">
-            Show ₹ **** instead of budgets and amounts. Applies to this device only.
-          </p>
-          <Toggle checked={hideAmounts} onChange={setHideAmounts} label="Hide amounts" />
-        </section>
-      ) : null}
-
-      <form onSubmit={update} className="card-standard flex flex-col gap-4 rounded-2xl p-4">
-        <h3 className="text-lg font-semibold tracking-tight text-on-surface">Update Profile</h3>
-        <div className="flex flex-col gap-2">
-          <label htmlFor="fullName" className={labelClass}>Full Name</label>
-          <input id="fullName" name="fullName" defaultValue={profile?.fullName ?? ''} maxLength={120} className={inputClass} />
-        </div>
-        <div className="flex flex-col gap-2">
-          <label htmlFor="phone" className={labelClass}>Phone</label>
-          <input id="phone" name="phone" className={inputClass} />
-        </div>
-        <div className="flex flex-col gap-2">
-          <label htmlFor="assignedRegion" className={labelClass}>Assigned Region</label>
-          <input id="assignedRegion" name="assignedRegion" className={inputClass} />
-        </div>
-        <div className="flex flex-col gap-2">
-          <label htmlFor="designation" className={labelClass}>Designation</label>
-          <input id="designation" name="designation" className={inputClass} />
-        </div>
-        <button
-          type="submit"
-          disabled={saving}
-          className="mt-2 flex h-11 w-full items-center justify-center gap-2 rounded bg-primary text-xs font-semibold text-on-primary hover:bg-blue-400 disabled:opacity-60"
-        >
-          <Save className="w-[18px] h-[18px]" />
-          {saving ? 'Saving…' : 'Save'}
-        </button>
-      </form>
-
-      <section className="card-standard rounded-2xl p-4 flex flex-col gap-3">
-        <h3 className="text-lg font-semibold tracking-tight text-on-surface">Security</h3>
-        <p className="text-xs text-on-surface-variant">Change the password you use to sign in</p>
-        <Link
-          href="/auth/change-password"
-          className="flex h-11 w-full items-center justify-center gap-2 rounded border border-outline bg-surface-container-lowest text-xs font-semibold text-on-surface hover:border-primary transition active:scale-[0.98]"
-        >
-          <KeyRound className="w-[18px] h-[18px]" />
-          Change password
-        </Link>
-      </section>
-
-      <section className="card-standard rounded-2xl p-4 flex flex-col gap-3">
-        <h3 className="text-lg font-semibold tracking-tight text-on-surface">Session Operations</h3>
-        <p className="text-xs text-on-surface-variant">Sign out of your active operator session. This will clear cached resources and require authorization to command again.</p>
-        <button
-          type="button"
-          onClick={handleSignOut}
-          className="flex h-11 w-full items-center justify-center gap-2 rounded border border-red-500/30 bg-red-500/10 text-xs font-semibold text-error hover:bg-red-500/20 transition active:scale-[0.98]"
-        >
-          <LogOut className="w-[18px] h-[18px]" />
-          Sign Out
-        </button>
-      </section>
-
-      {user?.role === 'Admin' ? <DangerZone /> : null}
-    </div>
+      </div>
+    </>
   );
 }

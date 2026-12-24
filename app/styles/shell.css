@@ -1,0 +1,117 @@
+/* The header, and where page content sits below it. */
+@layer components {
+  .shell-row {
+    margin-inline: auto;
+    width: 100%;
+    max-width: 80rem;
+    padding-inline: 20px;
+  }
+
+  .page-main {
+    padding: calc(var(--header-h) + 8px) 20px calc(env(safe-area-inset-bottom) + 8rem);
+  }
+
+  /* The page's own h1, laid over the header's empty middle: it is server
+     rendered with the page, so it never arrives late or moves. */
+  .page-title {
+    position: fixed;
+    top: var(--header-top);
+    left: var(--sal);
+    right: var(--sar);
+    z-index: calc(var(--z-sticky) + 1);
+    pointer-events: none;
+  }
+
+  .page-title > .shell-row > div {
+    display: grid;
+    align-content: center;
+    height: 51px;
+    margin-right: 112px;
+    pointer-events: auto;
+    width: fit-content;
+    max-width: calc(100% - 112px);
+  }
+
+  .app-header:has([data-up]) ~ main .page-title > .shell-row > div {
+    margin-left: 56px;
+    max-width: calc(100% - 168px);
+  }
+
+  .app-header:has([data-home]) ~ main .page-title > .shell-row > div {
+    margin-right: 168px;
+    max-width: calc(100% - 168px);
+  }
+
+  /* Two columns from 1024px. On phones their blocks run as one list, and
+     order-* on a block sets its place. */
+  .cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--spacing-card);
+  }
+
+  .cols > :not(.page-title) {
+    display: contents;
+  }
+
+  @media (min-width: 1024px) {
+    .shell-row {
+      padding-inline: 16px 32px;
+    }
+
+    .page-main {
+      padding: calc(var(--header-h) + 12px) 32px 36px 16px;
+    }
+
+    .page-title {
+      left: 7rem;
+    }
+
+    .page-title > .shell-row > div {
+      max-width: calc(100% - 224px);
+    }
+
+    .cols {
+      grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+      gap: 19px;
+      align-items: start;
+    }
+
+    .cols-even {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+
+    .cols-aside {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr);
+    }
+
+    .cols > :not(.page-title) {
+      display: grid;
+      gap: var(--spacing-card);
+      align-content: start;
+    }
+  }
+
+  /* Days far off screen are not drawn until they come near. The padding leaves
+     room for shadows, which would be cut at the edge otherwise. */
+  .day-group {
+    margin: -16px;
+    padding: 16px;
+    content-visibility: auto;
+    contain-intrinsic-size: auto 260px;
+  }
+
+  /* Small notices sit just over the menu on phones, and in the corner beyond. */
+  .above-dock {
+    inset-inline: 16px;
+    bottom: calc(env(safe-area-inset-bottom) + 112px);
+  }
+
+  @media (min-width: 1024px) {
+    .above-dock {
+      inset-inline: auto 28px;
+      bottom: 24px;
+      width: 22rem;
+    }
+  }
+}

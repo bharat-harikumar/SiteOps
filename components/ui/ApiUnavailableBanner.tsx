@@ -1,24 +1,15 @@
-import { WifiOff } from 'lucide-react';
+import { WifiOff } from "lucide-react";
 
-// Single source of truth for the API/endpoint-unavailable banner. Dark theme
-// to match the app shell; props remain optional so callers can pass either
-// an explicit message or just an endpoint/method pair.
-export function ApiUnavailableBanner({
-  endpoint,
-  method,
-  message,
-}: {
-  endpoint?: string;
-  method?: string;
-  message?: string;
-}) {
-  const text =
-    message ??
-    `Service connection unstable${endpoint ? ` — ${method?.toUpperCase() ?? 'GET'} ${endpoint}` : ''}. Offline updates will sync upon reconnection.`;
+/** Something the server does not answer right now. `endpoint` and `method` are for whoever reads the page source, not the person. */
+export function ApiUnavailableBanner({ endpoint, method, message }: { endpoint?: string; method?: string; message?: string }) {
   return (
-    <div className="bg-amber-500/10 border border-amber-500/20 py-3 px-4 flex items-center justify-center gap-2 rounded-xl">
-      <WifiOff className="w-4 h-4 text-amber-400 shrink-0" />
-      <span className="text-xs font-semibold text-amber-400">{text}</span>
+    <div
+      role="status"
+      data-endpoint={endpoint && `${method ?? "GET"} ${endpoint}`}
+      className="flex items-center gap-3 rounded-card bg-warning-soft px-4 py-3 text-sm font-medium text-warning"
+    >
+      <WifiOff className="size-5 shrink-0" strokeWidth={1.7} aria-hidden />
+      {message ?? "This part of SiteOps can't be reached right now. Try again in a minute."}
     </div>
   );
 }

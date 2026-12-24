@@ -2,7 +2,6 @@
 
 import { defaultCache } from "@serwist/next/worker";
 import {
-  BackgroundSyncQueue,
   ExpirationPlugin,
   NetworkFirst,
   NetworkOnly,
@@ -15,15 +14,26 @@ import {
 
 import { NAVIGATION_DEADLINE_MS, withDeadline } from "../lib/pwa/deadline";
 import {
-  classifyReplayStatus,
-  describeRejectedWrite,
-} from "../lib/pwa/replayOutcome";
+  isKeepable,
+  OUTBOX_COUNT,
+  OUTBOX_DISMISS,
+  OUTBOX_SEND,
+  OUTBOX_STATE,
+  QUEUED_REPLY,
+  SAVE_DEADLINE_MS,
+  sendOutbox,
+  type KeptWrite,
+  type OutboxState,
+} from "../lib/pwa/outbox";
+import { outboxStore } from "../lib/pwa/outboxStore";
+import { IDEMPOTENCY_HEADER } from "../lib/http/idempotencyKey";
 import { isLiveToolPath } from "../lib/pwa/toolRequests";
 import {
   ANONYMOUS_USER,
   API_CACHE,
   PAGE_CACHE,
-  USER_DATA_CACHES,
+  RETIRED_PAGE_CACHE,
+  clearUserData,
 } from "../lib/pwa/userCaches";
 
 declare global {
@@ -96,84 +106,86 @@ async function applyUserSwitch(nextUserId: string) {
   const stored = await cache.match(USER_META_KEY);
   const previous = stored ? await stored.text() : null; // null: unknown owner
   if (previous === nextUserId) return;
-  await Promise.all(USER_DATA_CACHES.map((name) => caches.delete(name)));
+  await clearUserData();
   await cache.put(USER_META_KEY, new Response(nextUserId));
 }
 
-// PWA4 — offline write outbox. Field workers on bad signal expect a log or
-// transfer submitted offline to send once they reconnect. Failed POSTs to the
-// entry/transfer endpoints are queued and replayed on the next `sync` event (or
-// SW startup as a fallback). Clients are notified so the UI can reflect the
-// pending → synced transition.
-async function notifyClients(message: Record<string, unknown>) {
+// Entries and transfers saved without signal. The rules are in lib/pwa/outbox.ts.
+const SYNC_TAG = "siteops-outbox";
+
+async function outboxState(sent = 0): Promise<OutboxState> {
+  const [userId, writes, notices] = await Promise.all([getUserId(), outboxStore.writes(), outboxStore.notices()]);
+  const mine = (item: { userId: string }) => item.userId === userId;
+  return {
+    type: OUTBOX_STATE,
+    waiting: writes.filter(mine).length,
+    sent,
+    notices: notices.filter(mine).map(({ id, message }) => ({ id, message })),
+  };
+}
+
+async function tellPages(sent = 0) {
+  const state = await outboxState(sent);
   const clients = await self.clients.matchAll({ includeUncontrolled: true });
-  clients.forEach((client) => client.postMessage(message));
+  clients.forEach((client) => client.postMessage(state));
 }
 
-// Reads what the server said and what we sent, for the "not saved" message.
-// Both reads are best-effort: the message must still go out if either fails.
-async function rejectionNotice(request: Request, response: Response) {
-  const [body, reply] = await Promise.all([
-    request
-      .clone()
-      .json()
-      .catch(() => null),
-    response.json().catch(() => null),
-  ]);
-  const serverMessage =
-    typeof reply?.error?.message === "string" ? reply.error.message : null;
-  return describeRejectedWrite({
-    pathname: new URL(request.url).pathname,
-    body,
-    serverMessage,
+// Asked of the server each time: this worker's own memory can lag a sign-in,
+// and an entry must only ever be sent as the person who made it.
+async function whoIsSignedIn(): Promise<string | null> {
+  try {
+    const response = await fetch("/api/users/me", { cache: "no-store", signal: AbortSignal.timeout(10_000) });
+    if (!response.ok) return null;
+    const id = (await response.json())?.data?.user?.id;
+    return typeof id === "string" ? id : null;
+  } catch {
+    return null;
+  }
+}
+
+async function postKept(write: KeptWrite) {
+  const response = await fetch(write.path, {
+    method: "POST",
+    headers: { "content-type": "application/json", [IDEMPOTENCY_HEADER]: write.id },
+    body: write.body,
+    signal: AbortSignal.timeout(SAVE_DEADLINE_MS),
   });
+  const reply = await response.json().catch(() => null);
+  const message = reply?.error?.message;
+  return { status: response.status, message: typeof message === "string" ? message : null };
 }
 
-const writeSyncQueue = new BackgroundSyncQueue("siteops-write-sync", {
-  maxRetentionTime: 24 * 60, // retry for up to 24h, then drop
-  onSync: async ({ queue }) => {
-    let rejected = 0;
-    let entry: Awaited<ReturnType<typeof queue.shiftRequest>>;
-    while ((entry = await queue.shiftRequest())) {
-      let response: Response;
-      try {
-        response = await fetch(entry.request.clone());
-      } catch (error) {
-        // Put it back at the front and rethrow so the browser retries later.
-        await queue.unshiftRequest(entry);
-        throw error;
-      }
+// One run at a time: opening the app, the "online" event and the browser's own
+// sync can all ask at once.
+let sending: Promise<void> | null = null;
+function sendKept(): Promise<void> {
+  sending ??= sendOutbox({ store: outboxStore, whoIsSignedIn, send: postKept })
+    .then(tellPages)
+    .finally(() => {
+      sending = null;
+    });
+  return sending;
+}
 
-      const outcome = classifyReplayStatus(response.status);
-      if (outcome === "retry") {
-        // Server down, rate limited or signed out: the entry may still save later.
-        await queue.unshiftRequest(entry);
-        throw new Error(
-          `Replay of ${entry.request.url} returned ${response.status}`,
-        );
-      }
-      if (outcome === "rejected") {
-        // The server read it and refused it (stale Work Stage, archived site…).
-        // Retrying can never work, so drop it from the queue — but tell the user,
-        // never report it as synced.
-        rejected += 1;
-        await notifyClients({
-          type: "BG_SYNC_REJECTED",
-          url: entry.request.url,
-          message: await rejectionNotice(entry.request, response),
-        });
-        continue;
-      }
-      await notifyClients({ type: "BG_SYNC_REPLAYED", url: entry.request.url });
-    }
-    if (rejected === 0) await notifyClients({ type: "BG_SYNC_DRAINED" });
-  },
-});
-
-const isQueueableWrite = (url: URL, method: string) =>
-  method === "POST" &&
-  (url.pathname.startsWith("/api/entries") ||
-    url.pathname === "/api/transfers");
+// Saves go to the server. One that cannot get there is kept on the phone, and
+// the page is told so, if it can be sent later without doubling (it has a key)
+// and we know whose it is. Otherwise the page shows its usual error.
+async function saveOrKeep({ request }: { request: Request }): Promise<Response> {
+  const copy = request.clone();
+  try {
+    return await fetch(request, { signal: AbortSignal.timeout(SAVE_DEADLINE_MS) });
+  } catch (error) {
+    const id = copy.headers.get(IDEMPOTENCY_HEADER);
+    const userId = await getUserId();
+    if (!id || userId === ANONYMOUS_USER) throw error;
+    await outboxStore.keep({ id, userId, path: new URL(copy.url).pathname, body: await copy.text(), savedAt: Date.now() });
+    // Not on every browser; SyncStatus covers the rest.
+    const { sync } = self.registration as ServiceWorkerRegistration & { sync?: { register(tag: string): Promise<void> } };
+    await sync?.register(SYNC_TAG).catch(() => {});
+    await tellPages();
+    return Response.json(QUEUED_REPLY, { status: 202 });
+  }
+}
 
 const userScopedCachePlugin = {
   cacheKeyWillBeUsed: async ({ request }: { request: Request }) => {
@@ -194,20 +206,10 @@ const serwist = new Serwist({
       handler: new NetworkOnly(),
     },
     {
-      // PWA4 — entry/transfer writes go network-first; on failure (offline) they
-      // are queued for background sync and replayed later instead of being lost.
-      matcher: ({ request, sameOrigin, url }) =>
-        sameOrigin && isQueueableWrite(url, request.method),
-      handler: new NetworkOnly({
-        plugins: [
-          {
-            fetchDidFail: async ({ request }) => {
-              await writeSyncQueue.pushRequest({ request });
-              await notifyClients({ type: "BG_SYNC_QUEUED", url: request.url });
-            },
-          },
-        ],
-      }),
+      // `method` is needed: without it a rule only ever sees GET requests.
+      method: "POST",
+      matcher: ({ request, sameOrigin, url }) => sameOrigin && isKeepable(request.method, url.pathname),
+      handler: saveOrKeep,
     },
     {
       // Cache GET /api/* responses, excluding admin and live data — those must
@@ -289,11 +291,24 @@ const serwist = new Serwist({
   },
 });
 
+// Pages kept by the version before a redesign link to styles that are gone, and
+// would open bare. A worker updates only while online, so the next visits
+// refill the new cache. Queued writes live elsewhere and are not touched.
+async function retireOldPages() {
+  if (!(await caches.has(RETIRED_PAGE_CACHE))) return;
+  await Promise.all(
+    [RETIRED_PAGE_CACHE, "pages", "pages-rsc", "pages-rsc-prefetch"].map((name) =>
+      caches.delete(name),
+    ),
+  );
+}
+
 // Retire inventory persisted by older workers. The live rule also covers RSC
 // page requests, so an old stock/permission response cannot become a fallback.
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
+      await retireOldPages();
       for (const name of [API_CACHE, PAGE_CACHE]) {
         const cache = await caches.open(name);
         const keys = await cache.keys();
@@ -307,13 +322,36 @@ self.addEventListener("activate", (event) => {
   );
 });
 
-self.addEventListener("message", (event) => {
-  const data = event.data as
-    | { type?: string; userId?: string | null }
-    | undefined;
-  if (!data || data.type !== "AUTH_CHANGED") return;
+type PageMessage = { type?: string; userId?: string | null; id?: string };
 
-  event.waitUntil(switchUser(data.userId ?? ANONYMOUS_USER));
+self.addEventListener("message", (event) => {
+  const data = event.data as PageMessage | undefined;
+  switch (data?.type) {
+    case "AUTH_CHANGED":
+      // Someone coming back to this phone may have entries waiting on it.
+      event.waitUntil(switchUser(data.userId ?? ANONYMOUS_USER).then(() => (data.userId ? sendKept() : tellPages())));
+      break;
+    case OUTBOX_SEND:
+      event.waitUntil(sendKept());
+      break;
+    case OUTBOX_COUNT:
+      event.waitUntil(outboxState().then((state) => event.ports[0]?.postMessage(state)));
+      break;
+    case OUTBOX_DISMISS:
+      if (data.id) event.waitUntil(outboxStore.dropNotice(data.id));
+      break;
+  }
+});
+
+self.addEventListener("sync", (event) => {
+  const { tag } = event as ExtendableEvent & { tag: string };
+  if (tag !== SYNC_TAG) return;
+  (event as ExtendableEvent).waitUntil(
+    sendKept().then(async () => {
+      // Failing asks the browser to try again later.
+      if ((await outboxState()).waiting > 0) throw new Error("Entries are still waiting");
+    }),
+  );
 });
 
 // PWA6 — show pushes sent by lib/push/webPush.ts and route clicks to the link.

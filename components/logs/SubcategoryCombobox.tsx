@@ -1,13 +1,13 @@
 "use client";
 
-import { Trash2 } from 'lucide-react';
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { confirmDialog } from "@/lib/ui/confirm";
 import { notifyError } from "@/lib/ui/toast";
 
 import { CatalogAddModal, type CatalogCreateResult } from "@/components/catalog/CatalogAddModal";
+import { Field } from "@/components/ui/Field";
 import { requestJson } from "@/lib/http/client";
+import { useApiResult } from "@/lib/http/useApiQuery";
 import { Select } from "@/components/ui/Select";
 
 export type SubcategoryOption = {
@@ -34,69 +34,41 @@ type SubcategoryCreateResponse = SubcategoryOption & {
 };
 
 type Props = {
+  id: string;
   label: string;
   parentCategoryId: string;
   value: SubcategoryOption | null;
   onChange: (value: SubcategoryOption | null) => void;
   required?: boolean;
-  role: "Admin" | "Supervisor";
   siteId?: string;
-  // Contextual noun for the add CTA ("Work Type" -> "Add Work Type").
+  // Contextual noun for the add CTA ("Work type" -> "Add a new work type").
   // Defaults to the field label.
   noun?: string;
+  error?: string | null;
 };
 
-export function SubcategoryCombobox({
-  label, parentCategoryId, value, onChange, required, role, siteId, noun,
-}: Props) {
-  const [catalog, setCatalog] = useState<SubcategoryOption[]>([]);
-  const [loadingCatalog, setLoadingCatalog] = useState(false);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
-  const selectedCatalogValue = value
-    ? catalog.find((item) => item.subcategoryId === value.subcategoryId || item.name === value.name) ?? value
+const ADD = "add"; // Not an id, so it can never be mistaken for a choice.
+
+export function SubcategoryCombobox({ id, label, parentCategoryId, value, onChange, required, siteId, noun, error }: Props) {
+  const [adding, setAdding] = useState(false);
+  // Shared cache: a list seen once opens at once the next time.
+  const { data: result, isLoading, mutate } = useApiResult<SubcategoryListResponse>(
+    parentCategoryId ? `/api/forms/categories/${parentCategoryId}` : null,
+  );
+  useEffect(() => {
+    if (result && !result.ok) notifyError(result);
+  }, [result]);
+
+  const listed: SubcategoryOption[] = result?.ok
+    ? (result.data.subcategories ?? []).map(({ subcategoryId, name }) => ({ subcategoryId, name, categoryId: parentCategoryId }))
+    : [];
+  // A saved entry may carry a type since renamed or removed; keep it pickable.
+  const selected = value
+    ? (listed.find((item) => item.subcategoryId === value.subcategoryId || item.name === value.name) ?? value)
     : null;
-  // Contextual noun for user-facing copy ("Work Type", "Material Type", …).
+  const options = selected && !listed.includes(selected) ? [selected, ...listed] : listed;
+  // Contextual noun for user-facing copy ("Work type", "Material type", …).
   const itemNoun = noun ?? label;
-  const itemNounLower = itemNoun.toLowerCase();
-
-  function mergeCurrentValue(options: SubcategoryOption[]) {
-    if (!value) return options;
-    return options.some((item) => item.subcategoryId === value.subcategoryId || item.name === value.name)
-      ? options
-      : [value, ...options];
-  }
-
-  useEffect(() => {
-    if (!parentCategoryId) {
-      setCatalog([]);
-      return;
-    }
-    const controller = new AbortController();
-    setLoadingCatalog(true);
-    void (async () => {
-      const res = await requestJson<SubcategoryListResponse>(
-        `/api/forms/categories/${parentCategoryId}`,
-        { signal: controller.signal },
-      );
-      if (controller.signal.aborted) return;
-      setLoadingCatalog(false);
-      if (!res.ok) {
-        if (res.message !== "Request aborted") notifyError(res);
-        return;
-      }
-      const nextCatalog = (res.data.subcategories ?? []).map((item) => ({
-        subcategoryId: item.subcategoryId,
-        name: item.name,
-        categoryId: parentCategoryId,
-      }));
-      setCatalog(mergeCurrentValue(nextCatalog));
-    })();
-    return () => controller.abort();
-  }, [parentCategoryId, value]);
-
-  useEffect(() => {
-    setCatalog((current) => mergeCurrentValue(current));
-  }, [value]);
 
   async function checkSimilarity(name: string) {
     if (!parentCategoryId) return null;
@@ -142,7 +114,7 @@ export function SubcategoryCombobox({
       name: res.data.name,
       categoryId: parentCategoryId,
     };
-    setCatalog((prev) => prev.find((item) => item.subcategoryId === created.subcategoryId) ? prev : [created, ...prev]);
+    void mutate();
     if (res.data.flaggedForReview) {
       toast.success(`Created "${res.data.name}" and flagged for admin review`);
     } else {
@@ -152,79 +124,32 @@ export function SubcategoryCombobox({
     return { status: "created" };
   }
 
-  async function handleDelete(option: SubcategoryOption) {
-    if (role !== "Admin") return;
-    const confirmed = await confirmDialog({
-      title: `Delete ${itemNoun}`,
-      message: `Are you sure you want to delete ${itemNounLower} "${option.name}"?`,
-      confirmLabel: "Delete",
-      tone: "danger",
-    });
-    if (!confirmed) return;
-
-    const prevCatalog = catalog;
-    setCatalog((p) => p.filter((item) => item.subcategoryId !== option.subcategoryId));
-    if (value?.subcategoryId === option.subcategoryId) onChange(null);
-    setDeletingId(option.subcategoryId);
-
-    const res = await requestJson<null>(`/api/forms/subcategories/${option.subcategoryId}`, {
-      method: "DELETE",
-    });
-    setDeletingId(null);
-    if (!res.ok) {
-      setCatalog(prevCatalog);
-      notifyError(res);
-      return;
-    }
-    toast.success(`Deleted "${option.name}"`);
-  }
-
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-center justify-between">
-        <label className="text-xs font-semibold text-slate-400">
-          {label}
-          {required && " *"}
-        </label>
-        <CatalogAddModal
-          noun={itemNoun}
-          disabled={!parentCategoryId}
-          withRemark
-          onCheckSimilarity={checkSimilarity}
-          onCreate={createSubcategory}
-        />
-      </div>
-
-      <div className="flex items-center gap-2">
-        <Select
-          value={selectedCatalogValue?.subcategoryId ?? ""}
-          onChange={(next) => {
-            const found = catalog.find((s) => s.subcategoryId === next) ?? null;
-            onChange(found);
-          }}
-          required={required}
-          disabled={loadingCatalog}
-          label={label}
-          aria-label={label}
-          className="min-w-0 flex-1"
-          options={[
-            { value: "", label: loadingCatalog ? "Loading…" : catalog.length === 0 ? `No ${itemNounLower} yet` : "Select…" },
-            ...catalog.map((s) => ({ value: s.subcategoryId, label: s.name })),
-          ]}
-        />
-
-        {role === "Admin" && selectedCatalogValue && (
-          <button
-            type="button"
-            onClick={() => void handleDelete(selectedCatalogValue)}
-            disabled={deletingId === selectedCatalogValue.subcategoryId}
-            aria-label={`Delete ${itemNounLower}`}
-            className="shrink-0 flex items-center justify-center w-10 h-10 rounded-xl border border-red-500/20 bg-red-500/10 text-red-400 hover:bg-red-500/20 transition disabled:opacity-40"
-          >
-            <Trash2 className="w-[18px] h-[18px]" />
-          </button>
-        )}
-      </div>
-    </div>
+    <Field id={id} label={label} error={error}>
+      <Select
+        id={id}
+        value={selected?.subcategoryId ?? ""}
+        onChange={(next) => {
+          if (next === ADD) setAdding(true);
+          else onChange(options.find((item) => item.subcategoryId === next) ?? null);
+        }}
+        required={required}
+        disabled={!parentCategoryId || (isLoading && !result)}
+        label={label}
+        options={[
+          { value: "", label: isLoading && !result ? "Loading…" : required ? "Choose one" : "None" },
+          ...options.map((item) => ({ value: item.subcategoryId, label: item.name })),
+          { value: ADD, label: `+ Add a new ${itemNoun.toLowerCase()}` },
+        ]}
+      />
+      <CatalogAddModal
+        open={adding}
+        onClose={() => setAdding(false)}
+        noun={itemNoun}
+        withRemark
+        onCheckSimilarity={checkSimilarity}
+        onCreate={createSubcategory}
+      />
+    </Field>
   );
 }

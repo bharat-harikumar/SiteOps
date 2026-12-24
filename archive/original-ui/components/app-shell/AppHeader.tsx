@@ -1,0 +1,164 @@
+'use client';
+
+import { Bell, ChevronLeft, Search, User } from 'lucide-react';
+import { usePathname, useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
+
+import type { Role } from '@/lib/auth/roles';
+import { useApiQuery } from '@/lib/http/useApiQuery';
+import { UNREAD_BADGE_KEY } from '@/lib/http/notificationsKeys';
+import { GlobalSearchOverlay } from '@/components/search/GlobalSearchOverlay';
+import { logicalParent } from '@/lib/nav/logicalParent';
+import { parentIsBehind, readStack } from '@/lib/nav/navStack';
+import { useNavStack } from '@/lib/nav/useNavStack';
+
+type Props = {
+  // Use the canonical Role type rather than a duplicated literal union. The
+  // branches below are label-only (display copy), not access gates — anything
+  // access-relevant must go through can() (lib/auth/capabilities).
+  role: Role;
+  // Signed-in account, shown next to the avatar on wider screens.
+  email?: string;
+  // Server-seeded unread count so the badge renders instantly on first paint
+  // (no cold client fetch); SWR revalidates in the background.
+  initialUnread?: number;
+};
+
+type UnreadResponse = { total: number };
+
+export function AppHeader({ role, email = '', initialUnread = 0 }: Props) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const isDashboard = pathname === '/app/dashboard';
+  const onProfile = pathname === '/app/profile';
+
+  // Records the route stack the chevron reads below.
+  useNavStack(pathname);
+
+  // Unread badge via the shared SWR cache. `fallbackData` renders the
+  // server-seeded count immediately; SWR revalidates on mount/focus and after a
+  // mark-as-read (the notifications page mutates UNREAD_BADGE_KEY directly), so
+  // no per-navigation forced revalidation is needed.
+  const { data } = useApiQuery<UnreadResponse>(UNREAD_BADGE_KEY, {
+    fallbackData: { total: initialUnread },
+  });
+  const unread = data ? Number(data.total ?? 0) : 0;
+
+  // Global remarks search overlay.
+  const [searchOpen, setSearchOpen] = useState(false);
+
+  // Cmd/Ctrl-K toggles the overlay (desktop convenience).
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSearchOpen((v) => !v);
+      }
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  // Close the overlay whenever the route changes (e.g. after a deep-link).
+  useEffect(() => {
+    setSearchOpen(false);
+  }, [pathname]);
+
+  return (
+    <header className="glass-header safe-area-top fixed top-0 left-0 right-0 z-50 border-b border-white/5 bg-background">
+      <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          {!isDashboard ? (
+            <button
+              onClick={() => {
+                // The chevron means "up one level", not "back". Its destination
+                // is always the route's logical parent, so the arrow reads the
+                // same on every screen no matter how the user arrived — and it
+                // can never walk out of the app the way honouring raw history
+                // could (a tab that had visited another site first reports
+                // history.length > 1 even on a deep-linked arrival).
+                //
+                // Going up is still done with back() when the entry behind us
+                // really is that parent, because only back() restores the
+                // parent list's scroll position. Same destination either way.
+                const parent = logicalParent(pathname);
+                if (typeof window !== 'undefined' && parentIsBehind(readStack(window.sessionStorage), parent)) {
+                  router.back();
+                } else {
+                  router.push(parent);
+                }
+              }}
+              className="p-3 -ml-3 rounded-xl hover:bg-white/5 transition-colors"
+              aria-label="Go back"
+            >
+              <ChevronLeft className="w-5 h-5 text-slate-400" />
+            </button>
+          ) : (
+            <div className="w-8 h-8 bg-blue-500 rounded-lg flex items-center justify-center text-slate-950 font-semibold shrink-0">
+              S
+            </div>
+          )}
+          <div className="flex flex-col">
+            <span className="text-xl font-semibold tracking-tight text-white leading-none">
+              SiteOps
+            </span>
+            <span className="mt-1.5 text-xs font-medium text-slate-400 leading-none">
+              {role === 'Admin' ? 'Admin' : 'Supervisor'}
+            </span>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setSearchOpen(true)}
+            className="p-3 text-slate-400 hover:text-blue-400 transition-colors"
+            aria-label="Search remarks"
+          >
+            <Search className="w-5 h-5" />
+          </button>
+
+          <button
+            onClick={() => router.push('/app/notifications')}
+            className="p-3 text-slate-400 hover:text-blue-400 transition-colors relative"
+            // The count lives in the button's own name: an aria-label on a
+            // child span is ignored once the button has one.
+            aria-label={unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'}
+          >
+            <Bell className="w-5 h-5" />
+            {unread > 0 ? (
+              <span
+                aria-hidden
+                className="absolute top-1 right-0.5 min-w-5 h-5 px-1 grid place-items-center bg-blue-600 text-white text-xs font-semibold leading-none tabular-nums rounded-full border-2 border-slate-950"
+              >
+                {unread > 99 ? '99+' : unread}
+              </span>
+            ) : null}
+          </button>
+
+          <div className="h-8 w-px bg-white/5 mx-2 hidden sm:block"></div>
+
+          <button
+            onClick={() => router.push('/app/profile')}
+            className="flex items-center gap-3 pl-2 group"
+            aria-label="Profile"
+            aria-current={onProfile ? 'page' : undefined}
+          >
+            <div className="text-right hidden sm:block">
+              <p className="max-w-[14rem] truncate text-xs font-semibold text-white leading-none">{email || 'Signed in'}</p>
+              <p className="text-xs text-slate-400 mt-1">{role}</p>
+            </div>
+            <div
+              className={`w-9 h-9 bg-white/5 rounded-full border flex items-center justify-center group-hover:border-blue-500 transition-colors overflow-hidden ${
+                onProfile ? 'border-blue-500' : 'border-white/5'
+              }`}
+            >
+              <User className={`w-5 h-5 ${onProfile ? 'text-blue-400' : 'text-slate-400'}`} />
+            </div>
+          </button>
+        </div>
+      </div>
+
+      <GlobalSearchOverlay open={searchOpen} onClose={() => setSearchOpen(false)} />
+    </header>
+  );
+}

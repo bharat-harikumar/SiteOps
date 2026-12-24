@@ -1,5 +1,4 @@
 import { SPEND_TYPES, compareNewestFirst, type CombinedRow, type SpendType } from "./entryFormat";
-import type { EntryType } from "@/lib/db/queries/entries";
 
 export type AllOperationsSort = "newest" | "oldest" | "highest_spend" | "lowest_spend";
 
@@ -101,23 +100,6 @@ export function buildApplyFiltersUrl(
   const qs = params.toString();
   const base = `/app/sites/${siteId}/operations/all`;
   return qs ? `${base}?${qs}` : base;
-}
-
-type TypeSummary = { totalCount: number; totalSpend: number | null };
-
-// Combined all-time total/count for the "All Operations" entry-point card:
-// sums only the 4 spend types (incident carries no cost and is excluded),
-// mirroring §5.4. No API call needed — initialSummary already has this data.
-export function sumSpendTypeSummary(
-  summary: Record<EntryType, TypeSummary>,
-): { totalCount: number; totalSpend: number } {
-  return SPEND_TYPES.reduce(
-    (acc, type) => ({
-      totalCount: acc.totalCount + summary[type].totalCount,
-      totalSpend: acc.totalSpend + (summary[type].totalSpend ?? 0),
-    }),
-    { totalCount: 0, totalSpend: 0 },
-  );
 }
 
 // --- Load more past the per-type cap (F15) ----------------------------------

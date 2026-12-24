@@ -13,7 +13,7 @@ describe("Reporting from card", () => {
   test("is one shared component", () => {
     expect(existsSync(path.join(repoRoot, CARD))).toBe(true);
     const card = read(CARD);
-    expect(card).toContain("Reporting From");
+    expect(card).toContain("Reporting from");
     expect(card).toContain("No site selected");
     // Site names stay visible: the client only hides amounts.
     expect(card).not.toContain("data-private");
@@ -50,6 +50,6 @@ describe("site sub-pages name their site", () => {
 describe("transfer remarks", () => {
   test("is a multi-line box", () => {
     const form = read("components/transfers/TransferForm.tsx");
-    expect(form).toMatch(/<textarea[^>]*id="transfer-remarks"/s);
+    expect(form).toMatch(/<TextArea[^>]*id="transfer-remarks"/s);
   });
 });

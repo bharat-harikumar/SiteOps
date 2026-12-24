@@ -8,7 +8,6 @@ import {
   mergeLoadedRows,
   deriveOperationsView,
   parseTypesParam,
-  sumSpendTypeSummary,
 } from "./allOperationsView";
 import type { CombinedRow } from "./entryFormat";
 
@@ -120,30 +119,6 @@ describe("buildApplyFiltersUrl", () => {
   it("includes the types param only for a strict subset", () => {
     const url = buildApplyFiltersUrl(siteId, { from: "", to: "", sort: "" }, new Set(["labour", "expense"]));
     expect(url).toBe(`/app/sites/${siteId}/operations/all?types=labour%2Cexpense`);
-  });
-});
-
-describe("sumSpendTypeSummary", () => {
-  const summary = {
-    labour: { todayCount: 1, todaySpend: 100, totalCount: 10, totalSpend: 5000 },
-    material: { todayCount: 0, todaySpend: null, totalCount: 4, totalSpend: 800 },
-    machinery: { todayCount: 2, todaySpend: 300, totalCount: 3, totalSpend: 900 },
-    expense: { todayCount: 1, todaySpend: 40, totalCount: 6, totalSpend: 240 },
-    incident: { todayCount: 5, todaySpend: null, totalCount: 20, totalSpend: null },
-  };
-
-  it("sums totalCount and totalSpend across only the 4 spend types", () => {
-    expect(sumSpendTypeSummary(summary)).toEqual({ totalCount: 23, totalSpend: 6940 });
-  });
-
-  it("excludes the incident totalCount from the sum", () => {
-    const { totalCount } = sumSpendTypeSummary(summary);
-    expect(totalCount).not.toBe(43); // would be 43 if incident's 20 were included
-  });
-
-  it("treats a null totalSpend on a spend type as zero", () => {
-    const withNull = { ...summary, material: { ...summary.material, totalSpend: null } };
-    expect(sumSpendTypeSummary(withNull).totalSpend).toBe(6140);
   });
 });
 

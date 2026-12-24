@@ -28,11 +28,9 @@ const nextConfig: NextConfig = {
       },
     ];
   },
-  images: {
-    formats: ["image/avif", "image/webp"],
-    deviceSizes: [390, 768, 1024, 1280],
-    minimumCacheTTL: 86400,
-  },
+  // The app shows no pictures through next/image, so the public resizing service
+  // at /_next/image stays off: it has had holes that let strangers run code.
+  images: { unoptimized: true },
 };
 
 const withPWA = withSerwist({

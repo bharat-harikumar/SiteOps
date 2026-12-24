@@ -1,10 +1,12 @@
-import { PageStack } from "@/components/ui/page-primitives";
+import { PageLoading } from "@/components/ui/PageLoading";
 
 export default function Loading() {
   return (
-    <PageStack>
-      <section className="h-24 animate-pulse rounded-2xl bg-surface-container-low" />
-      <section className="h-64 animate-pulse rounded-2xl bg-surface-container-low" />
-    </PageStack>
+    <PageLoading
+      label="Loading the form"
+      title="Edit entry"
+      main={["h-46", "h-56"]}
+      aside={["h-32", "h-32"]}
+    />
   );
 }

@@ -1,193 +1,140 @@
-'use client';
+"use client";
 
-import React, { useState } from 'react';
-import { motion } from 'motion/react';
-import { Lock, KeyRound, Loader2 } from 'lucide-react';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { toast } from 'sonner';
+import { KeyRound, Lock } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useState, type FormEvent } from "react";
 
-import { getSupabaseBrowserClient } from '@/lib/auth/browserClient';
-import { requestJson } from '@/lib/http/client';
-import { notifyError, toastSuccess } from '@/lib/ui/toast';
+import { Button } from "@/components/ui/Button";
+import { ButtonLink } from "@/components/ui/ButtonLink";
+import { Card } from "@/components/ui/Surface";
+import { getSupabaseBrowserClient } from "@/lib/auth/browserClient";
+import { requestJson } from "@/lib/http/client";
+import { confirmSignOut } from "@/lib/pwa/confirmSignOut";
+import { toastSuccess } from "@/lib/ui/toast";
+import { friendlyErrorMessage } from "@/lib/ui/toastMessages";
 
-import { changePasswordCopy, validateChangePassword } from './changePasswordForm';
+import { AuthFrame } from "../AuthFrame";
+import { IconField } from "../IconField";
+import { changePasswordCopy, validateChangePassword } from "./changePasswordForm";
 
 export function ChangePasswordPageClient({ forced }: { forced: boolean }) {
   const copy = changePasswordCopy(forced);
-  const [currentPassword, setCurrentPassword] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
+  const [current, setCurrent] = useState("");
+  const [next, setNext] = useState("");
+  const [confirm, setConfirm] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const router = useRouter();
   const supabase = getSupabaseBrowserClient();
 
-  const handleSignOut = async () => {
-    await supabase.auth.signOut();
-    router.replace('/auth/sign-in');
+  function toSignIn() {
+    router.replace("/auth/sign-in");
     router.refresh();
-  };
+  }
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const problem = validateChangePassword({
-      current: currentPassword,
-      next: password,
-      confirm: confirmPassword,
-    });
-    if (problem) {
-      toast.error(problem);
-      return;
-    }
+  async function signOut() {
+    if (!(await confirmSignOut())) return;
+    await supabase.auth.signOut();
+    toSignIn();
+  }
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    const problem = validateChangePassword({ current, next, confirm });
+    setError(problem);
+    if (problem) return;
 
     setIsLoading(true);
     try {
-      const res = await requestJson<{ success: boolean }>('/api/auth/change-password', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ currentPassword, newPassword: password }),
+      const res = await requestJson<{ success: boolean }>("/api/auth/change-password", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ currentPassword: current, newPassword: next }),
       });
       if (!res.ok) {
-        notifyError(res);
+        setError(friendlyErrorMessage(res.code, res.message));
         return;
       }
-
       // The server revoked every session (including this one) on success, so the
       // old token is dead. Sign out locally and re-authenticate with the new
       // password — this also mints a fresh claim with must_change_password=false.
       await supabase.auth.signOut();
-      toastSuccess('Password updated — please sign in');
-      router.replace('/auth/sign-in');
-      router.refresh();
+      toastSuccess("Password changed. Sign in with the new one.");
+      toSignIn();
     } catch {
-      toast.error('Could not update password');
+      setError("Could not change the password. Try again.");
     } finally {
       setIsLoading(false);
     }
-  };
+  }
+
+  const box = { type: "password", required: true, placeholder: "••••••••" } as const;
 
   return (
-    <div className="min-h-dvh bg-background flex flex-col justify-center py-12 sm:px-6 lg:px-8 px-4">
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-        className="sm:mx-auto sm:w-full sm:max-w-md"
-      >
-        <div className="text-center">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-primary-container border border-outline mb-6">
-            <KeyRound className="w-8 h-8 text-primary" />
-          </div>
-          <h1 className="text-3xl font-semibold tracking-tight text-on-surface">{copy.heading}</h1>
-          <p className="mt-2 text-sm text-on-surface-variant font-medium">{copy.intro}</p>
-          <p className="mt-1 text-xs text-on-surface-variant">
-            You&apos;ll be signed out on all devices and need to sign in again with your new password.
-          </p>
-        </div>
-      </motion.div>
-
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, delay: 0.1 }}
-        className="mt-8 sm:mx-auto sm:w-full sm:max-w-md"
-      >
-        <div className="card-standard py-8 px-6 sm:px-10">
-          <form className="space-y-6" onSubmit={handleSubmit}>
-            <div>
-              <label htmlFor="currentPassword" className="block text-xs font-semibold text-on-surface-variant mb-2">
-                {copy.currentLabel}
-              </label>
-              <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-on-surface-variant" />
-                <input
-                  id="currentPassword"
-                  name="currentPassword"
-                  type="password"
-                  autoComplete="current-password"
-                  required
-                  value={currentPassword}
-                  onChange={(e) => setCurrentPassword(e.target.value)}
-                  className="input-standard pl-11"
-                  placeholder="••••••••"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label htmlFor="password" className="block text-xs font-semibold text-on-surface-variant mb-2">
-                New password
-              </label>
-              <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-on-surface-variant" />
-                <input
-                  id="password"
-                  name="password"
-                  type="password"
-                  autoComplete="new-password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="input-standard pl-11"
-                  placeholder="••••••••"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label htmlFor="confirmPassword" className="block text-xs font-semibold text-on-surface-variant mb-2">
-                Confirm password
-              </label>
-              <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-on-surface-variant" />
-                <input
-                  id="confirmPassword"
-                  name="confirmPassword"
-                  type="password"
-                  autoComplete="new-password"
-                  required
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="input-standard pl-11"
-                  placeholder="••••••••"
-                />
-              </div>
-            </div>
-
-            <button type="submit" disabled={isLoading} className="w-full btn-primary py-3.5 text-xs">
-              {isLoading ? (
-                <><Loader2 className="w-5 h-5 animate-spin" />Updating...</>
-              ) : (
-                <><KeyRound className="w-5 h-5 mr-2" />Update Password</>
-              )}
-            </button>
-          </form>
-
-          {copy.canCancel ? (
-            <div className="mt-4 text-center">
-              <Link
-                href="/app/profile"
-                className="text-xs font-semibold text-primary hover:text-primary/80 transition-colors"
-              >
-                Cancel
-              </Link>
-            </div>
-          ) : null}
-
-          <div className="mt-6">
-            <p className="text-center text-xs text-on-surface-variant">
-              Not you?{' '}
-              <button
-                type="button"
-                onClick={handleSignOut}
-                className="font-semibold text-primary hover:text-primary/80 transition-colors"
-              >
-                Sign out
-              </button>
+    <AuthFrame
+      title={copy.heading}
+      intro={
+        <>
+          <p>{copy.intro}</p>
+          <p className="mt-2 text-sm">You are signed out on every device and sign in again with the new password.</p>
+        </>
+      }
+    >
+      <Card>
+        <form className="grid gap-4.5 lg:p-4" onSubmit={handleSubmit}>
+          <IconField
+            {...box}
+            id="currentPassword"
+            name="currentPassword"
+            label={copy.currentLabel}
+            icon={Lock}
+            autoComplete="current-password"
+            enterKeyHint="next"
+            value={current}
+            onChange={(event) => setCurrent(event.target.value)}
+          />
+          <IconField
+            {...box}
+            id="password"
+            name="password"
+            label="New password"
+            icon={KeyRound}
+            autoComplete="new-password"
+            enterKeyHint="next"
+            value={next}
+            onChange={(event) => setNext(event.target.value)}
+          />
+          <IconField
+            {...box}
+            id="confirmPassword"
+            name="confirmPassword"
+            label="New password again"
+            icon={KeyRound}
+            autoComplete="new-password"
+            enterKeyHint="done"
+            value={confirm}
+            onChange={(event) => setConfirm(event.target.value)}
+          />
+          {error && (
+            <p role="alert" className="rounded-control bg-danger-soft px-4 py-3 text-sm font-medium text-danger">
+              {error}
             </p>
+          )}
+          <Button type="submit" loading={isLoading} className="min-h-14">
+            Change password
+          </Button>
+          <div className="flex justify-center gap-7">
+            {copy.canCancel && (
+              <ButtonLink variant="link" href="/app/profile">
+                Cancel
+              </ButtonLink>
+            )}
+            <Button variant="link" onClick={() => void signOut()}>
+              Sign out
+            </Button>
           </div>
-        </div>
-      </motion.div>
-    </div>
+        </form>
+      </Card>
+    </AuthFrame>
   );
 }

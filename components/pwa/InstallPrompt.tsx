@@ -3,6 +3,9 @@
 import { Download, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
+import { Button, IconButton } from '@/components/ui/Button';
+import { IconTile } from '@/components/ui/Surface';
+
 // Chromium fires `beforeinstallprompt`; the event isn't in lib.dom yet.
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -81,37 +84,22 @@ export function InstallPrompt() {
   if (!deferred && !showIosHint) return null;
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-[70] safe-area-bottom px-4 pb-4 pointer-events-none">
-      <div className="pointer-events-auto mx-auto max-w-md rounded-2xl border border-outline bg-surface-container px-4 py-3 shadow-lg flex items-center gap-3">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-container">
-          <Download className="h-5 w-5 text-primary" />
-        </div>
+    <aside aria-label="Install SiteOps" className="above-dock fixed z-(--z-sticky)">
+      <div className="popover flex items-center gap-3 rounded-card p-3">
+        <IconTile icon={Download} />
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold text-on-surface leading-tight">Install SiteOps</p>
-          <p className="text-xs text-on-surface-variant leading-tight">
-            {showIosHint
-              ? 'Tap Share, then “Add to Home Screen”.'
-              : 'Add to your home screen for a faster, app-like experience.'}
+          <p className="font-semibold leading-tight">Install SiteOps</p>
+          <p className="mt-0.5 text-sm leading-snug text-ink-muted">
+            {showIosHint ? 'Tap Share, then "Add to Home Screen"' : 'Opens from your home screen, also with weak signal'}
           </p>
         </div>
-        {deferred ? (
-          <button
-            type="button"
-            onClick={install}
-            className="shrink-0 rounded-xl bg-primary px-3 py-2 text-xs font-semibold text-on-primary"
-          >
+        {deferred && (
+          <Button size="sm" onClick={() => void install()}>
             Install
-          </button>
-        ) : null}
-        <button
-          type="button"
-          onClick={dismiss}
-          aria-label="Dismiss install prompt"
-          className="shrink-0 rounded-lg p-3 -m-1 text-on-surface-variant hover:text-on-surface transition-colors"
-        >
-          <X className="h-4 w-4" />
-        </button>
+          </Button>
+        )}
+        <IconButton bare icon={X} label="Dismiss install prompt" onClick={dismiss} />
       </div>
-    </div>
+    </aside>
   );
 }

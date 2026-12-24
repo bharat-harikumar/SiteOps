@@ -1,29 +1,12 @@
 "use client";
 
-import { Amount } from "@/components/ui/Amount";
-import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { useNavRouter } from '@/lib/nav/useNavRouter';
 import { toast } from "sonner";
-import { notifyError } from "@/lib/ui/toast";
-import { CheckCircle2, Circle, Clock3, Edit3, Trash2 } from "lucide-react";
 
-import { EntryTypeIcon } from "@/components/constants/EntryTypeIcon";
-import { requestJson } from "@/lib/http/client";
-import { confirmDialog } from "@/lib/ui/confirm";
-import { formatDate } from "@/lib/utils/formatDate";
-import { DateFilterField } from "@/components/operations/DateFilterField";
-import { FilterPanel } from "@/components/operations/FilterPanel";
-import { countActiveFilters } from "@/components/operations/filterCount";
-import { getTypeColor, getTypeActiveGlowColor, getTypeDotColor } from "@/components/operations/typeStyles";
-import {
-  formatCurrency,
-  renderEntrySummary,
-  SPEND_TYPES,
-  typeLabel,
-  type CombinedRow,
-  type SpendType,
-} from "@/components/operations/entryFormat";
+import { EntryDays, type Day } from "@/components/operations/EntryDays";
+import { FilterBar } from "@/components/operations/FilterBar";
+import { SortField } from "@/components/operations/FilterFields";
+import { ListSummary } from "@/components/operations/ListSummary";
 import {
   boundaryIdsFor,
   buildApplyFiltersUrl,
@@ -33,17 +16,28 @@ import {
   mergeLoadedRows,
   type AllOperationsSort,
 } from "@/components/operations/allOperationsView";
-import { buildCombinedRows, SPEND_SORT_OPTIONS } from "@/components/operations/entryFormat";
-import { Select } from "@/components/ui/Select";
+import { confirmEntryDelete } from "@/components/operations/confirmEntryDelete";
+import {
+  buildCombinedRows,
+  SPEND_TYPES,
+  typeLabel,
+  type CombinedRow,
+  type EntryType,
+  type SpendType,
+} from "@/components/operations/entryFormat";
+import { countActiveFilters } from "@/components/operations/filterCount";
+import { WhereItWent } from "@/components/operations/WhereItWent";
+import { Button } from "@/components/ui/Button";
+import { EmptyState, PageHeading } from "@/components/ui/page-primitives";
+import { requestJson } from "@/lib/http/client";
+import { useNavRouter } from "@/lib/nav/useNavRouter";
+import { notifyError } from "@/lib/ui/toast";
 
 // Matches the per-type limit the server page requests; a short page therefore
 // means that type is exhausted.
 const PAGE_SIZE = 200;
 
-type Site = {
-  name: string;
-  location: string;
-};
+type Site = { name: string };
 
 type Filters = {
   from: string;
@@ -76,10 +70,8 @@ export default function AllOperationsPageClient({
     to: initialFilters.to,
     sort: initialFilters.sort,
   });
-  const [enabledTypes, setEnabledTypes] = useState<Set<SpendType>>(
-    () => new Set(initialFilters.types.length > 0 ? initialFilters.types : SPEND_TYPES),
-  );
-  const [openDateField, setOpenDateField] = useState<string | null>(null);
+  const startTypes = () => new Set<SpendType>(initialFilters.types.length > 0 ? initialFilters.types : SPEND_TYPES);
+  const [enabledTypes, setEnabledTypes] = useState(startTypes);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
   // Local working copy of the SSR rows so delete can remove a row instantly
@@ -99,48 +91,10 @@ export default function AllOperationsPageClient({
   }, [capped]);
   const [loadingMore, setLoadingMore] = useState(false);
 
-  // Deep-link highlight: when arriving from global search with ?highlight=<id>
-  // (read server-side, passed as a prop), scroll the matching log card into
-  // view and pulse it for ~2s, then strip the param via history.replaceState.
-  const [pulse, setPulse] = useState(false);
-  useEffect(() => {
-    if (!highlightId) return;
-    setPulse(true);
-    const scrollT = window.setTimeout(() => {
-      document
-        .querySelector("[data-highlight-target]")
-        ?.scrollIntoView({ block: "center", behavior: "smooth" });
-    }, 150);
-    const offT = window.setTimeout(() => setPulse(false), 2400);
-    const params = new URLSearchParams(window.location.search);
-    params.delete("highlight");
-    params.delete("date");
-    const qs = params.toString();
-    window.history.replaceState(
-      null,
-      "",
-      qs ? `${window.location.pathname}?${qs}` : window.location.pathname,
-    );
-    return () => {
-      window.clearTimeout(scrollT);
-      window.clearTimeout(offT);
-    };
-  }, [highlightId]);
-
   const { grandTotal, visibleLogCount, groupedRows } = useMemo(
     () => deriveOperationsView(rows, enabledTypes, filters.sort),
     [rows, enabledTypes, filters.sort],
   );
-
-  const allSelected = enabledTypes.size === SPEND_TYPES.length;
-
-  function toggleAllTypes() {
-    if (allSelected) {
-      setEnabledTypes(new Set([SPEND_TYPES[0]]));
-    } else {
-      setEnabledTypes(new Set(SPEND_TYPES));
-    }
-  }
 
   function toggleType(type: SpendType) {
     setEnabledTypes((current) => {
@@ -154,32 +108,18 @@ export default function AllOperationsPageClient({
     });
   }
 
-  const applyEnabled = canApplyFilters(enabledTypes);
-
-  function applyFilters() {
-    if (!applyEnabled) return;
-    router.replace(buildApplyFiltersUrl(siteId, filters, enabledTypes));
-  }
-
   function clearFilters() {
     setFilters({ from: "", to: "", sort: "newest" });
     setEnabledTypes(new Set(SPEND_TYPES));
     router.replace(`/app/sites/${siteId}/operations/all`);
   }
 
-  async function handleDelete(row: CombinedRow) {
-    const confirmed = await confirmDialog({
-      title: "Delete log entry?",
-      message: "This action cannot be undone.",
-      confirmLabel: "Delete",
-      cancelLabel: "Cancel",
-      tone: "danger",
-    });
-    if (!confirmed) return;
+  async function handleDelete(row: { id: string; type: EntryType }) {
+    if (!(await confirmEntryDelete())) return;
 
     setDeletingId(row.id);
     const prevRows = rows;
-    setRows((current) => current.filter((item) => item.id !== row.id));
+    setRows((current) => current.filter((item) => item.id !== row.id || item.type !== row.type));
     const res = await requestJson<null>(`/api/entries/${row.id}?type=${row.type}`, { method: "DELETE" });
     setDeletingId(null);
 
@@ -243,246 +183,96 @@ export default function AllOperationsPageClient({
     setCappedTypes((current) => current.filter((type) => !exhausted.includes(type)));
   }
 
+  const days: Day[] = groupedRows.map(({ date, rows: dayRows, dayTotal }) => ({ date, total: dayTotal, rows: dayRows }));
+  const parts = SPEND_TYPES.map((type) => ({
+    key: type,
+    label: typeLabel[type],
+    value: rows.filter((row) => row.type === type && enabledTypes.has(type)).reduce((sum, row) => sum + row.spend, 0),
+  }));
+  const appliedTypes = initialFilters.types.length > 0 && initialFilters.types.length < SPEND_TYPES.length ? 1 : 0;
+  const capNames = cappedTypes.map((type) => typeLabel[type].toLowerCase()).join(", ");
+
   return (
-    <div className="space-y-6 pt-2 pb-20 max-w-5xl mx-auto">
-      <section className="card-standard p-5 border-blue-500/10 bg-blue-500/5">
-        <div className="flex items-start justify-between gap-4">
-          <div className="space-y-3 min-w-0">
-            <Link
-              href={`/app/sites/${siteId}`}
-              className="inline-flex items-center gap-2 text-xs font-semibold text-blue-400 hover:text-blue-300"
-            >
-              <Clock3 className="w-3.5 h-3.5" />
-              Back to site
-            </Link>
-            <div>
-              <h1 className="text-2xl font-semibold tracking-tight text-white">
-                All Operations
-              </h1>
-              <p className="text-xs text-slate-500 font-semibold">{site.name}</p>
-            </div>
-          </div>
-
-          <div className="text-right">
-            <p className="text-2xl font-semibold text-white">{visibleLogCount}</p>
-            <p className="text-xs font-semibold text-slate-500">Logs</p>
-            <p className="mt-2 text-sm font-semibold text-blue-400"><Amount>{formatCurrency(grandTotal)}</Amount></p>
-          </div>
-        </div>
-      </section>
-
-      {initialFilters.adjustedRange ? (
-        <div className="rounded-2xl border border-amber-500/20 bg-amber-500/5 px-4 py-3 text-xs font-semibold text-amber-400">
-          Adjusted date range (From was after To).
-        </div>
-      ) : null}
-
-      {cappedTypes.length > 0 ? (
-        <div className="rounded-2xl border border-amber-500/20 bg-amber-500/5 px-4 py-3 text-xs font-semibold text-amber-400">
-          {canLoadMore(filters.sort, cappedTypes) ? (
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <span>
-                Showing the most recent {PAGE_SIZE}{" "}
-                {cappedTypes.map((type) => typeLabel[type]).join(", ")} entries.
-              </span>
-              <button
-                type="button"
-                onClick={handleLoadMore}
-                disabled={loadingMore}
-                className="btn-secondary min-h-11 px-4 text-xs disabled:opacity-60"
-              >
-                {loadingMore ? "Loading…" : "Load more"}
-              </button>
-            </div>
-          ) : (
-            // Spend sorts order the page in JS after the limit, so paging past
-            // the cap would produce a list that is only sorted within a page.
-            <span>
-              Showing the most recent {PAGE_SIZE}{" "}
-              {cappedTypes.map((type) => typeLabel[type]).join(", ")} entries — narrow the date range,
-              or sort by date to load more.
-            </span>
+    <>
+      <PageHeading title="All entries" subtitle={site.name} />
+      <div className="cols cols-aside">
+        <div>
+          {grandTotal > 0 && (
+            <WhereItWent parts={parts} />
           )}
         </div>
-      ) : null}
 
-      <FilterPanel activeCount={countActiveFilters(initialFilters, initialFilters.types.length > 0 && initialFilters.types.length < SPEND_TYPES.length ? 1 : 0)} gridClassName="md:grid-cols-3">
-        <DateFilterField
-          id="filter-from"
-          label="From date"
-          value={filters.from}
-          onChange={(value) => setFilters((state) => ({ ...state, from: value }))}
-          openId={openDateField}
-          setOpenId={setOpenDateField}
-        />
-        <DateFilterField
-          id="filter-to"
-          label="To date"
-          value={filters.to}
-          onChange={(value) => setFilters((state) => ({ ...state, to: value }))}
-          openId={openDateField}
-          setOpenId={setOpenDateField}
-        />
-        <div className="space-y-2">
-          <label
-            htmlFor="filter-sort"
-            className="text-xs font-semibold text-slate-400"
+        <div>
+          <FilterBar
+            applied={initialFilters}
+            range={filters}
+            onRange={(range) => setFilters((state) => ({ ...state, ...range }))}
+            activeCount={countActiveFilters({ from: "", to: "", sort: initialFilters.sort }, appliedTypes)}
+            canApply={canApplyFilters(enabledTypes)}
+            onApply={() => router.replace(buildApplyFiltersUrl(siteId, filters, enabledTypes))}
+            onClear={clearFilters}
+            onDismiss={() => {
+              setFilters({ from: initialFilters.from, to: initialFilters.to, sort: initialFilters.sort });
+              setEnabledTypes(startTypes());
+            }}
           >
-            Sort by
-          </label>
-          <Select
-            id="filter-sort"
-            value={filters.sort}
-            onChange={(value) => setFilters((state) => ({ ...state, sort: value as AllOperationsSort }))}
-            aria-label="Sort"
-            options={SPEND_SORT_OPTIONS}
-          />
-        </div>
-
-        <div className="flex items-center justify-between gap-2 md:col-span-3">
-          <span className="text-xs font-semibold text-slate-400">
-            Operation Types
-          </span>
-          <div className="flex items-center gap-2">
-            <span
-              className={`rounded-md px-2.5 py-0.5 text-xs font-semibold transition ${
-                allSelected
-                  ? "bg-blue-500/15 text-blue-400 border border-blue-500/30"
-                  : "bg-slate-800 text-slate-400 border border-slate-700"
-              }`}
-            >
-              {allSelected ? "All Selected" : `${enabledTypes.size} of ${SPEND_TYPES.length} Selected`}
-            </span>
-            <button
-              type="button"
-              onClick={toggleAllTypes}
-              className="text-xs font-semibold text-blue-400 hover:text-blue-300 underline cursor-pointer"
-            >
-              {allSelected ? "Deselect All" : "Select All"}
-            </button>
-          </div>
-        </div>
-
-        <div
-          className="flex flex-wrap items-center gap-2 md:col-span-3"
-          role="group"
-          aria-label="Filter by operation type"
-        >
-          {SPEND_TYPES.map((type) => {
-            const active = enabledTypes.has(type);
-            return (
-              <button
-                key={type}
-                type="button"
-                onClick={() => toggleType(type)}
-                aria-pressed={active}
-                className={`inline-flex h-11 items-center justify-between gap-2.5 rounded-xl px-3.5 text-xs font-semibold transition cursor-pointer ${
-                  active
-                    ? getTypeActiveGlowColor(type)
-                    : "border border-white/10 bg-slate-900/60 text-slate-400 hover:border-white/20 hover:text-white"
-                }`}
-              >
-                <div className="flex items-center gap-2">
-                  <EntryTypeIcon type={type} className="w-4 h-4 shrink-0" />
-                  <span>{typeLabel[type]}</span>
-                </div>
-                <span
-                  className={`h-2.5 w-2.5 shrink-0 rounded-full transition ${
-                    active ? getTypeDotColor(type) : "bg-slate-700"
-                  }`}
-                />
-              </button>
-            );
-          })}
-        </div>
-
-        {!applyEnabled ? (
-          <p
-            className="md:col-span-3 -mb-1 text-xs font-semibold text-amber-400"
-            role="alert"
-          >
-            Select at least one operation type to apply
-          </p>
-        ) : null}
-        <div className="grid gap-3 md:col-span-3 md:grid-cols-[1fr_auto]">
-          <button
-            type="button"
-            onClick={applyFilters}
-            disabled={!applyEnabled}
-            aria-disabled={!applyEnabled}
-            className="btn-primary h-12 py-3 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            Apply filters
-          </button>
-          <button type="button" onClick={clearFilters} className="btn-secondary h-12 py-3">
-            Clear filters
-          </button>
-        </div>
-      </FilterPanel>
-
-      <section className="space-y-4">
-        {groupedRows.map(({ date, rows: dayRows, dayTotal }) => (
-          <div key={date} className="space-y-2">
-            <div className="flex items-center justify-between px-1">
-              <h2 className="text-xs font-semibold text-slate-400">{formatDate(date)}</h2>
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-semibold text-slate-500">Day total</span>
-                <span className="text-xs font-semibold text-blue-400"><Amount>{formatCurrency(dayTotal)}</Amount></span>
+            <div className="grid gap-1.75" role="group" aria-label="Kinds of entry">
+              <p className="text-sm text-ink-muted" aria-hidden="true">
+                Kinds of entry
+              </p>
+              <div className="flex flex-wrap gap-2.25">
+                {SPEND_TYPES.map((type) => {
+                  const on = enabledTypes.has(type);
+                  return (
+                    <Button key={type} size="sm" variant={on ? "solid" : "raised"} aria-pressed={on} onClick={() => toggleType(type)}>
+                      {typeLabel[type]}
+                    </Button>
+                  );
+                })}
               </div>
+              {!canApplyFilters(enabledTypes) && (
+                <p role="alert" className="text-sm font-medium text-danger">
+                  Choose at least one kind
+                </p>
+              )}
             </div>
+            <SortField value={filters.sort} onChange={(sort) => setFilters((state) => ({ ...state, sort: sort as AllOperationsSort }))} withSpend />
+          </FilterBar>
 
-            {dayRows.map((row) => {
-              const rowHighlighted = highlightId ? row.id === highlightId : false;
-              return (
-                <div
-                  key={`${row.type}-${row.id}`}
-                  data-entry-id={row.id}
-                  data-highlight-target={rowHighlighted ? "" : undefined}
-                  className={`card-standard p-4 flex items-start justify-between gap-4 transition-shadow ${
-                    rowHighlighted && pulse ? "ring-2 ring-blue-400 ring-offset-2 ring-offset-[#020617]" : ""
-                  }`}
-                >
-                  <div className="min-w-0 flex-1 space-y-2">
-                    <span
-                      className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-0.5 text-xs font-semibold ${getTypeColor(row.type)}`}
-                    >
-                      <EntryTypeIcon type={row.type} className="w-3 h-3" />
-                      {typeLabel[row.type]}
-                    </span>
-                    {renderEntrySummary(row.entry, row.type)}
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <Link
-                      href={`/app/logs/${row.id}?type=${row.type}`}
-                      aria-label="Edit entry"
-                      className="w-10 h-10 rounded-xl border border-white/10 bg-white/5 text-slate-400 hover:text-blue-400 hover:bg-blue-500/10 flex items-center justify-center transition-colors"
-                    >
-                      <Edit3 className="w-4 h-4" />
-                    </Link>
-                    <button
-                      type="button"
-                      onClick={() => void handleDelete(row)}
-                      disabled={deletingId === row.id}
-                      aria-label="Delete entry"
-                      className="w-10 h-10 rounded-xl border border-red-500/20 bg-red-500/10 text-red-400 hover:bg-red-500/20 flex items-center justify-center transition-colors disabled:opacity-50"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        ))}
-
-        {visibleLogCount === 0 ? (
-          <div className="text-center py-20 bg-white/2 rounded-2xl border border-dashed border-white/5">
-            <p className="text-slate-500 text-xs font-semibold">
-              No matching logs found
+          {initialFilters.adjustedRange && (
+            <p role="status" className="rounded-card bg-warning-soft px-4 py-3 text-sm font-medium text-warning">
+              The first date was after the last, so they were swapped.
             </p>
-          </div>
-        ) : null}
-      </section>
-    </div>
+          )}
+
+          <ListSummary count={visibleLogCount} spend={grandTotal} />
+
+          {days.length === 0 ? (
+            <EmptyState title="Nothing here" hint="No entries match. Try other dates, or clear the filters" />
+          ) : (
+            <EntryDays
+              days={days}
+              showType
+              highlightId={highlightId}
+              deletingId={deletingId}
+              onDelete={(row) => void handleDelete(row)}
+            />
+          )}
+
+          {cappedTypes.length > 0 &&
+            (canLoadMore(filters.sort, cappedTypes) ? (
+              <Button variant="raised" loading={loadingMore} onClick={() => void handleLoadMore()}>
+                Load older entries
+              </Button>
+            ) : (
+              // Spend sorts order the page after the limit, so paging past the cap
+              // would give a list that is only sorted within each page.
+              <p className="text-sm text-ink-muted">
+                Only the latest {PAGE_SIZE} are shown for {capNames}. Pick dates, or order by date, to see more.
+              </p>
+            ))}
+        </div>
+      </div>
+    </>
   );
 }

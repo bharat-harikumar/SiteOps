@@ -3,7 +3,10 @@
 // page (app/providers.tsx: cleared on sign-out). No imports, worker-safe.
 
 export const API_CACHE = "siteops-api-v1";
-export const PAGE_CACHE = "siteops-pages-v1";
+// Raise the version when old pages must not open after an update, and move the
+// previous name to RETIRED_PAGE_CACHE.
+export const PAGE_CACHE = "siteops-pages-v2";
+export const RETIRED_PAGE_CACHE = "siteops-pages-v1";
 
 // Our own caches plus the @serwist/next defaultCache ones that can hold a
 // rendered page, an RSC payload or an API answer for whoever was signed in.
@@ -18,5 +21,16 @@ export const USER_DATA_CACHES: readonly string[] = [
   "others",
   "next-data",
 ];
+
+// Our own two by any version, not only today's: if a release is rolled back, the
+// older code must still clear what the newer one stored.
+export function isUserDataCache(name: string): boolean {
+  return USER_DATA_CACHES.includes(name) || /^siteops-(pages|api)-v\d+$/.test(name);
+}
+
+export async function clearUserData(): Promise<void> {
+  const names = await caches.keys();
+  await Promise.all(names.filter(isUserDataCache).map((name) => caches.delete(name)));
+}
 
 export const ANONYMOUS_USER = "anon";

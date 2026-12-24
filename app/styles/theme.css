@@ -1,0 +1,47 @@
+/* The tokens as Tailwind names: bg-card, text-ink-muted, rounded-card... */
+@theme inline {
+  --color-page: var(--page);
+  --color-card: var(--card);
+  --color-card-low: var(--card-low);
+  --color-well: var(--well);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-line: var(--line);
+  --color-field-line: var(--field-line);
+  --color-accent: var(--accent);
+  --color-accent-edge: var(--accent-edge);
+  --color-on-accent: var(--on-accent);
+  --color-accent-text: var(--accent-text);
+  --color-accent-soft: var(--accent-soft);
+  --color-viz: var(--viz);
+  --color-tile: var(--tile);
+  --color-tile-edge: var(--tile-edge);
+  --color-on-tile: var(--on-tile);
+  --color-tile-viz: var(--tile-viz);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-knob: var(--knob);
+
+  --radius-bar: 5px;
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-dock: 28px;
+  --radius-card: 20px;
+  --radius-row: 17px;
+  --radius-control: 15px;
+  --radius-field: 14px;
+  --radius-inner: 11px; /* a choice inside a 15px track */
+
+  /* Padding inside a card and the gap between cards: p-card, gap-card. */
+  --spacing-card: 15px;
+  --spacing-row: 11px;
+
+  /* 13px is the smallest text anywhere. */
+  --text-xs: 0.8125rem;
+  --text-title: 1.6875rem;
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}

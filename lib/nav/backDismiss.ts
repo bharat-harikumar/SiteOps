@@ -1,4 +1,4 @@
-import { popOverlayEntry, pushOverlayEntry, type HistoryLike } from "./overlayHistory";
+import { overlayDepth, popOverlayEntry, pushOverlayEntry, type HistoryLike } from "./overlayHistory";
 
 type WindowLike = {
   history: HistoryLike;
@@ -20,14 +20,20 @@ export function attachBackDismiss(
   getOnClose: () => (() => void) | undefined,
   isNavigating: () => boolean,
 ): () => void {
+  let depth: number;
   if (pendingPop !== null) {
     clearTimeout(pendingPop);
     pendingPop = null;
+    depth = overlayDepth(win.history);
   } else {
-    pushOverlayEntry(win.history);
+    depth = pushOverlayEntry(win.history);
   }
 
-  const handlePopState = () => getOnClose()?.();
+  // Every open overlay hears every popstate, including the one a picker inside
+  // it causes by closing. Only the overlays whose entry is gone may close.
+  const handlePopState = () => {
+    if (overlayDepth(win.history) < depth) getOnClose()?.();
+  };
   win.addEventListener("popstate", handlePopState);
 
   return () => {
@@ -35,7 +41,7 @@ export function attachBackDismiss(
     if (isNavigating()) return;
     pendingPop = setTimeout(() => {
       pendingPop = null;
-      popOverlayEntry(win.history, { navigating: false });
+      popOverlayEntry(win.history, depth);
     }, 0);
   };
 }

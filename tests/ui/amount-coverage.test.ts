@@ -18,9 +18,9 @@ function tsxFiles(dir: string): string[] {
   });
 }
 
-// A currency value rendered as a JSX child: `{formatCurrency(…)}`,
-// `{formatCompactCurrency(…)}`, `{formatBudgetPair(…)}` or a literal `₹{…}`.
-const CURRENCY_CHILD = /(?<![$\w])\{(?:formatCurrency|formatCompactCurrency|formatBudgetPair)\(|₹\{/g;
+// A currency value rendered as a JSX child: `{formatRupees(…)}` or any other
+// formatter in lib/ui/money.ts, or a literal `₹{…}`.
+const CURRENCY_CHILD = /(?<![$\w=])\{(?:\w+Rupees)\(|₹\{/g;
 const AMOUNT_OPEN = /<Amount(?:\s[^>]*)?>\s*$/;
 
 function unmaskedCurrency(rel: string): string[] {
@@ -33,7 +33,10 @@ function unmaskedCurrency(rel: string): string[] {
 // Amounts held in variables (`{todaySpend}`, `{stat.val}`, notification text)
 // can't be found by the scan above, so these files must use <Amount> directly.
 const VARIABLE_AMOUNT_SURFACES = [
-  "app/app/sites/[id]/SiteDetailPageClient.tsx",
+  "app/app/sites/[id]/SiteProgressCard.tsx",
+  "app/app/sites/[id]/TodayList.tsx",
+  "app/app/dashboard/DailySpendTile.tsx",
+  "app/app/dashboard/LatestSitePass.tsx",
   "app/app/notifications/page.tsx",
 ];
 

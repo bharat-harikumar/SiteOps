@@ -16,13 +16,18 @@ describe("logicalParent", () => {
     }
   });
 
-  it("sends every admin page to the dashboard", () => {
+  it("sends every admin page to Approvals, whose list opens them", () => {
+    expect(logicalParent("/app/admin/approvals")).toBe("/app/dashboard");
     for (const route of [
-      "/app/admin/analytics", "/app/admin/approvals", "/app/admin/catalog",
+      "/app/admin/analytics", "/app/admin/catalog",
       "/app/admin/data", "/app/admin/expenses", "/app/admin/live-feed", "/app/admin/users",
     ]) {
-      expect(logicalParent(route)).toBe("/app/dashboard");
+      expect(logicalParent(route)).toBe("/app/admin/approvals");
     }
+  });
+
+  it("sends the tools of a site back to that site", () => {
+    expect(logicalParent("/app/sites/abc-123/tools")).toBe("/app/sites/abc-123");
   });
 
   it("sends both request queues to the dashboard", () => {

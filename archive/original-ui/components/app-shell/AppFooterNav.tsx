@@ -1,0 +1,62 @@
+'use client';
+
+import { ArrowRightLeft, BarChart3, FileText, Home, Plus, User } from 'lucide-react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+
+import { can } from '@/lib/auth/capabilities';
+import type { Role } from '@/lib/auth/roles';
+import { newLogHref } from '@/lib/nav/siteFromPath';
+
+function cn(...classes: (string | boolean | undefined | null)[]) {
+  return classes.filter(Boolean).join(' ');
+}
+
+export function AppFooterNav({ role }: { role: Role }) {
+  const pathname = usePathname();
+
+  const navItems = [
+    { label: 'Home', icon: Home, href: '/app/dashboard', active: pathname === '/app/dashboard' || pathname.startsWith('/app/tools') },
+    { label: 'Requests', icon: FileText, href: '/app/requests/resource', active: pathname.startsWith('/app/requests') },
+    { label: 'New Log', icon: Plus, href: newLogHref(pathname), active: pathname.startsWith('/app/logs'), primary: true },
+    { label: 'Transfers', icon: ArrowRightLeft, href: '/app/transfers/new', active: pathname.startsWith('/app/transfers') },
+    ...(can(role, 'resource:manage_all')
+      ? [{ label: 'Admin', icon: BarChart3, href: '/app/admin/approvals', active: pathname.startsWith('/app/admin') }]
+      : [{ label: 'Profile', icon: User, href: '/app/profile', active: pathname === '/app/profile' }]),
+  ];
+
+  // Links, not router.push buttons: they prefetch the tab (faster switches) and
+  // keep long-press / open-in-new-tab working.
+  return (
+    <nav aria-label="Primary app nav" className="nav-blur fixed bottom-0 left-0 right-0 z-50 border-t border-white/5">
+      <div className="mx-auto flex h-20 max-w-2xl items-center justify-around px-6">
+        {navItems.map((item) =>
+          item.primary ? (
+            <Link
+              key={item.label}
+              href={item.href}
+              aria-label={item.label}
+              aria-current={item.active ? 'page' : undefined}
+              className="-mt-8 grid h-16 w-16 shrink-0 place-items-center rounded-full bg-blue-600 text-white shadow-[0_0_24px] shadow-blue-600/50 ring-8 ring-[#020617] transition-[background-color,transform] duration-150 ease-out hover:bg-blue-500 active:scale-95"
+            >
+              <item.icon className="h-6 w-6" strokeWidth={2} />
+            </Link>
+          ) : (
+            <Link
+              key={item.href}
+              href={item.href}
+              aria-current={item.active ? 'page' : undefined}
+              className={cn(
+                'flex flex-1 select-none flex-col items-center justify-center gap-1.5 transition-[color,transform] duration-150 ease-out active:scale-[0.97]',
+                item.active ? 'text-blue-400' : 'text-slate-400 hover:text-slate-200',
+              )}
+            >
+              <item.icon className="h-6 w-6" strokeWidth={2} />
+              <span className="text-xs font-semibold leading-none">{item.label}</span>
+            </Link>
+          ),
+        )}
+      </div>
+    </nav>
+  );
+}

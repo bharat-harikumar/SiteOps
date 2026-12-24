@@ -31,11 +31,20 @@ Run the full database suite sequentially: existing restore tests take table-wide
 
 The browser configuration starts a separate app and a loopback signing-key fixture. It exercises the normal JWT verification path with fictional test identities; it does not provision Supabase users or use the production auth service. Fixtures clean up only their own rows. Do not run the database suite and browser suite against the same scratch database simultaneously.
 
-For the production service-worker check, build using local-only placeholders for services that the build requires, then run the anonymous cache test:
+The production server only connects over TLS, so give the disposable instance a self-signed certificate once:
 
 ```sh
-DATABASE_URL="$SITEOPS_SCRATCH_DB_URL" NEXT_PUBLIC_SUPABASE_URL='http://127.0.0.1:55440' NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY='local-test-only' UPSTASH_REDIS_REST_URL='http://127.0.0.1:55441' UPSTASH_REDIS_REST_TOKEN='local-test-only' npm run build
-SITEOPS_TOOLS_PRODUCTION=1 SITEOPS_SCRATCH_DB_URL="$SITEOPS_SCRATCH_DB_URL" npx playwright test --config=e2e/tools.config.ts
+openssl req -new -x509 -days 30 -nodes -subj /CN=127.0.0.1 -out /tmp/siteops-tools-test-db/server.crt -keyout /tmp/siteops-tools-test-db/server.key
+chmod 600 /tmp/siteops-tools-test-db/server.key
+echo "ssl = on" >> /tmp/siteops-tools-test-db/postgresql.conf
+pg_ctl -D /tmp/siteops-tools-test-db reload
+```
+
+For the production service-worker check and the every-screen check (`e2e/screens.spec.ts`), build with local-only placeholders for every live service (`gate:build` sets them), then run:
+
+```sh
+npm run gate:build
+SITEOPS_SCRATCH_DB_URL="$SITEOPS_SCRATCH_DB_URL" npm run gate:browser
 ```
 
 Those placeholders are test settings, not deployment settings. The cache test checks that an older persisted inventory response is used neither online nor offline. Real installed-device behavior still requires testing on the device.

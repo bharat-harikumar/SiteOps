@@ -66,9 +66,9 @@ describe("resolveEntryFields", () => {
 
   it("loads former-enum fields from their managed catalog list (design §3.3)", () => {
     const cases: Array<[string, string, string, string]> = [
-      ["Material", "workStage", "Work Stage", "Work Stage"],
-      ["Expense", "category", "Expense Category", "Expense Category"],
-      ["Incident", "incidentType", "Incident Type", "Incident Type"],
+      ["Material", "workStage", "Work Stage", "Work stage"],
+      ["Expense", "category", "Expense Category", "Expense category"],
+      ["Incident", "incidentType", "Incident Type", "Incident type"],
       ["Incident", "severity", "Incident Severity", "Severity"],
     ];
     for (const [category, fieldName, catalogCategoryName, noun] of cases) {

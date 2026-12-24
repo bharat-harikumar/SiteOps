@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronDown, X } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -11,12 +11,12 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 
-import { AnimatePresence, motion, overlayFade, transitions } from "@/components/ui/motion";
 import { useBackDismiss } from "@/lib/nav/useBackDismiss";
-import { lockBodyScroll } from "@/lib/ui/scrollLock";
 import { useFocusTrap } from "@/lib/ui/useFocusTrap";
 
-import { nextEnabledIndex, placeBelow, typeaheadIndex } from "./selectNav";
+import { useFieldState } from "./Field";
+import { isPhone, nextEnabledIndex, placeBelow, typeaheadIndex } from "./selectNav";
+import { Sheet } from "./Sheet";
 
 // The app's dropdown. Replaces the native <select>, whose list renders as the
 // browser's own white sheet on Android. On phones the list opens as a bottom
@@ -51,12 +51,11 @@ type Props = {
   triggerClassName?: string;
 };
 
-const PHONE_QUERY = "(max-width: 639px)";
 const POPOVER_MAX = 288;
 
 const TRIGGER = {
-  md: "input-standard flex min-h-11 items-center justify-between gap-2 text-left",
-  sm: "flex h-9 w-full items-center justify-between gap-2 rounded-lg border border-white/10 bg-white/5 px-3 text-left text-xs text-white outline-none transition focus-visible:border-blue-500/50 focus-visible:ring-2 focus-visible:ring-blue-500/40",
+  md: "field-box flex min-h-12.5 w-full items-center justify-between gap-2 px-4 text-left text-base",
+  sm: "field-box flex min-h-11 w-full items-center justify-between gap-2 px-3 text-left text-sm",
 };
 
 type PopoverPos = { left: number; width: number; top?: number; bottom?: number; maxHeight: number };
@@ -117,7 +116,7 @@ export function Select({
 
   function openList() {
     if (disabled) return;
-    const sheet = window.matchMedia(PHONE_QUERY).matches;
+    const sheet = isPhone();
     setAsSheet(sheet);
     if (!sheet) setPos(measure());
     const fromDom = id
@@ -138,13 +137,9 @@ export function Select({
     setOpen(false);
   }
 
-  useFocusTrap(open, panelRef);
-  useBackDismiss(open, close);
-
-  useEffect(() => {
-    if (!open || !asSheet) return;
-    return lockBodyScroll();
-  }, [open, asSheet]);
+  // The sheet brings its own focus trap and back gesture.
+  useFocusTrap(open && !asSheet, panelRef);
+  useBackDismiss(open && !asSheet, close);
 
   // Focus the list once it is in the DOM so arrow keys work straight away.
   useEffect(() => {
@@ -254,7 +249,7 @@ export function Select({
       onKeyDown={onListKey}
       className={
         asSheet
-          ? "min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-2 outline-none"
+          ? "-mx-2 outline-none"
           : "overflow-y-auto overscroll-contain p-1 outline-none"
       }
       style={asSheet ? undefined : { maxHeight: pos?.maxHeight }}
@@ -273,19 +268,21 @@ export function Select({
             onClick={() => commit(index)}
             className={[
               "flex cursor-pointer items-center justify-between gap-3 select-none",
-              asSheet ? "min-h-12 rounded-xl px-4 text-[15px]" : "min-h-10 rounded-lg px-3 text-sm",
-              isSelected ? "font-semibold text-blue-300" : "text-slate-200",
-              isActive ? "bg-white/[0.06]" : "",
+              asSheet ? "min-h-12 rounded-control px-3 text-base" : "min-h-11 rounded-md px-3 text-sm",
+              isSelected ? "font-semibold text-accent-text" : "text-ink",
+              isActive ? "bg-well" : "",
               option.disabled ? "cursor-not-allowed opacity-40" : "",
             ].join(" ")}
           >
             <span className="min-w-0 break-words py-2">{option.label}</span>
-            {isSelected ? <Check className="h-4 w-4 shrink-0 text-blue-400" strokeWidth={2.5} aria-hidden /> : null}
+            {isSelected ? <Check className="size-5 shrink-0" strokeWidth={2} aria-hidden /> : null}
           </li>
         );
       })}
     </ul>
   );
+
+  const fieldState = useFieldState();
 
   return (
     <div className={`relative ${className ?? ""}`}>
@@ -301,16 +298,17 @@ export function Select({
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
         aria-label={ariaLabel}
+        {...fieldState}
         onClick={() => (open ? setOpen(false) : openList())}
         onKeyDown={onTriggerKey}
-        className={`${TRIGGER[size]} cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${triggerClassName ?? ""}`}
+        className={`${TRIGGER[size]} cursor-pointer disabled:cursor-not-allowed disabled:opacity-55 ${triggerClassName ?? ""}`}
       >
-        <span className={`min-w-0 truncate ${selected ? "" : "text-slate-400"}`}>
+        <span className={`min-w-0 truncate ${selected?.value ? "" : "font-normal text-ink-muted"}`}>
           {selected ? selected.label : placeholder}
         </span>
         <ChevronDown
           aria-hidden
-          className={`shrink-0 text-slate-400 transition-transform duration-150 ${size === "sm" ? "h-3.5 w-3.5" : "h-4 w-4"} ${open ? "rotate-180" : ""}`}
+          className={`size-4 shrink-0 text-ink-muted transition-transform duration-150 ${open ? "rotate-180" : ""}`}
         />
       </button>
 
@@ -328,58 +326,18 @@ export function Select({
         />
       ) : null}
 
-      {mounted
+      <Sheet open={open && asSheet} onClose={close} title={title} layer="picker">
+        {list}
+      </Sheet>
+      {mounted && open && !asSheet && pos
         ? createPortal(
-            <AnimatePresence>
-              {open && asSheet ? (
-                <motion.div
-                  key="sheet"
-                  className="fixed inset-0 z-[var(--z-picker)] flex items-end bg-black/60"
-                  {...overlayFade}
-                  onClick={(event) => event.target === event.currentTarget && close()}
-                >
-                  <motion.div
-                    ref={panelRef}
-                    role="dialog"
-                    aria-modal="true"
-                    aria-label={title}
-                    initial={{ y: "100%" }}
-                    animate={{ y: 0 }}
-                    exit={{ y: "100%" }}
-                    transition={transitions.slow}
-                    className="pb-safe flex max-h-[75dvh] w-full flex-col rounded-t-3xl border-t border-white/10 bg-slate-900 shadow-2xl"
-                  >
-                    <div aria-hidden className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-white/15" />
-                    <div className="flex items-center justify-between gap-3 border-b border-white/5 py-1 pr-2 pl-6">
-                      <p className="min-w-0 truncate text-base font-semibold text-white">{title}</p>
-                      <button
-                        type="button"
-                        onClick={close}
-                        aria-label="Close"
-                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-white/5 hover:text-white"
-                      >
-                        <X className="h-5 w-5" />
-                      </button>
-                    </div>
-                    {list}
-                  </motion.div>
-                </motion.div>
-              ) : null}
-              {open && !asSheet && pos ? (
-                <motion.div
-                  key="popover"
-                  ref={panelRef}
-                  initial={{ opacity: 0, y: pos.top !== undefined ? -4 : 4 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0 }}
-                  transition={transitions.fast}
-                  style={{ left: pos.left, width: pos.width, top: pos.top, bottom: pos.bottom }}
-                  className="fixed z-[var(--z-picker)] min-w-44 overflow-hidden rounded-xl border border-white/10 bg-slate-900 shadow-2xl shadow-black/50"
-                >
-                  {list}
-                </motion.div>
-              ) : null}
-            </AnimatePresence>,
+            <div
+              ref={panelRef}
+              style={{ left: pos.left, width: pos.width, top: pos.top, bottom: pos.bottom }}
+              className="popover fixed z-(--z-picker) min-w-44 overflow-hidden rounded-control"
+            >
+              {list}
+            </div>,
             document.body,
           )
         : null}

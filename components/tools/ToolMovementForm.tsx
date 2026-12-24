@@ -1,18 +1,22 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { Minus, Plus, X } from "lucide-react";
 import { toast } from "sonner";
-import { ModalShell } from "@/components/ui/motion";
+import { Button } from "@/components/ui/Button";
+import { CountInput } from "@/components/ui/CountInput";
+import { Field, TextArea } from "@/components/ui/Field";
+import { ErrorNotice } from "@/components/ui/page-primitives";
+import { Select } from "@/components/ui/Select";
+import { Sheet } from "@/components/ui/Sheet";
 import type { ClientResult } from "@/lib/http/client";
 import { friendlyErrorMessage } from "@/lib/ui/toastMessages";
 import {
+  MOVEMENT_VERBS,
   movementOutcome,
   movementSentence,
   quantityError,
   type MovementActionName,
 } from "./movementFormState";
-import { Select } from "@/components/ui/Select";
 
 export type MovementOperation = { action: MovementActionName; toolId?: string };
 export type MovementToolChoice = {
@@ -37,15 +41,7 @@ const TITLES: Record<MovementActionName, string> = {
   return: "Return to godown",
   transfer: "Transfer to another site",
   add: "Add stock",
-  remove: "Remove damaged / lost stock",
-};
-const VERBS: Record<MovementActionName, string> = {
-  send: "Send",
-  receive: "Receive",
-  return: "Return",
-  transfer: "Transfer",
-  add: "Add",
-  remove: "Remove",
+  remove: "Remove damaged or lost",
 };
 
 export function ToolMovementForm({
@@ -106,7 +102,7 @@ export function ToolMovementForm({
   const from =
     action === "return" || action === "transfer" ? siteName : "Godown";
   const to = pickDestination
-    ? (target?.name ?? "Select a site")
+    ? (target?.name ?? "a site")
     : action === "receive"
       ? siteName
       : "Godown";
@@ -226,298 +222,164 @@ export function ToolMovementForm({
     }
   }
 
+  const locked = busy || uncertain;
+  const blocked =
+    busy ||
+    refreshing ||
+    !selected ||
+    Boolean(qtyError) ||
+    (pickDestination && !target) ||
+    needsReview ||
+    Boolean(changed) ||
+    uncertain;
+
   return (
-    <ModalShell
+    <Sheet
       open={operation !== null}
       onClose={onClose}
-      ariaLabelledBy={`${id}-title`}
-      overlayClassName="fixed inset-0 z-[var(--z-overlay)] flex items-end justify-center bg-black/60 p-2 sm:items-center sm:p-4"
-      className="flex max-h-[calc(100dvh-1rem)] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-white/10 bg-slate-900 shadow-2xl"
+      closeLabel="Close movement"
+      title={TITLES[action]}
+      description={action === "add" || action === "remove" ? "Company godown" : `${from} to ${to}`}
+      footer={
+        !loading &&
+        !error && (
+          <Button type="submit" form={`${id}-form`} disabled={blocked} loading={busy} className="w-full min-w-0 [overflow-wrap:anywhere]">
+            {selected && !qtyError ? `${MOVEMENT_VERBS[action]} ${Number(rawQty)} × ${selected.name}` : TITLES[action]}
+          </Button>
+        )
+      }
     >
-      <header className="flex items-start justify-between gap-3 border-b border-white/10 p-5">
-        <div className="min-w-0">
-          <h2 id={`${id}-title`} className="text-lg font-semibold text-white">
-            {TITLES[action]}
-          </h2>
-          <p className="mt-1 text-sm text-slate-400">
-            {action === "add" || action === "remove"
-              ? "Company godown"
-              : `${from} → ${to}`}
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close movement"
-          className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-slate-300 hover:bg-white/5"
-        >
-          <X className="h-5 w-5" />
-        </button>
-      </header>
-      <form
-        onSubmit={(event) => void submit(event)}
-        className="overflow-y-auto overscroll-contain p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
-      >
+      <form id={`${id}-form`} onSubmit={(event) => void submit(event)} noValidate>
         {loading ? (
-          <p role="status" className="py-4 text-sm text-slate-400">
+          <p role="status" className="py-4 text-sm text-ink-muted">
             Loading available tools…
           </p>
         ) : error ? (
-          <div role="alert" className="text-sm text-slate-300">
-            <p>Couldn't load the latest choices</p>
-            <button
-              type="button"
-              onClick={onRetry}
-              className="min-h-11 font-semibold text-blue-400"
-            >
-              Try again
-            </button>
-          </div>
+          <ErrorNotice message="Couldn't load the latest choices" onRetry={onRetry} />
         ) : (
-          <div className="space-y-5">
+          <div className="grid gap-4.5">
             {operation?.toolId ? (
-              <p className="break-words text-base font-semibold text-white">
+              <p className="text-lg font-medium leading-tight [overflow-wrap:anywhere]">
                 {selected?.name ?? "This tool is no longer available here."}
               </p>
             ) : (
-              <label
-                className="block text-sm font-medium text-slate-300"
-                htmlFor={`${id}-tool`}
-              >
-                Tool
+              <Field id={`${id}-tool`} label="Tool">
                 <Select
                   id={`${id}-tool`}
                   value={selectedId}
-                  disabled={busy || uncertain}
-                  label="Tool"
-                  className="mt-2"
+                  disabled={locked}
                   onChange={(next) => {
-                    const tool = tools.find(
-                      (item) => item.toolId === next,
-                    );
+                    const tool = tools.find((item) => item.toolId === next);
                     setSelectedId(next);
-                    setReviewed(
-                      tool
-                        ? { toolId: tool.toolId, version: tool.version }
-                        : null,
-                    );
+                    setReviewed(tool ? { toolId: tool.toolId, version: tool.version } : null);
                     setNeedsReview(false);
                     setMessage("");
                   }}
                   options={[
-                    { value: "", label: "Select a tool" },
-                    ...tools.map((tool) => ({
-                      value: tool.toolId,
-                      label: `${tool.name} · ${tool.available} available`,
-                    })),
+                    { value: "", label: "Choose a tool" },
+                    ...tools.map((tool) => ({ value: tool.toolId, label: `${tool.name}, ${tool.available} available` })),
                   ]}
                 />
-              </label>
+              </Field>
             )}
-            {tools.length === 0 ? (
-              <p className="text-sm text-slate-400">
-                No tools available in godown
-              </p>
-            ) : null}
-            {pickDestination ? (
-              <label
-                className="block text-sm font-medium text-slate-300"
-                htmlFor={`${id}-site`}
+            {tools.length === 0 && <p className="text-sm text-ink-muted">No tools available in godown</p>}
+            {pickDestination && (
+              <Field
+                id={`${id}-site`}
+                label="Destination site"
+                hint={sites.length === 0 ? "There is no other site to send to" : undefined}
               >
-                Destination site
                 <Select
                   id={`${id}-site`}
                   value={targetId}
-                  disabled={busy || uncertain}
-                  label="Destination site"
-                  className="mt-2"
+                  disabled={locked}
                   onChange={setTargetId}
                   options={[
-                    { value: "", label: "Select a site" },
+                    { value: "", label: "Choose a site" },
                     ...sites.map((site) => ({ value: site.siteId, label: site.name })),
                   ]}
                 />
-                {sites.length === 0 ? (
-                  <span className="mt-2 block text-sm text-slate-400">
-                    No other available sites to transfer to
-                  </span>
-                ) : null}
-              </label>
-            ) : null}
-            {selected ? (
+              </Field>
+            )}
+            {selected && (
               <div>
-                <label
-                  htmlFor={`${id}-qty`}
-                  className="text-sm font-medium text-slate-300"
-                >
-                  Quantity{" "}
-                  <span className="font-normal text-slate-400">
-                    · {selected.available} available
-                    {action === "add" ? " to add" : ""}
-                  </span>
-                </label>
-                <div className="mt-2 flex items-center gap-2">
-                  <button
-                    type="button"
-                    aria-label="Decrease quantity"
-                    disabled={
-                      busy ||
-                      uncertain ||
-                      !/^\d+$/.test(rawQty) ||
-                      Number(rawQty) <= 1
-                    }
-                    onClick={() => setRawQty(String(Number(rawQty) - 1))}
-                    className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-white/10 text-white disabled:opacity-30"
-                  >
-                    <Minus className="h-4 w-4" />
-                  </button>
-                  <input
-                    id={`${id}-qty`}
-                    type="text"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    value={rawQty}
-                    disabled={busy || uncertain}
-                    onChange={(event) => setRawQty(event.target.value)}
-                    aria-invalid={Boolean(qtyError)}
-                    aria-describedby={`${id}-qty-error`}
-                    className="input-standard h-12 min-w-0 text-center text-base tabular-nums"
-                  />
-                  <button
-                    type="button"
-                    aria-label="Increase quantity"
-                    disabled={
-                      busy ||
-                      uncertain ||
-                      !/^\d+$/.test(rawQty) ||
-                      Number(rawQty) >= selected.available
-                    }
-                    onClick={() => setRawQty(String(Number(rawQty) + 1))}
-                    className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-white/10 text-white disabled:opacity-30"
-                  >
-                    <Plus className="h-4 w-4" />
-                  </button>
-                </div>
-                <p
-                  id={`${id}-qty-error`}
-                  className="mt-2 min-h-5 text-sm text-rose-400"
-                >
-                  {qtyError}
+                <CountInput
+                  id={`${id}-qty`}
+                  label="Quantity"
+                  value={rawQty}
+                  onChange={setRawQty}
+                  rules={{ min: 1, max: selected.available, step: 1 }}
+                  disabled={locked}
+                  error={qtyError}
+                />
+                <p className="mt-1.5 text-sm text-ink-muted">
+                  {selected.available.toLocaleString("en-IN")} available{action === "add" ? " to add" : ""}
                 </p>
               </div>
-            ) : null}
-            <label
-              className="block text-sm font-medium text-slate-300"
-              htmlFor={`${id}-note`}
-            >
-              Note{" "}
-              <span className="font-normal text-slate-400">(optional)</span>
-              <textarea
+            )}
+            <Field id={`${id}-note`} label="Note (optional)">
+              <TextArea
                 id={`${id}-note`}
+                rows={2}
                 value={note}
                 maxLength={500}
-                disabled={busy || uncertain}
+                disabled={locked}
                 onChange={(event) => setNote(event.target.value)}
-                rows={2}
-                placeholder="e.g. Sent with the driver"
-                className="input-standard mt-2 resize-y text-base"
+                placeholder="Sent with the driver, for example"
               />
-            </label>
-            {message ? (
-              <p
-                role="alert"
-                className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-sm text-amber-200"
-              >
+            </Field>
+            {message && (
+              <p role="alert" className="rounded-control bg-warning-soft px-4 py-3 text-sm font-medium text-warning">
                 {message}
               </p>
-            ) : null}
-            {(needsReview || changed) && !uncertain ? (
-              <div className="text-sm text-amber-200">
+            )}
+            {(needsReview || changed) && !uncertain && (
+              <div className="grid justify-items-start gap-2 text-sm text-warning">
                 <p>Review the latest stock before saving this movement</p>
-                <button
-                  type="button"
-                  disabled={
-                    busy ||
-                    refreshing ||
-                    !selected ||
-                    (needsReview && !reviewReady)
-                  }
+                <Button
+                  size="sm"
+                  variant="raised"
+                  disabled={busy || refreshing || !selected || (needsReview && !reviewReady)}
                   onClick={() => {
                     if (!selected) return;
                     // Acknowledge exactly the balance currently displayed.
                     // Any subsequent change is still rejected by its version.
-                    setReviewed({
-                      toolId: selected.toolId,
-                      version: selected.version,
-                    });
+                    setReviewed({ toolId: selected.toolId, version: selected.version });
                     setNeedsReview(false);
                     setMessage("");
                   }}
-                  className="mt-2 min-h-11 rounded-lg border border-amber-500/30 px-3 font-semibold disabled:opacity-40"
                 >
                   {refreshing ? "Refreshing…" : "Review updated stock"}
-                </button>
-                {needsReview && !reviewReady ? (
-                  <button
-                    type="button"
+                </Button>
+                {needsReview && !reviewReady && (
+                  <Button
+                    variant="link"
                     disabled={busy || refreshing}
                     onClick={async () => {
                       const requestSession = session.current.id;
                       const ok = await refresh(requestSession);
-                      if (session.current.id === requestSession)
-                        setReviewReady(ok);
+                      if (session.current.id === requestSession) setReviewReady(ok);
                     }}
-                    className="min-h-11 px-3 text-sm font-semibold text-blue-400"
                   >
                     Refresh stock
-                  </button>
-                ) : null}
+                  </Button>
+                )}
               </div>
-            ) : null}
-            {uncertain ? (
-              <div className="text-sm text-slate-300">
-                <button
-                  type="button"
-                  disabled={refreshing}
-                  onClick={() => void refresh()}
-                  className="min-h-11 font-semibold text-blue-400"
-                >
+            )}
+            {uncertain && (
+              <div className="grid justify-items-start text-sm text-ink-muted">
+                <Button variant="link" disabled={refreshing} onClick={() => void refresh()}>
                   {refreshing ? "Checking…" : "Check latest stock"}
-                </button>
-                <p>
-                  Close this form and check movement history before recording a
-                  new movement.
-                </p>
+                </Button>
+                <p>Close this form and check the movement history before recording it again.</p>
               </div>
-            ) : null}
-            {selected && !qtyError ? (
-              <p className="break-words rounded-xl bg-white/5 p-3 text-sm leading-relaxed text-slate-300">
-                {sentence}
-              </p>
-            ) : null}
-            <button
-              type="submit"
-              disabled={
-                busy ||
-                refreshing ||
-                !selected ||
-                Boolean(qtyError) ||
-                (pickDestination && !target) ||
-                needsReview ||
-                Boolean(changed) ||
-                uncertain
-              }
-              className="min-h-12 w-full break-words rounded-xl bg-blue-600 px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              {busy
-                ? "Saving…"
-                : selected && !qtyError
-                  ? `${VERBS[action]} ${Number(rawQty)} × ${selected.name}`
-                  : TITLES[action]}
-            </button>
+            )}
+            {selected && !qtyError && (
+              <p className="rounded-control bg-accent-soft px-4 py-3 text-sm [overflow-wrap:anywhere]">{sentence}</p>
+            )}
           </div>
         )}
       </form>
-    </ModalShell>
+    </Sheet>
   );
 }

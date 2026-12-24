@@ -1,4 +1,14 @@
+import type { Locator, Page } from "@playwright/test";
+
 import { test, expect } from "./fixtures/tools";
+
+test.use({ serviceWorkers: "block" });
+
+/** Picks from one of our dropdowns, whose list opens over the dialog. */
+async function pick(page: Page, dialog: Locator, field: string, option: RegExp) {
+  await dialog.getByRole("combobox", { name: field, exact: true }).click();
+  await page.getByRole("option", { name: option }).click();
+}
 
 test("supervisors can reach only their site tools and owned destinations", async ({
   page,
@@ -44,12 +54,12 @@ test("partial and full returns refresh counts and retain movement history", asyn
     .getByRole("button", { name: "Return to godown", exact: true })
     .click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByRole("textbox", { name: /Quantity/ }).fill("5");
+  await dialog.getByRole("spinbutton", { name: "Quantity" }).fill("5");
   await expect(dialog.getByText("Only 2 available.")).toBeVisible();
   await expect(
     dialog.getByRole("button", { name: "Return to godown", exact: true }),
   ).toBeDisabled();
-  await dialog.getByRole("textbox", { name: /Quantity/ }).fill("1");
+  await dialog.getByRole("spinbutton", { name: "Quantity" }).fill("1");
   await dialog
     .getByRole("button", { name: `Return 1 × ${tools.toolName}`, exact: true })
     .click();
@@ -85,23 +95,17 @@ test("receive and transfer preselect the current site", async ({
     .getByRole("button", { name: "Receive from godown", exact: true })
     .click();
   let dialog = page.getByRole("dialog");
-  await dialog
-    .getByRole("combobox", { name: "Tool", exact: true })
-    .selectOption(tools.toolId);
+  await pick(page, dialog, "Tool", new RegExp(tools.toolName));
   await dialog
     .getByRole("button", { name: `Receive 1 × ${tools.toolName}`, exact: true })
     .click();
   await expect(page.getByText("3 here", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Transfer", exact: true }).click();
   dialog = page.getByRole("dialog");
-  await dialog
-    .getByRole("combobox", { name: "Destination site", exact: true })
-    .selectOption(tools.target);
-  await expect(
-    dialog
-      .getByRole("combobox", { name: "Destination site", exact: true })
-      .locator("option"),
-  ).toHaveCount(2);
+  // Only sites this supervisor runs: the prompt and the one other site.
+  await dialog.getByRole("combobox", { name: "Destination site", exact: true }).click();
+  await expect(page.getByRole("option")).toHaveCount(2);
+  await page.getByRole("option", { name: /^Kochi/ }).click();
   await dialog
     .getByRole("button", {
       name: `Transfer 1 × ${tools.toolName}`,
@@ -122,7 +126,7 @@ test("conflict preserves input and requires explicit review", async ({
     .getByRole("button", { name: "Return to godown", exact: true })
     .click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByRole("textbox", { name: /Quantity/ }).fill("2");
+  await dialog.getByRole("spinbutton", { name: "Quantity" }).fill("2");
   const moved = await page.request.post(`/api/sites/${tools.source}/tools`, {
     data: {
       kind: "receive",
@@ -135,7 +139,7 @@ test("conflict preserves input and requires explicit review", async ({
   await dialog
     .getByRole("button", { name: `Return 2 × ${tools.toolName}`, exact: true })
     .click();
-  await expect(dialog.getByRole("textbox", { name: /Quantity/ })).toHaveValue(
+  await expect(dialog.getByRole("spinbutton", { name: "Quantity" })).toHaveValue(
     "2",
   );
   await expect(
@@ -190,7 +194,7 @@ test("an older pending save cannot close a newly opened movement", async ({
     page
       .getByRole("dialog")
       .getByRole("combobox", { name: "Tool", exact: true }),
-  ).toHaveValue("");
+  ).toContainText("Choose a tool");
 });
 
 test("company overview is readable on a narrow phone and links to site stock", async ({
@@ -201,14 +205,14 @@ test("company overview is readable on a narrow phone and links to site stock", a
   await page.setViewportSize({ width: 320, height: 740 });
   await page.goto("/app/tools");
   await expect(
-    page.getByRole("heading", { name: "Company Tools" }),
+    page.getByRole("heading", { name: "Tools", exact: true }),
   ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "New tool type", exact: true }),
   ).toBeVisible();
-  await expect(page.getByText("items total", { exact: false })).toBeVisible();
+  await expect(page.getByText("Items in total")).toBeVisible();
   await page.getByLabel("Search company tools").fill(tools.toolName);
-  await page.getByText("Locations & stock actions", { exact: true }).click();
+  await page.getByRole("button", { name: `Locations and stock for ${tools.toolName}` }).click();
   await expect(
     page.locator(`a[href="/app/sites/${tools.source}/tools"]`),
   ).toBeVisible();

@@ -95,7 +95,7 @@ export default async function OperationDetailPage({
 
     return (
       <AllOperationsPageClient
-        site={{ name: site.name, location: site.location }}
+        site={{ name: site.name }}
         siteId={siteId}
         initialRows={combinedRows}
         initialFilters={{ from, to, sort, types: rawTypes, adjustedRange: swapped }}
@@ -114,11 +114,9 @@ export default async function OperationDetailPage({
   };
 
   const rawView = getValue("view");
-  const initialView =
-    type === "incident" ? "all"
-    : highlight ? "all"           // global-search deep-link → show the list so the row highlights
-    : rawView === "all" ? "all"
-    : "category";
+  // Days by default; the added-up view on request. A link from search always
+  // opens the days, where the entry can be shown.
+  const initialView = rawView === "types" && !highlight && type !== "incident" ? "types" : "days";
 
   const entries = await getEntriesBySite(siteId, type as EntryType, {
     from: initialFilters.from || undefined,

@@ -1,14 +1,25 @@
 'use client';
 
+import { Plus } from 'lucide-react';
+
 import type { DashboardData } from '@/lib/services/dashboard';
 
+import { PeopleThisWeek } from '@/components/operations/PeopleThisWeek';
 import { ToolSummaryTile } from '@/components/tools/ToolSummaryTile';
+import { ButtonLink } from '@/components/ui/ButtonLink';
+import { PageHeading } from '@/components/ui/page-primitives';
+import { can } from '@/lib/auth/capabilities';
+import { parseDateValue } from '@/lib/ui/localDate';
+import { useLocalToday } from '@/lib/ui/useLocalToday';
 
 import { ArchivedSites } from './ArchivedSites';
-import { SitesCard } from './SitesCard';
+import { DailySpendTile } from './DailySpendTile';
+import { LatestSitePass } from './LatestSitePass';
+import { SitesList } from './SitesList';
 import type { SiteRowData } from './SiteRow';
 
 export function DashboardPageClient({ data, showToolTile = false }: { data: DashboardData; showToolTile?: boolean }) {
+  const today = useLocalToday();
   const sites: SiteRowData[] = data.sites.map((s) => ({
     id: s.siteId,
     name: s.name,
@@ -18,19 +29,44 @@ export function DashboardPageClient({ data, showToolTile = false }: { data: Dash
     updatedAt: s.updatedAt,
   }));
   const archivedSites = data.archivedSites.map((s) => ({ siteId: s.siteId, name: s.name, location: s.location }));
+  const canCreate = can(data.role, 'site:create');
+
+  // Newest first (lib/services/dashboard.ts).
+  const latest = data.sites[0];
 
   return (
-    <div className="space-y-6 pb-20">
-      {/* Sites: the Active-Sites count now lives in this card's header, so the
-          stat and the list are one thing instead of two redundant blocks. */}
-      <SitesCard sites={sites} />
-
-      {/* Company Tools KPI tile — a genuinely separate destination (/app/tools). */}
-      {showToolTile ? <ToolSummaryTile /> : null}
-
-      <div className="pt-2.5">
-        <ArchivedSites sites={archivedSites} />
+    <>
+      <PageHeading
+        title="Sites"
+        // The phone's own date; a space until it is known, so nothing moves.
+        subtitle={
+          today
+            ? parseDateValue(today).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^(\w+) /, '$1, ')
+            : '\u00a0'
+        }
+      />
+      <div className="cols">
+        <div>
+          {latest && <DailySpendTile />}
+          {latest && <LatestSitePass site={{ ...latest, id: latest.siteId }} />}
+          <SitesList sites={sites} canCreate={canCreate} />
+        </div>
+        <div>
+          {showToolTile && <ToolSummaryTile />}
+          {latest && (
+            // Larger screens only; hidden, it never loads.
+            <div className="hidden lg:block">
+              <PeopleThisWeek siteId={latest.siteId} siteName={latest.name} />
+            </div>
+          )}
+          {canCreate && latest && (
+            <ButtonLink href="/app/sites/new" variant="raised" icon={Plus}>
+              Add site
+            </ButtonLink>
+          )}
+          <ArchivedSites sites={archivedSites} />
+        </div>
       </div>
-    </div>
+    </>
   );
 }
