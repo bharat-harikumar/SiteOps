@@ -1,0 +1,116 @@
+"use client";
+
+import { Minus, Plus } from "lucide-react";
+import { startTransition, useState, type CSSProperties } from "react";
+
+import { clampPercent, countScale } from "@/lib/ui/scale";
+
+import { IconButton } from "./Button";
+import { useFieldState } from "./Field";
+
+const SLIDER_LIMIT = 1000; // Past this a finger cannot pick a number.
+
+/**
+ * Counting people or things: type it, tap − / +, or drag the numbered slider.
+ * Works on the form's own strings, so an empty field stays empty and never
+ * turns into 0, and anything odd ("3.5") is left for the form's validator.
+ */
+export function CountInput({
+  id,
+  label,
+  value,
+  onChange,
+  rules,
+  slider = false,
+  floor = 20,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (next: string) => void;
+  rules: { min: number; max?: number; step: number; required?: boolean };
+  slider?: boolean;
+  floor?: 20 | 100;
+}) {
+  const fieldState = useFieldState();
+  // While a finger is on the slider the number follows it here, and the form
+  // around it catches up without holding the finger back.
+  const [drag, setDrag] = useState<{ from: string; now: string; scale: ReturnType<typeof countScale> } | null>(null);
+  const shown = drag?.now ?? value;
+
+  const number = shown.trim() === "" ? null : Number(shown);
+  const { min, max = Number.POSITIVE_INFINITY } = rules;
+  const within = (next: number) => String(Math.min(max, Math.max(min, next)));
+  const stepTo = (next: number) => onChange(within(next));
+
+  const canSlide = slider && (number === null || (Number.isInteger(number) && number >= 0 && number <= SLIDER_LIMIT));
+  const scale = drag?.scale ?? countScale(number ?? 0, floor);
+
+  function finishDrag(next: string) {
+    if (!drag) return;
+    setDrag(null);
+    onChange(next);
+  }
+
+  return (
+    <div className="grid gap-2.5">
+      <div className="flex items-center gap-3">
+        <IconButton
+          label={`One fewer: ${label}`}
+          icon={Minus}
+          disabled={number === null || number <= min}
+          onClick={() => stepTo(Math.ceil(number ?? 0) - 1)}
+        />
+        <input
+          {...fieldState}
+          id={id}
+          type="number"
+          inputMode="numeric"
+          value={shown}
+          onChange={(event) => onChange(event.target.value)}
+          {...rules}
+          className="field-box num min-h-12 w-full min-w-0 flex-1 px-3 text-center text-2xl font-semibold"
+        />
+        <IconButton
+          label={`One more: ${label}`}
+          icon={Plus}
+          disabled={number !== null && number >= max}
+          onClick={() => stepTo(Math.floor(number || 0) + 1)}
+        />
+      </div>
+      {canSlide && (
+        <div className="count-slider sunken rounded-control">
+          <div
+            className="count-marks"
+            style={{ "--at": `${clampPercent(((number ?? 0) / scale.max) * 100)}%`, "--marks": scale.max / scale.step } as CSSProperties}
+            aria-hidden="true"
+          >
+            {scale.labels.map((mark) => (
+              <span key={mark} className="num text-xs leading-none text-ink-muted" style={{ left: `${(mark / scale.max) * 100}%` }}>
+                {mark}
+              </span>
+            ))}
+          </div>
+          <input
+            type="range"
+            aria-label={`${label}, slider`}
+            min={0}
+            max={scale.max}
+            step={scale.step}
+            value={number ?? 0}
+            onPointerDown={() => setDrag({ from: value, now: value, scale })}
+            onChange={(event) => {
+              const next = within(Number(event.target.value));
+              if (!drag) return onChange(next); // Arrow keys.
+              setDrag({ ...drag, now: next });
+              startTransition(() => onChange(next));
+            }}
+            onPointerUp={() => finishDrag(shown)}
+            // The finger turned out to be scrolling the page.
+            onPointerCancel={() => finishDrag(drag?.from ?? value)}
+          />
+        </div>
+      )}
+    </div>
+  );
+}

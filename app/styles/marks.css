@@ -1,0 +1,117 @@
+/* Charts and the counting slider. --mark is the colour of a filled part; the
+   dark tile swaps it. Nothing here animates. */
+@layer components {
+  :root {
+    --mark: var(--viz);
+  }
+
+  .solid-tile {
+    --mark: var(--tile-viz);
+  }
+
+  .track {
+    background-color: color-mix(in srgb, currentColor 18%, transparent);
+  }
+
+  .dial circle {
+    fill: none;
+    stroke-width: 9;
+  }
+
+  /* A ruler: a tall line each quarter, a short one each twentieth. The second
+     copy, in colour, is cut at the value. */
+  .tape,
+  .tape::after {
+    background:
+      linear-gradient(90deg, currentColor 2px, transparent 0) 0 100% / calc((100% - 2px) / 4) 100% repeat-x,
+      linear-gradient(90deg, currentColor 2px, transparent 0) 0 100% / calc((100% - 2px) / 20) 55% repeat-x;
+  }
+
+  .tape {
+    position: relative;
+    height: 24px;
+    color: var(--field-line);
+  }
+
+  .tape::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    color: var(--mark);
+    clip-path: inset(0 calc(100% - var(--at)) 0 0);
+  }
+
+  /* The slider's marks sit under the middle of its 24px thumb at each step. */
+  .count-slider {
+    position: relative;
+    height: 74px;
+  }
+
+  .count-marks {
+    position: absolute;
+    inset: 12px 25px auto;
+    height: 26px;
+  }
+
+  .count-marks::before,
+  .count-marks::after {
+    content: "";
+    position: absolute;
+    inset: 0 -1px;
+    background:
+      linear-gradient(90deg, currentColor 2px, transparent 0) 0 100% / calc((100% - 2px) / 4) 100% repeat-x,
+      linear-gradient(90deg, currentColor 2px, transparent 0) 0 100% / calc((100% - 2px) / var(--marks)) 50% repeat-x;
+    color: var(--field-line);
+  }
+
+  .count-marks::after {
+    color: var(--mark);
+    clip-path: inset(0 calc(100% - var(--at)) 0 0);
+  }
+
+  .count-marks > span {
+    position: absolute;
+    top: 34px;
+    transform: translateX(-50%);
+  }
+
+  .count-slider > input {
+    -webkit-appearance: none;
+    appearance: none;
+    position: absolute;
+    inset: 3px 13px auto;
+    width: calc(100% - 26px);
+    height: 44px;
+    margin: 0;
+    background: none;
+    cursor: pointer;
+    /* A scroll that starts on the slider stays a scroll. */
+    touch-action: pan-y;
+  }
+
+  .count-slider > input::-webkit-slider-runnable-track {
+    height: 44px;
+    background: none;
+  }
+
+  .count-slider > input::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 24px;
+    height: 44px;
+    border-radius: 9px;
+    background: linear-gradient(90deg, transparent 11px, var(--card) 0 13px, transparent 0) center / 100% 18px no-repeat var(--mark);
+    box-shadow: 1px 3px 7px var(--shade);
+  }
+
+  .count-slider > input::-moz-range-track {
+    background: none;
+  }
+
+  .count-slider > input::-moz-range-thumb {
+    width: 24px;
+    height: 44px;
+    border: 0;
+    border-radius: 9px;
+    background: var(--mark);
+  }
+}

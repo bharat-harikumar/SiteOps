@@ -29,9 +29,10 @@ function measureCalendar(trigger: HTMLElement): CalendarPos {
   const width = Math.min(368, vw - EDGE * 2);
   const left = Math.min(Math.max(rect.left, EDGE), vw - width - EDGE);
   const below = placeBelow(rect, window.innerHeight, CALENDAR_HEIGHT);
-  return below
-    ? { left, width, top: rect.bottom + 8 }
-    : { left, width, bottom: window.innerHeight - rect.top + 8 };
+  if (!below) return { left, width, bottom: window.innerHeight - rect.top + 8 };
+  // With too little room on both sides, cover the field rather than run off the screen.
+  const lowest = window.innerHeight - CALENDAR_HEIGHT - 8;
+  return { left, width, top: Math.max(8, Math.min(rect.bottom + 8, lowest)) };
 }
 
 export function parseDateValue(value: string) {
