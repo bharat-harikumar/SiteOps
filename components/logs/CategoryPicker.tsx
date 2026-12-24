@@ -4,11 +4,15 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { confirmDialog } from "@/lib/ui/confirm";
 import { notifyError } from "@/lib/ui/toast";
-import { motion } from "motion/react";
-import { AlertCircle, AlertTriangle, ChevronRight, Loader2, Plus, Shapes, Trash2 } from 'lucide-react';
+import { AlertCircle, AlertTriangle, ChevronRight, Loader2, Plus, Trash2 } from "lucide-react";
 
-import { ModalShell } from "@/components/ui/motion";
-import { EntryTypeIcon, entryTypeFromName } from "@/components/constants/EntryTypeIcon";
+import { entryTypeFromName } from "@/components/constants/EntryTypeIcon";
+import { Button, IconButton } from "@/components/ui/Button";
+import { Field, TextArea, TextInput } from "@/components/ui/Field";
+import { ListRow } from "@/components/ui/ListRow";
+import { PageHeading, PageStack } from "@/components/ui/page-primitives";
+import { Sheet } from "@/components/ui/Sheet";
+import { TypeIcon } from "@/components/ui/TypeIcon";
 import { requestJson } from "@/lib/http/client";
 import { useDebouncedValue } from "@/lib/hooks/useDebouncedValue";
 import { Select } from "@/components/ui/Select";
@@ -49,6 +53,10 @@ type Props = {
   role: "Admin" | "Supervisor";
   siteId?: string;
 };
+
+// entryTypeFromName does not know incidents.
+const typeOf = (name: string) =>
+  entryTypeFromName(name) ?? (name.toLowerCase().includes("incident") ? "incident" : null);
 
 export function CategoryPicker({ initialCategories = [], onSelect, role, siteId }: Props) {
   const [catalog, setCatalog] = useState<CategoryOption[]>(initialCategories);
@@ -177,212 +185,167 @@ export function CategoryPicker({ initialCategories = [], onSelect, role, siteId 
     toast.success(`Deleted "${category.name}"`);
   }
 
+  const closeModal = () => {
+    setOpenModal(false);
+    resetModal();
+  };
+  const setField = (index: number, patch: Partial<CustomFieldDraft>) =>
+    setFields((prev) => prev.map((item, i) => (i === index ? { ...item, ...patch } : item)));
+
   return (
-    <div className="space-y-4">
-      {/* Section header */}
-      <div className="flex items-center justify-between px-1 mb-6">
-        <div>
-          <h3 className="text-xl font-semibold tracking-tight text-white">Select Log Category</h3>
-          <p className="text-sm text-slate-500 font-medium mt-1.5">
-            Pick the type of operation you want to record
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => setOpenModal(true)}
-          className="btn-secondary flex items-center gap-1.5 px-3 py-2"
-        >
-          <Plus className="w-4 h-4" />
-          Add
-        </button>
-      </div>
+    <PageStack>
+      <PageHeading
+        title="Select Log Category"
+        subtitle="Pick the type of operation you want to record"
+        actions={
+          <Button variant="raised" size="sm" icon={Plus} onClick={() => setOpenModal(true)}>
+            Add
+          </Button>
+        }
+      />
 
-      {/* Category grid */}
-      <div className="grid grid-cols-1 gap-3">
-        {catalog.map((c, i) => (
-          <motion.div
-            key={c.categoryId}
-            initial={{ opacity: 0, scale: 0.98 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ delay: i * 0.05 }}
-            className="card-standard group flex items-center justify-between text-left hover:bg-white/5 transition active:scale-[0.99]"
-          >
-            <button
-              type="button"
+      <ul className="grid gap-2.5 lg:grid-cols-2">
+        {catalog.map((c) => (
+          <li key={c.categoryId}>
+            <ListRow
               onClick={() => onSelect(c)}
-              className="flex-1 flex items-center gap-5 p-5 text-left"
-            >
-              <div className="w-14 h-14 bg-white/5 border border-white/5 rounded-2xl flex items-center justify-center transition-colors group-hover:bg-white/10 text-blue-400 shrink-0">
-                {(() => {
-                  const mappedType = entryTypeFromName(c.name);
-                  return mappedType ? (
-                    <EntryTypeIcon type={mappedType} className="w-8 h-8" />
-                  ) : (
-                    <Shapes className="w-6 h-6" />
-                  );
-                })()}
-              </div>
-              <div className="space-y-1 min-w-0">
-                <h4 className="font-semibold text-slate-200 tracking-tight group-hover:text-blue-400 transition-colors">
-                  {c.name}
-                </h4>
-              </div>
-            </button>
-
-            <div className="flex items-center gap-2 pr-4">
-              {role === "Admin" && (
-                <button
-                  type="button"
-                  onClick={() => void handleDelete(c)}
-                  disabled={deletingId === c.categoryId}
-                  title="Delete category"
-                  aria-label={`Delete category ${c.name}`}
-                  className="p-2 text-slate-600 hover:text-red-400 hover:bg-red-500/10 rounded-xl transition disabled:opacity-40"
-                >
-                  {deletingId === c.categoryId ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <Trash2 className="w-4 h-4" />
+              leading={<TypeIcon type={typeOf(c.name)} />}
+              // Lets "Machinery/Equipment" break at the slash on a narrow phone.
+              title={c.name.split("/").flatMap((part, i) => (i ? ["/", <wbr key={i} />, part] : [part]))}
+              actions={
+                <>
+                  {role === "Admin" && (
+                    <IconButton
+                      label={`Delete category ${c.name}`}
+                      title="Delete category"
+                      tone="danger"
+                      icon={deletingId === c.categoryId ? Loader2 : Trash2}
+                      className={deletingId === c.categoryId ? "[&_svg]:animate-spin" : ""}
+                      disabled={deletingId === c.categoryId}
+                      onClick={() => void handleDelete(c)}
+                    />
                   )}
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => onSelect(c)}
-                aria-label={`Open ${c.name}`}
-                className="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center text-slate-600 hover:bg-blue-500 hover:text-slate-950 transition"
-              >
-                <ChevronRight className="w-5 h-5 transition-transform hover:translate-x-0.5" />
-              </button>
-            </div>
-          </motion.div>
+                  <IconButton label={`Open ${c.name}`} icon={ChevronRight} onClick={() => onSelect(c)} />
+                </>
+              }
+            />
+          </li>
         ))}
-      </div>
+      </ul>
 
-      {/* Add Category Modal */}
-      <ModalShell
+      <Sheet
         open={openModal}
-        onClose={() => { setOpenModal(false); resetModal(); }}
-        className="w-full max-w-md rounded-2xl border border-white/10 bg-surface p-6 shadow-2xl"
+        onClose={closeModal}
+        title="Add Category"
+        footer={
+          <>
+            <Button variant="raised" onClick={closeModal}>
+              Cancel
+            </Button>
+            <Button
+              disabled={!canCreate}
+              loading={creating}
+              onClick={() => void createCategory(Boolean(confirmOverride?.length))}
+            >
+              {confirmOverride?.length ? "Create & Flag Review" : "Create Category"}
+            </Button>
+          </>
+        }
       >
-        <div className="space-y-4">
-          <h3 className="text-xl font-semibold tracking-tight text-white">Add Category</h3>
-
-          <div className="space-y-1.5">
-            <label htmlFor="category-name" className="text-xs font-semibold text-slate-400">Name</label>
-            <input
+        <div className="grid gap-4">
+          <Field id="category-name" label="Name">
+            <TextInput
               id="category-name"
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. Concrete Pouring"
-              className="input-standard"
             />
-          </div>
+          </Field>
 
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-semibold text-slate-400">Input Fields</p>
-              <button
-                type="button"
+          <div className="grid gap-2.5">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-sm font-medium text-ink-muted">Input Fields</p>
+              <Button
+                variant="raised"
+                size="sm"
                 onClick={() => setFields((prev) => [...prev, { label: "", fieldType: "Text", unit: "" }])}
-                className="btn-secondary px-3 py-1.5 text-xs"
               >
                 Add Field
-              </button>
+              </Button>
             </div>
             {fields.map((field, idx) => (
-              <div key={idx} className="grid grid-cols-12 gap-2 rounded-xl border border-white/5 bg-white/5 p-2">
-                <input
-                  type="text"
-                  aria-label={`Custom field ${idx + 1} label`}
-                  placeholder="Label"
-                  value={field.label}
-                  onChange={(e) => setFields((prev) => prev.map((item, i) => i === idx ? { ...item, label: e.target.value } : item))}
-                  className="col-span-6 input-standard py-2"
-                />
-                <Select
-                  aria-label={`Custom field ${idx + 1} type`}
-                  value={field.fieldType}
-                  onChange={(value) => setFields((prev) => prev.map((item, i) => i === idx ? { ...item, fieldType: value as "Text" | "Number" } : item))}
-                  className="col-span-3"
-                  options={[
-                    { value: "Text", label: "Text" },
-                    { value: "Number", label: "Number" },
-                  ]}
-                />
-                <input
-                  type="text"
-                  aria-label={`Custom field ${idx + 1} unit`}
-                  placeholder="Unit"
-                  value={field.unit}
-                  onChange={(e) => setFields((prev) => prev.map((item, i) => i === idx ? { ...item, unit: e.target.value } : item))}
-                  className="col-span-3 input-standard py-2"
-                />
+              <div key={idx} className="grid grid-cols-2 gap-2 rounded-card border border-line p-3">
+                <div className="col-span-2">
+                  <Field id={`category-field-${idx}-label`} label="Label">
+                    <TextInput
+                      id={`category-field-${idx}-label`}
+                      type="text"
+                      aria-label={`Custom field ${idx + 1} label`}
+                      value={field.label}
+                      onChange={(e) => setField(idx, { label: e.target.value })}
+                    />
+                  </Field>
+                </div>
+                <Field id={`category-field-${idx}-type`} label="Type">
+                  <Select
+                    id={`category-field-${idx}-type`}
+                    aria-label={`Custom field ${idx + 1} type`}
+                    value={field.fieldType}
+                    onChange={(value) => setField(idx, { fieldType: value as "Text" | "Number" })}
+                    options={[
+                      { value: "Text", label: "Text" },
+                      { value: "Number", label: "Number" },
+                    ]}
+                  />
+                </Field>
+                <Field id={`category-field-${idx}-unit`} label="Unit">
+                  <TextInput
+                    id={`category-field-${idx}-unit`}
+                    type="text"
+                    aria-label={`Custom field ${idx + 1} unit`}
+                    value={field.unit}
+                    onChange={(e) => setField(idx, { unit: e.target.value })}
+                  />
+                </Field>
               </div>
             ))}
           </div>
 
-          <div className="space-y-1.5">
-            <label htmlFor="category-remarks" className="text-xs font-semibold text-slate-400">Remarks</label>
-            <textarea
+          <Field id="category-remarks" label="Remarks">
+            <TextArea
               id="category-remarks"
               value={remarks}
               onChange={(e) => setRemarks(e.target.value)}
               rows={2}
               placeholder="Optional note field"
-              className="input-standard resize-none"
             />
-          </div>
+          </Field>
 
           {confirmOverride?.length ? (
-            <div className="p-3 bg-amber-500/10 border border-amber-500/20 rounded-xl flex items-start gap-3">
-              <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-              <div>
-                <p className="text-xs font-semibold text-amber-400">Similar Categories Found</p>
-                <div className="mt-1.5 flex flex-wrap gap-1.5">
+            <div role="alert" className="flex items-start gap-3 rounded-card bg-warning-soft p-3 text-warning">
+              <AlertCircle className="mt-0.5 size-5 shrink-0" strokeWidth={1.7} aria-hidden />
+              <div className="min-w-0">
+                <p className="text-sm font-semibold">Similar Categories Found</p>
+                <ul className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-sm">
                   {confirmOverride.slice(0, 4).map((item) => (
-                    <span key={item.id} className="badge-amber">
+                    <li key={item.id} className="[overflow-wrap:anywhere]">
                       {item.name} ({Math.round(item.score * 100)}%)
-                    </span>
+                    </li>
                   ))}
-                </div>
+                </ul>
               </div>
             </div>
           ) : null}
 
           {similarity?.requiresReview && !confirmOverride?.length ? (
-            <p className="flex items-center gap-1.5 text-xs font-semibold text-amber-400">
-              <AlertTriangle className="w-4 h-4 shrink-0" />
+            <p className="flex items-center gap-1.5 text-sm font-medium text-warning">
+              <AlertTriangle className="size-5 shrink-0" strokeWidth={1.7} aria-hidden />
               Similar category detected — will require admin review
             </p>
           ) : null}
-
-          <div className="flex gap-3 pt-1">
-            <button
-              type="button"
-              disabled={!canCreate || creating}
-              onClick={() => void createCategory(Boolean(confirmOverride?.length))}
-              className="btn-primary flex-1 py-3"
-            >
-              {creating ? (
-                <Loader2 className="w-5 h-5 animate-spin" />
-              ) : confirmOverride?.length ? (
-                "Create & Flag Review"
-              ) : (
-                "Create Category"
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={() => { setOpenModal(false); resetModal(); }}
-              className="btn-secondary px-6 py-3"
-            >
-              Cancel
-            </button>
-          </div>
         </div>
-      </ModalShell>
-    </div>
+      </Sheet>
+    </PageStack>
   );
 }
