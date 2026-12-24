@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 
 import { HIDE_VALUES_BOOT_SCRIPT } from "@/lib/ui/privacy";
-import { THEME_BOOT_SCRIPT } from "@/lib/ui/theme";
+import { STATUS_BAR_COLOR, THEME_BOOT_SCRIPT } from "@/lib/ui/theme";
 
 import { fontVariables } from "./fonts";
 import Providers from "./providers";
@@ -35,7 +35,10 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#020617",
+  // One colour in both themes; see STATUS_BAR_COLOR.
+  themeColor: STATUS_BAR_COLOR,
+  // The keyboard shrinks the page, so a sheet's buttons stay above it.
+  interactiveWidget: "resizes-content",
   // Extend content under the notch / home indicator so the safe-area-inset env()
   // vars resolve to real values in standalone PWA mode (PWA1).
   viewportFit: "cover",
@@ -49,11 +52,11 @@ export default function RootLayout({
   return (
     // suppressHydrationWarning: the boot script adds data-theme and data-privacy to
     // <html> before React hydrates. Applies to this element only, not its children.
-    <html lang="en" className={`${fontVariables} bg-[#020617]`} suppressHydrationWarning>
+    <html lang="en" className={fontVariables} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT + HIDE_VALUES_BOOT_SCRIPT }} />
       </head>
-      <body className="bg-[#020617] text-slate-200 antialiased min-h-dvh">
+      <body className="antialiased">
         <Providers>{children}</Providers>
         <SpeedInsights />
       </body>

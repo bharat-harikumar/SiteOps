@@ -80,16 +80,51 @@
   }
 
   html {
-    background-color: #020617;
+    background-color: var(--page);
+    /* Rubber-banding the whole page looks like a website; inner lists still
+       scroll on their own. */
+    overscroll-behavior: none;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
   }
 
   body {
-    background-color: #020617;
-    color: #e2e8f0;
+    background-color: var(--page);
+    color: var(--ink);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     min-height: 100dvh;
+  }
+
+  /* The strip behind the phone's status bar, above everything: iOS always
+     draws white text there, in either theme. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0 0 auto;
+    height: env(safe-area-inset-top);
+    background-color: var(--status-bar);
+    z-index: 1001;
+    pointer-events: none;
+  }
+
+  /* No double-tap zoom delay and no selected labels on controls. Text itself
+     stays selectable. */
+  button,
+  summary,
+  label,
+  [role="button"],
+  a[href] {
+    touch-action: manipulation;
+  }
+
+  button,
+  summary,
+  [role="button"] {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
   }
 }
 

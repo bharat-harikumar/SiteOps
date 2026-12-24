@@ -23,6 +23,7 @@ import {
   ANONYMOUS_USER,
   API_CACHE,
   PAGE_CACHE,
+  RETIRED_PAGE_CACHE,
   clearUserData,
 } from "../lib/pwa/userCaches";
 
@@ -289,11 +290,24 @@ const serwist = new Serwist({
   },
 });
 
+// Pages kept by the version before a redesign link to styles that are gone, and
+// would open bare. A worker updates only while online, so the next visits
+// refill the new cache. Queued writes live elsewhere and are not touched.
+async function retireOldPages() {
+  if (!(await caches.has(RETIRED_PAGE_CACHE))) return;
+  await Promise.all(
+    [RETIRED_PAGE_CACHE, "pages", "pages-rsc", "pages-rsc-prefetch"].map((name) =>
+      caches.delete(name),
+    ),
+  );
+}
+
 // Retire inventory persisted by older workers. The live rule also covers RSC
 // page requests, so an old stock/permission response cannot become a fallback.
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
+      await retireOldPages();
       for (const name of [API_CACHE, PAGE_CACHE]) {
         const cache = await caches.open(name);
         const keys = await cache.keys();

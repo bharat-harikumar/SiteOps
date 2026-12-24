@@ -116,3 +116,25 @@ test("normal page loads and auth redirects still work through the worker", async
   await page.goto("/~offline");
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
 });
+
+// The redesign's update: pages kept by the old version link to styles that no
+// longer exist, so they must go. Everything else on the phone stays.
+test("an update drops the old version's pages and nothing else", async ({ page }) => {
+  // From a page without app code: signed out, the app itself would clear these
+  // caches and hide the result.
+  await page.goto("/manifest.json");
+  const pages = ["siteops-pages-v1", "pages", "pages-rsc", "pages-rsc-prefetch"];
+  const kept = ["siteops-api-v1", "siteops-meta-v1", "static-js-assets"];
+  await page.evaluate(async (names) => {
+    for (const name of names) await (await caches.open(name)).put("/seed", new Response("old"));
+    await navigator.serviceWorker.register("/sw.js");
+    await navigator.serviceWorker.ready;
+  }, [...pages, ...kept]);
+  await page.waitForFunction(() => navigator.serviceWorker.controller?.state === "activated");
+  const left = await page.evaluate(async (names) => {
+    const found: string[] = [];
+    for (const name of names) if (await caches.match("/seed", { cacheName: name })) found.push(name);
+    return found;
+  }, [...pages, ...kept]);
+  expect(left).toEqual(kept);
+});

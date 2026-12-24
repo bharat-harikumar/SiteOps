@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
 
+import { STATUS_BAR_COLOR } from "@/lib/ui/theme";
+
 // WCAG contrast of every token pair the design uses, in both themes. Surfaces
 // are gradients, so text must pass on each end.
 const css = readFileSync("app/styles/tokens.css", "utf8");
@@ -45,4 +47,11 @@ describe.each(["light", "dark"] as const)("%s theme", (theme) => {
 
 test("both themes define the same tokens", () => {
   expect(Object.keys(tokensOf("light")).sort()).toEqual(Object.keys(tokensOf("dark")).sort());
+});
+
+test("the status bar has one colour in CSS, the page head and the install manifest", () => {
+  const manifest = JSON.parse(readFileSync("public/manifest.json", "utf8"));
+  expect(css).toContain(`--status-bar: ${STATUS_BAR_COLOR};`);
+  expect(manifest.theme_color).toBe(STATUS_BAR_COLOR);
+  expect(manifest.background_color).toBe(STATUS_BAR_COLOR);
 });

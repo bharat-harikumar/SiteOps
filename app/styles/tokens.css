@@ -1,8 +1,13 @@
 /* Every colour in the app, per theme. Nothing else belongs here, and no other
    file names a colour. Contrast is checked by tests/ui/tokens.test.ts.
    Dark comes first and also covers a page with no theme set. */
+:root {
+  --status-bar: #23292d; /* Same as STATUS_BAR_COLOR in lib/ui/theme.ts */
+}
+
 :root,
 [data-theme="dark"] {
+  color-scheme: dark;
   --page: #181b1d;
   --card: #252a2c;
   --card-low: #1f2325;
@@ -28,6 +33,7 @@
 }
 
 [data-theme="light"] {
+  color-scheme: light;
   --page: #e6e6e3;
   --card: #f2f2ef;
   --card-low: #ebebe8;
