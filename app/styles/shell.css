@@ -50,7 +50,7 @@
     gap: var(--spacing-card);
   }
 
-  .cols > * {
+  .cols > :not(.page-title) {
     display: contents;
   }
 
@@ -85,7 +85,7 @@
       grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr);
     }
 
-    .cols > * {
+    .cols > :not(.page-title) {
       display: grid;
       gap: var(--spacing-card);
       align-content: start;
@@ -99,5 +99,19 @@
     padding: 16px;
     content-visibility: auto;
     contain-intrinsic-size: auto 260px;
+  }
+
+  /* Small notices sit just over the menu on phones, and in the corner beyond. */
+  .above-dock {
+    inset-inline: 16px;
+    bottom: calc(env(safe-area-inset-bottom) + 112px);
+  }
+
+  @media (min-width: 1024px) {
+    .above-dock {
+      inset-inline: auto 28px;
+      bottom: 24px;
+      width: 22rem;
+    }
   }
 }

@@ -1,22 +1,21 @@
 'use client';
 
-import { useState } from 'react';
 import { Copy, Eye, EyeOff, RefreshCw } from 'lucide-react';
+import { useState } from 'react';
 import { toast } from 'sonner';
 
+import { Button } from '@/components/ui/Button';
+import { Field, TextInput } from '@/components/ui/Field';
 import { PASSWORD_MAX, PASSWORD_MIN } from '@/lib/auth/passwordPolicy';
 
 import { generateTempPassword } from './tempPassword';
-
-const iconButton =
-  'flex h-11 w-11 shrink-0 items-center justify-center rounded border border-outline bg-surface-container-lowest text-on-surface-variant hover:text-on-surface focus:outline-none focus:ring-1 focus:ring-primary';
 
 export async function copyToClipboard(value: string) {
   try {
     await navigator.clipboard.writeText(value);
     toast.success('Copied');
   } catch {
-    toast.error('Could not copy — select and copy it manually');
+    toast.error('Could not copy. Select it and copy it yourself.');
   }
 }
 
@@ -25,24 +24,20 @@ export function TempPasswordField({
   label,
   value,
   onChange,
-  autoFocus,
+  error,
 }: {
   id: string;
   label: string;
   value: string;
   onChange: (value: string) => void;
-  autoFocus?: boolean;
+  error?: string | null;
 }) {
   const [visible, setVisible] = useState(true);
-  const hintId = `${id}-hint`;
 
   return (
-    <div className="flex flex-col gap-2">
-      <label htmlFor={id} className="text-xs font-semibold text-on-surface-variant">
-        {label}
-      </label>
-      <div className="flex gap-2">
-        <input
+    <div className="grid gap-2">
+      <Field id={id} label={label} hint={`At least ${PASSWORD_MIN} characters.`} error={error}>
+        <TextInput
           id={id}
           type={visible ? 'text' : 'password'}
           value={value}
@@ -52,35 +47,26 @@ export function TempPasswordField({
           maxLength={PASSWORD_MAX}
           autoComplete="off"
           spellCheck={false}
-          autoFocus={autoFocus}
-          aria-describedby={hintId}
-          className="h-11 min-w-0 flex-1 rounded border border-outline bg-surface-container-lowest px-3 font-mono text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+          className="font-mono"
         />
-        <button
-          type="button"
+      </Field>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          variant="raised"
+          size="sm"
+          icon={visible ? EyeOff : Eye}
           onClick={() => setVisible((v) => !v)}
           aria-label={visible ? 'Hide password' : 'Show password'}
-          aria-pressed={visible}
-          className={iconButton}
         >
-          {visible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-        </button>
-        <button type="button" onClick={() => onChange(generateTempPassword())} aria-label="Generate password" className={iconButton}>
-          <RefreshCw className="h-4 w-4" />
-        </button>
-        <button
-          type="button"
-          onClick={() => void copyToClipboard(value)}
-          disabled={!value}
-          aria-label="Copy password"
-          className={`${iconButton} disabled:opacity-40`}
-        >
-          <Copy className="h-4 w-4" />
-        </button>
+          {visible ? 'Hide' : 'Show'}
+        </Button>
+        <Button variant="raised" size="sm" icon={RefreshCw} onClick={() => onChange(generateTempPassword())} aria-label="New password">
+          New
+        </Button>
+        <Button variant="raised" size="sm" icon={Copy} disabled={!value} onClick={() => void copyToClipboard(value)} aria-label="Copy password">
+          Copy
+        </Button>
       </div>
-      <p id={hintId} className="text-xs text-on-surface-variant">
-        At least {PASSWORD_MIN} characters.
-      </p>
     </div>
   );
 }
@@ -88,19 +74,17 @@ export function TempPasswordField({
 // Shown once after a create or reset: the admin shares this by hand.
 export function SharePassword({ email, password }: { email: string; password: string }) {
   return (
-    <div className="rounded-xl border border-outline-variant bg-surface-container-lowest p-4">
-      <p className="text-sm text-on-surface-variant">
-        Share this temp password with <span className="font-semibold text-on-surface">{email}</span>:
+    <div className="grid gap-3">
+      <p className="text-sm text-ink-muted [overflow-wrap:anywhere]">
+        Share this temporary password with <span className="font-semibold text-ink">{email}</span>:
       </p>
-      <div className="mt-3 flex items-center gap-2">
-        <code className="min-w-0 flex-1 select-all break-all rounded bg-surface px-3 py-2 font-mono text-base text-on-surface">
-          {password}
-        </code>
-        <button type="button" onClick={() => void copyToClipboard(password)} aria-label="Copy password" className={iconButton}>
-          <Copy className="h-4 w-4" />
-        </button>
+      <code className="sunken block select-all break-all rounded-field px-4 py-3 font-mono text-lg">{password}</code>
+      <div>
+        <Button variant="raised" size="sm" icon={Copy} onClick={() => void copyToClipboard(password)} aria-label="Copy password">
+          Copy
+        </Button>
       </div>
-      <p className="mt-3 text-xs text-on-surface-variant">
+      <p className="text-sm text-ink-muted">
         It won&apos;t be shown again. They&apos;ll be asked to choose their own password when they sign in.
       </p>
     </div>

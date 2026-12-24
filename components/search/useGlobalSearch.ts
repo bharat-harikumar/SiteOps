@@ -57,6 +57,7 @@ export function useGlobalSearch() {
   const [results, setResults] = useState<SearchHit[]>([]);
   const [resultsHasMore, setResultsHasMore] = useState(false);
   const [resultsLoading, setResultsLoading] = useState(false);
+  const [resultsFailed, setResultsFailed] = useState(false);
   const resultsReqId = useRef(0);
 
   useEffect(() => {
@@ -83,15 +84,21 @@ export function useGlobalSearch() {
   // --- Suggestion mode (SWR, debounced) ---
   const debounced = useDebouncedValue(query, 180);
   const suggestKey = mode === 'suggest' ? searchKey(debounced, SUGGESTION_LIMIT) : null;
-  // Suggestion errors stay silent — toasting on every keystroke failure is noise.
+  // Suggestion errors are not toasted (one per keystroke is noise); the list says so instead.
   // Results-mode errors (an explicit submit) DO toast, below.
-  const { data: suggestData, isLoading: suggestFetching } = useApiQuery<SearchResponse>(suggestKey, {
+  const {
+    data: suggestData,
+    error: suggestError,
+    isLoading: suggestFetching,
+    mutate: retrySuggestions,
+  } = useApiQuery<SearchResponse>(suggestKey, {
     keepPreviousData: true,
     dedupingInterval: 300,
     revalidateOnFocus: false,
   });
   const suggestions = suggestKey ? (suggestData?.hits ?? []) : [];
-  const suggestionsLoading = Boolean(suggestKey) && suggestFetching;
+  // Still "loading" while the typed text has not reached the request yet.
+  const suggestionsLoading = debounced !== query || (Boolean(suggestKey) && suggestFetching);
 
   // Reset keyboard cursor whenever the suggestion list identity changes.
   useEffect(() => {
@@ -104,12 +111,14 @@ export function useGlobalSearch() {
     if (!key) return;
     const reqId = (resultsReqId.current += 1);
     setResultsLoading(true);
+    setResultsFailed(false);
     const res = await requestJson<SearchResponse>(key);
     // Ignore a stale response superseded by a newer results request.
     if (reqId !== resultsReqId.current) return;
     setResultsLoading(false);
     if (!res.ok) {
       notifyError(res);
+      setResultsFailed(true);
       return;
     }
     setResultsHasMore(res.data.hasMore);
@@ -171,12 +180,15 @@ export function useGlobalSearch() {
       canSearch,
       suggestions,
       suggestionsLoading,
+      suggestionsFailed: Boolean(suggestKey && suggestError),
+      retrySuggestions,
       activeIndex,
       activeHit,
       moveActive,
       results,
       resultsHasMore,
       resultsLoading,
+      resultsFailed,
       enterResults,
       loadMore,
       backToSuggest,
@@ -189,12 +201,16 @@ export function useGlobalSearch() {
       canSearch,
       suggestions,
       suggestionsLoading,
+      suggestKey,
+      suggestError,
+      retrySuggestions,
       activeIndex,
       activeHit,
       moveActive,
       results,
       resultsHasMore,
       resultsLoading,
+      resultsFailed,
       enterResults,
       loadMore,
       backToSuggest,

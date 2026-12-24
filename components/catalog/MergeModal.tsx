@@ -1,9 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowRight, Combine, TriangleAlert } from "lucide-react";
+import { TriangleAlert } from "lucide-react";
 
-import { ModalShell } from "@/components/ui/motion";
+import { Button } from "@/components/ui/Button";
+import { Sheet } from "@/components/ui/Sheet";
+
+import { usedText } from "./CatalogParts";
 
 export type MergeCandidate = { id: string; name: string; usageCount: number };
 
@@ -43,78 +46,52 @@ export function MergeModal({ open, sourceName, candidates, onClose, onMerge }: P
   }
 
   return (
-    <ModalShell
+    <Sheet
       open={open}
       onClose={onClose}
-      className="flex max-h-[85vh] w-full max-w-md flex-col rounded-2xl border border-white/10 bg-[#0b1220] p-5 shadow-2xl"
+      title={`Merge "${sourceName}"`}
+      description="Choose the name to keep"
+      footer={
+        <>
+          <Button variant="raised" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button loading={merging} disabled={!target} onClick={() => void handleMerge()}>
+            Merge
+          </Button>
+        </>
+      }
     >
-      <div className="mb-4 flex items-center gap-3">
-        <span className="grid h-10 w-10 place-items-center rounded-2xl bg-violet-500/15 text-violet-400 ring-1 ring-violet-500/20">
-          <Combine className="h-5 w-5" />
-        </span>
-        <div className="min-w-0">
-          <h3 className="text-lg font-semibold text-white">Merge item</h3>
-          <p className="flex items-center gap-1.5 truncate text-xs text-slate-500">
-            <span className="truncate font-semibold text-slate-300">{sourceName}</span>
-            <ArrowRight className="h-3 w-3 shrink-0" />
-            <span className="truncate">{target ? target.name : "select a target"}</span>
-          </p>
-        </div>
-      </div>
+      <div className="grid gap-card">
+        {candidates.length === 0 ? (
+          <p className="py-6 text-center text-sm text-ink-muted">There is nothing else to merge into</p>
+        ) : (
+          <div role="group" aria-label="Merge into" className="grid gap-row px-1">
+            {candidates.map((c) => {
+              const chosen = c.id === targetId;
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  aria-pressed={chosen}
+                  onClick={() => setTargetId(c.id)}
+                  className={`pressable flex min-h-12.5 w-full items-center justify-between gap-3 rounded-row px-4 py-2 text-left ${chosen ? "solid" : "raised-sm text-ink"}`}
+                >
+                  <span className="min-w-0 font-semibold [overflow-wrap:anywhere]">{c.name}</span>
+                  <span className={`shrink-0 text-sm ${chosen ? "" : "text-ink-muted"}`}>{usedText(c.usageCount)}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
 
-      {candidates.length === 0 ? (
-        <p className="rounded-2xl border border-white/5 bg-white/[0.03] px-4 py-8 text-center text-sm text-slate-500">
-          No other items to merge into
-        </p>
-      ) : (
-        <div className="-mx-1 min-h-0 flex-1 space-y-1.5 overflow-y-auto px-1">
-          {candidates.map((c) => {
-            const active = c.id === targetId;
-            return (
-              <button
-                key={c.id}
-                type="button"
-                onClick={() => setTargetId(c.id)}
-                className={`flex w-full items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left transition-colors ${
-                  active
-                    ? "border-violet-500/50 bg-violet-500/10"
-                    : "border-white/10 bg-white/[0.03] hover:bg-white/5"
-                }`}
-              >
-                <span className={`truncate text-sm font-semibold ${active ? "text-white" : "text-slate-200"}`}>
-                  {c.name}
-                </span>
-                <span className="shrink-0 text-xs text-slate-500">Usage {c.usageCount}</span>
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      <div className="mt-4 flex items-start gap-2 rounded-2xl border border-amber-500/20 bg-amber-500/10 p-3">
-        <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
-        <p className="text-xs text-amber-200/90">
-          Entries logged against "{sourceName}" will be rewritten to the target, and the source will be deactivated.
+        <p className="flex items-start gap-2.5 rounded-row bg-warning-soft px-4 py-3 text-sm text-warning">
+          <TriangleAlert className="mt-0.5 size-5 shrink-0" strokeWidth={1.7} aria-hidden />
+          <span className="min-w-0 [overflow-wrap:anywhere]">
+            Entries logged as &quot;{sourceName}&quot; move to the name you choose, and &quot;{sourceName}&quot; is turned off.
+          </span>
         </p>
       </div>
-
-      <div className="mt-4 flex gap-2">
-        <button
-          type="button"
-          onClick={onClose}
-          className="flex-1 rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm font-semibold text-slate-300 transition-colors hover:bg-white/10"
-        >
-          Cancel
-        </button>
-        <button
-          type="button"
-          disabled={!target || merging}
-          onClick={() => void handleMerge()}
-          className="flex-1 rounded-xl bg-violet-500 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-violet-400 disabled:opacity-40"
-        >
-          {merging ? "Merging…" : "Merge"}
-        </button>
-      </div>
-    </ModalShell>
+    </Sheet>
   );
 }

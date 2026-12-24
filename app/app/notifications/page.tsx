@@ -1,19 +1,23 @@
 'use client';
 
 import { AMOUNT_MASK, Amount } from '@/components/ui/Amount';
-import { AlertTriangle, ClipboardCheck, Megaphone, Wallet, type LucideIcon } from 'lucide-react';
-import Link from 'next/link';
-import { useOptimistic, useState } from 'react';
+import { CheckCheck, ClipboardCheck, Megaphone, TriangleAlert, Wallet, type LucideIcon } from 'lucide-react';
+import { startTransition, useOptimistic, useState } from 'react';
 import { mutate as globalMutate } from 'swr';
 
 import { ApiUnavailableBanner } from '@/components/ui/ApiUnavailableBanner';
+import { useLastData } from '@/components/catalog/useLastData';
 import { PushOptIn } from '@/components/pwa/PushOptIn';
+import { Button } from '@/components/ui/Button';
+import { ButtonLink } from '@/components/ui/ButtonLink';
+import { StatusTag } from '@/components/ui/StatusTag';
+import { IconTile } from '@/components/ui/Surface';
+import { EmptyState, ErrorNotice, PageHeading, Skeleton } from '@/components/ui/page-primitives';
 import { requestJson } from '@/lib/http/client';
 import { UNREAD_BADGE_KEY } from '@/lib/http/notificationsKeys';
 import { useApiResult } from '@/lib/http/useApiQuery';
 import { toastClientError, toastSuccess } from '@/lib/ui/toast';
-import { formatDateTime } from '@/lib/utils/formatDate';
-import { friendlyErrorMessage } from '@/lib/ui/toastMessages';
+import { ago } from '@/lib/ui/ago';
 
 type Notification = {
   id: string;
@@ -32,11 +36,11 @@ type NotificationsResponse = {
   offset: number;
 };
 
-const TYPE_META: Record<Notification['type'], { icon: LucideIcon; bg: string; fg: string }> = {
-  approval: { icon: ClipboardCheck, bg: 'bg-primary-container', fg: 'text-on-primary-container' },
-  budget_alert: { icon: Wallet, bg: 'bg-amber-500/15', fg: 'text-amber-300' },
-  incident: { icon: AlertTriangle, bg: 'bg-red-500/10', fg: 'text-red-300' },
-  system: { icon: Megaphone, bg: 'bg-slate-500/15', fg: 'text-slate-300' },
+const TYPE_ICONS: Record<Notification['type'], LucideIcon> = {
+  approval: ClipboardCheck,
+  budget_alert: Wallet,
+  incident: TriangleAlert,
+  system: Megaphone,
 };
 
 export default function NotificationsPage() {
@@ -44,8 +48,9 @@ export default function NotificationsPage() {
     '/api/notifications?limit=50&offset=0&unreadOnly=false',
   );
   const [refreshing, setRefreshing] = useState(false);
-  const [optimisticItems, applyOptimistic] = useOptimistic(
-    result?.ok ? result.data.items : ([] as Notification[]),
+  const data = useLastData(result);
+  const [items, applyOptimistic] = useOptimistic(
+    data?.items ?? ([] as Notification[]),
     (current, action: { kind: 'mark-one'; id: string } | { kind: 'mark-all' }) => {
       if (action.kind === 'mark-all') {
         return current.map((item) =>
@@ -58,97 +63,95 @@ export default function NotificationsPage() {
     },
   );
 
-  async function markRead(id: string) {
-    applyOptimistic({ kind: 'mark-one', id });
+  // An optimistic change only holds inside a transition; it drops back by itself if the save fails.
+  function markRead(id: string) {
     setRefreshing(true);
-    const next = await requestJson(`/api/notifications/${id}`, { method: 'PATCH' });
-    if (next.ok) {
-      toastSuccess('Notification marked as read');
-      await mutate();
-      // Refresh the header unread badge (separate SWR key) now that the count dropped.
-      void globalMutate(UNREAD_BADGE_KEY);
-    } else {
-      toastClientError(next);
-      await mutate(next, { revalidate: false });
-    }
-    setRefreshing(false);
-  }
-
-  async function markAllRead() {
-    applyOptimistic({ kind: 'mark-all' });
-    setRefreshing(true);
-    const next = await requestJson('/api/notifications', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ markAllRead: true }),
+    startTransition(async () => {
+      applyOptimistic({ kind: 'mark-one', id });
+      const next = await requestJson(`/api/notifications/${id}`, { method: 'PATCH' });
+      if (next.ok) {
+        toastSuccess('Marked as read');
+        await mutate();
+        // Refresh the header unread badge (separate SWR key) now that the count dropped.
+        void globalMutate(UNREAD_BADGE_KEY);
+      } else {
+        toastClientError(next);
+      }
+      setRefreshing(false);
     });
-    if (next.ok) {
-      toastSuccess('All notifications marked as read');
-      await mutate();
-      // All read → header badge goes to zero. Seed the cache directly to avoid a refetch.
-      void globalMutate(UNREAD_BADGE_KEY, { total: 0 }, { revalidate: false });
-    } else {
-      toastClientError(next);
-      await mutate(next, { revalidate: false });
-    }
-    setRefreshing(false);
   }
 
-  const items = optimisticItems;
+  function markAllRead() {
+    setRefreshing(true);
+    startTransition(async () => {
+      applyOptimistic({ kind: 'mark-all' });
+      const next = await requestJson('/api/notifications', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ markAllRead: true }),
+      });
+      if (next.ok) {
+        toastSuccess('All alerts marked as read');
+        await mutate();
+        // All read, so the header badge goes to zero without a refetch.
+        void globalMutate(UNREAD_BADGE_KEY, { total: 0 }, { revalidate: false });
+      } else {
+        toastClientError(next);
+      }
+      setRefreshing(false);
+    });
+  }
+
   const unreadCount = items.filter((item) => !item.readAt).length;
+  const summary = !data
+    ? '\u00a0'
+    : unreadCount === 0
+      ? 'Nothing unread'
+      : unreadCount === 1
+        ? '1 unread alert'
+        : `${unreadCount} unread alerts`;
 
   return (
-    <div className="space-y-5 pb-20">
-      <header className="flex items-center justify-between">
-        <div>
-          <h2 className="text-2xl font-semibold tracking-tight text-on-surface">Alerts</h2>
-          <p className="text-sm text-on-surface-variant">
-            {unreadCount} unread of {result?.ok ? result.data.total : items.length}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <PushOptIn />
-          <button
-            type="button"
-            onClick={markAllRead}
-            disabled={refreshing || unreadCount === 0}
-            className="btn-secondary rounded-full px-3 py-1.5 disabled:opacity-50"
-          >
-            Mark all read
-          </button>
-        </div>
-      </header>
+    <div className="flex flex-col gap-card">
+      <PageHeading title="Alerts" subtitle={summary} />
+
+      <div className="flex flex-wrap justify-end gap-2">
+        <PushOptIn />
+        <Button variant="raised" size="sm" icon={CheckCheck} onClick={markAllRead} disabled={refreshing || unreadCount === 0}>
+          Mark all read
+        </Button>
+      </div>
 
       {result && !result.ok && result.kind === 'endpoint_unavailable' ? (
         <ApiUnavailableBanner endpoint={result.endpoint} method={result.method} />
       ) : null}
       {result && !result.ok && result.kind !== 'endpoint_unavailable' ? (
-        <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
-          {friendlyErrorMessage(result.code)}
-        </div>
+        <ErrorNotice message="Could not load your alerts." onRetry={() => void mutate()} />
       ) : null}
 
-      <section className="card-standard divide-y divide-outline-variant rounded-2xl">
-        {items.length === 0 ? (
-          <div className="p-4 text-sm text-on-surface-variant">
-            {/* An error is reported in the banner above; don't claim to be loading. */}
-            {result?.ok ? 'No notifications yet.' : result ? 'Notifications are unavailable right now.' : 'Loading…'}
+      {!data ? (
+        !result ? (
+          <div role="status" aria-busy="true" aria-label="Loading alerts" className="grid gap-row">
+            {[0, 1, 2, 3].map((row) => (
+              <Skeleton key={row} className="h-28" />
+            ))}
           </div>
-        ) : (
-          items.map((notification) => {
-            const meta = TYPE_META[notification.type] ?? TYPE_META.system;
+        ) : null
+      ) : items.length === 0 ? (
+        <EmptyState title="No alerts yet" />
+      ) : (
+        <ul className="grid gap-row">
+          {items.map((notification) => {
             const unread = !notification.readAt;
             return (
-              <article key={notification.id} className={`flex items-start gap-3 p-4 ${unread ? '' : 'opacity-60'}`}>
-                <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${meta.bg} ${meta.fg}`}>
-                  <meta.icon className="w-5 h-5" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-start justify-between gap-2">
-                    <h3 className="text-sm font-semibold text-on-surface">{notification.title}</h3>
-                    {unread ? <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-primary" aria-label="unread" /> : null}
+              <li key={notification.id} className="raised-sm flex items-start gap-3.25 rounded-row px-3.5 py-3">
+                <IconTile icon={TYPE_ICONS[notification.type] ?? Megaphone} />
+                <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                  <div className="flex items-start justify-between gap-3">
+                    <h2 className={`leading-tight ${unread ? 'font-semibold' : 'font-medium text-ink-muted'}`}>{notification.title}</h2>
+                    {unread ? <StatusTag tone="active">New</StatusTag> : null}
                   </div>
-                  <p className="mt-0.5 text-sm text-on-surface-variant">
+                  <p className="mt-1 text-sm text-ink-muted">
                     {/* Budget alerts carry the spend and budget in their text
                         (app/api/entries/expenses/route.ts), so mask the message. */}
                     {notification.type === 'budget_alert' ? (
@@ -159,32 +162,27 @@ export default function NotificationsPage() {
                       notification.message
                     )}
                   </p>
-                  <div className="mt-2 flex items-center justify-between gap-3 text-xs text-on-surface-variant">
-                    <span>{formatDateTime(notification.createdAt)}</span>
-                    <div className="flex items-center gap-3">
+                  <p className="mt-1 text-xs text-ink-muted">{ago(notification.createdAt)}</p>
+                  {(notification.linkToView || unread) && (
+                    <div className="mt-2 flex flex-wrap gap-2">
                       {notification.linkToView ? (
-                        <Link href={notification.linkToView} className="text-xs font-semibold text-primary">
-                          View
-                        </Link>
+                        <ButtonLink href={notification.linkToView} variant="raised" size="sm" aria-label={`Open: ${notification.title}`}>
+                          Open
+                        </ButtonLink>
                       ) : null}
                       {unread ? (
-                        <button
-                          type="button"
-                          onClick={() => markRead(notification.id)}
-                          disabled={refreshing}
-                          className="text-xs font-semibold text-primary"
-                        >
+                        <Button variant="link" size="sm" disabled={refreshing} onClick={() => markRead(notification.id)}>
                           Mark read
-                        </button>
+                        </Button>
                       ) : null}
                     </div>
-                  </div>
+                  )}
                 </div>
-              </article>
+              </li>
             );
-          })
-        )}
-      </section>
+          })}
+        </ul>
+      )}
     </div>
   );
 }

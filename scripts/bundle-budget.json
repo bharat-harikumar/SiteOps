@@ -1,8 +1,8 @@
 {
   "js": {
-    "/app/dashboard/page": 292,
-    "/auth/sign-in/page": 258,
-    "/app/sites/[id]/operations/[type]/[category]/page": 337
+    "/app/dashboard/page": 210,
+    "/auth/sign-in/page": 225,
+    "/app/sites/[id]/operations/[type]/[category]/page": 270
   },
-  "css": 24
+  "css": 17.3
 }

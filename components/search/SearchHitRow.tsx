@@ -1,9 +1,9 @@
 'use client';
 
 import { Amount } from "@/components/ui/Amount";
-import { EntryTypeIcon } from '@/components/constants/EntryTypeIcon';
-import { formatCurrency } from '@/components/operations/entryFormat';
+import { TypeIcon } from '@/components/ui/TypeIcon';
 import { splitHighlight } from '@/lib/search/highlight';
+import { formatRupees } from '@/lib/ui/money';
 import type { SearchHit, SearchSource } from '@/lib/db/queries/search';
 
 const SOURCE_LABEL: Record<SearchSource, string> = {
@@ -16,7 +16,7 @@ const SOURCE_LABEL: Record<SearchSource, string> = {
 function formatShortDate(iso: string): string {
   const d = new Date(`${iso}T00:00:00`);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 }
 
 type Props = {
@@ -34,21 +34,18 @@ export function SearchHitRow({ hit, query, active = false, optionId, onSelect }:
     <button
       type="button"
       id={optionId}
-      role="option"
-      aria-selected={active}
+      // An option only inside the suggestion listbox; a plain button in the results.
+      role={optionId ? 'option' : undefined}
+      aria-selected={optionId ? active : undefined}
       onClick={() => onSelect(hit)}
-      className={`w-full text-left flex items-start gap-3 px-4 py-3 rounded-2xl transition-colors ${
-        active ? 'bg-blue-500/10' : 'hover:bg-white/5'
-      }`}
+      className={`raised-sm pressable flex min-h-16.5 w-full items-center gap-3.25 rounded-row px-3.5 py-2.75 text-left ${active ? 'outline-2 outline-viz' : ''}`}
     >
-      <span className="mt-0.5 w-8 h-8 shrink-0 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center">
-        <EntryTypeIcon type={hit.source} className="w-4 h-4" />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-sm text-slate-200 line-clamp-2 break-words">
+      <TypeIcon type={hit.source} />
+      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+        <span className="line-clamp-2 font-semibold leading-[1.25] text-ink">
           {parts.map((part, i) =>
             part.match ? (
-              <mark key={i} className="bg-transparent text-blue-300 font-semibold">
+              <mark key={i} className="rounded-xs bg-accent-soft text-accent-text">
                 {part.text}
               </mark>
             ) : (
@@ -56,13 +53,13 @@ export function SearchHitRow({ hit, query, active = false, optionId, onSelect }:
             ),
           )}
         </span>
-        <span className="mt-1 block text-xs text-slate-500 truncate">
-          {hit.siteName} · {SOURCE_LABEL[hit.source]} · {formatShortDate(hit.date)}
+        <span className="mt-0.5 block text-sm text-ink-muted">
+          {hit.siteName}, {SOURCE_LABEL[hit.source]}, {formatShortDate(hit.date)}
         </span>
       </span>
       {hit.amount != null && (
-        <span className="mt-0.5 shrink-0 text-xs font-semibold text-blue-400 tabular-nums">
-          <Amount>{formatCurrency(hit.amount)}</Amount>
+        <span className="num shrink-0 text-lg font-medium leading-none text-ink">
+          <Amount>{formatRupees(Number(hit.amount))}</Amount>
         </span>
       )}
     </button>

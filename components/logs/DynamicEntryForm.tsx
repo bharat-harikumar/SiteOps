@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useNavRouter } from '@/lib/nav/useNavRouter';
 import { toast } from "sonner";
 
+import { SavedOnPhone } from "@/components/pwa/SavedOnPhone";
 import { requestJson } from "@/lib/http/client";
 import { createIdempotencyKeys, IDEMPOTENCY_HEADER } from "@/lib/http/idempotencyKey";
 import { useApiResult } from "@/lib/http/useApiQuery";
@@ -15,6 +16,7 @@ import { Field, TextInput } from "@/components/ui/Field";
 import { EmptyState, ErrorNotice, PageStack, Skeleton } from "@/components/ui/page-primitives";
 import { Select } from "@/components/ui/Select";
 import { Card } from "@/components/ui/Surface";
+import { isQueuedReply } from "@/lib/pwa/outbox";
 import { useLocalToday } from "@/lib/ui/useLocalToday";
 
 // Entry form for custom ("dynamic") categories — those not in the static
@@ -45,7 +47,14 @@ type Props = {
   siteId?: string;
 };
 
-export function DynamicEntryForm({ categoryId, categoryName, siteId }: Props) {
+/** The form, or word that what was just filled in is kept on this phone. */
+export function DynamicEntryForm(props: Props) {
+  const [kept, setKept] = useState(false);
+  if (kept) return <SavedOnPhone siteId={props.siteId} onAnother={() => setKept(false)} />;
+  return <FilledForm {...props} onKept={() => setKept(true)} />;
+}
+
+function FilledForm({ categoryId, categoryName, siteId, onKept }: Props & { onKept: () => void }) {
   const router = useNavRouter();
   const today = useLocalToday();
   const [date, setDate] = useState("");
@@ -103,6 +112,7 @@ export function DynamicEntryForm({ categoryId, categoryName, siteId }: Props) {
     // No cross-field transaction: each field is its own generic_entries row.
     // Submit sequentially and report partial success if one fails.
     let created = 0;
+    let kept = false;
     for (const { field, raw } of filled) {
       const value = field.fieldType === "Number" ? Number(raw) : raw;
       const body = JSON.stringify({
@@ -131,9 +141,14 @@ export function DynamicEntryForm({ categoryId, categoryName, siteId }: Props) {
         return;
       }
       created += 1;
+      kept ||= isQueuedReply(res.data);
     }
     setSubmitting(false);
     idemKeys.clear();
+    if (kept) {
+      onKept();
+      return;
+    }
     toast.success(`${categoryName} entry saved`);
     router.replace(siteId ? `/app/sites/${siteId}` : "/app/dashboard");
   }

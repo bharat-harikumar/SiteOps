@@ -1,18 +1,24 @@
 'use client';
 
-import { Amount } from "@/components/ui/Amount";
 import { useEffect, useState } from 'react';
 
+import { useLastData } from '@/components/catalog/useLastData';
+import { Amount } from '@/components/ui/Amount';
 import { ApiUnavailableBanner } from '@/components/ui/ApiUnavailableBanner';
+import { Field } from '@/components/ui/Field';
+import { ListRow } from '@/components/ui/ListRow';
+import { Select } from '@/components/ui/Select';
+import { Tile } from '@/components/ui/Surface';
+import { TypeIcon } from '@/components/ui/TypeIcon';
+import { EmptyState, ErrorNotice, PageHeading, SectionHeading, Skeleton } from '@/components/ui/page-primitives';
 import type { ClientResult } from '@/lib/http/client';
 import { useApiResult } from '@/lib/http/useApiQuery';
-import { formatDate } from '@/lib/utils/formatDate';
-import { Select } from "@/components/ui/Select";
+import { parseDateValue } from '@/lib/ui/localDate';
+import { formatRupees } from '@/lib/ui/money';
 
 type Site = {
   // `siteId` is the uuid every /api/sites/{id}/… route matches on; `id` is the
-  // numeric identity column. This page used to key off `id`, which never
-  // resolved — fixed while converting the page to SSR.
+  // numeric identity column.
   id: number;
   siteId: string;
   name: string;
@@ -30,20 +36,17 @@ type ExpenseEntry = {
   createdAt: string;
 };
 
-export function AdminExpensesPageClient({
-  initialSites,
-}: {
-  initialSites: Site[];
-}) {
+const day = (value: string) =>
+  parseDateValue(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+
+export function AdminExpensesPageClient({ initialSites }: { initialSites: Site[] }) {
   const [siteId, setSiteId] = useState<string>(initialSites[0]?.siteId ?? '');
-  // Seeded from the server render so the site picker is populated in the first
-  // paint (audit F16). Expenses still load client-side per selection.
-  const { data: sitesResult } = useApiResult<Site[]>('/api/sites', {
+  // Seeded from the server render so the site picker is filled in the first paint.
+  const { data: sitesResult, mutate: reloadSites } = useApiResult<Site[]>('/api/sites', {
     fallbackData: { ok: true, data: initialSites, status: 200 } as ClientResult<Site[]>,
   });
-  // Conditional key: expenses don't fetch until a site is selected (null key
-  // = SWR skip). Each site's expenses are cached independently.
-  const { data: expensesResult } = useApiResult<ExpenseEntry[]>(
+  // Null key = nothing fetched until a site is chosen. Cached per site.
+  const { data: expensesResult, mutate: reloadExpenses } = useApiResult<ExpenseEntry[]>(
     siteId ? `/api/sites/${siteId}/entries?type=expense` : null,
   );
 
@@ -54,79 +57,84 @@ export function AdminExpensesPageClient({
     }
   }, [siteId, sitesResult]);
 
-  const sites = sitesResult?.ok ? sitesResult.data : [];
-  const expenses = expensesResult?.ok ? expensesResult.data : [];
-  const total = expenses.reduce((sum, entry) => sum + Number(entry.amount || 0), 0);
+  const sites = useLastData(sitesResult) ?? initialSites;
+  const expenses = useLastData(expensesResult, siteId);
+  const total = (expenses ?? []).reduce((sum, entry) => sum + Number(entry.amount || 0), 0);
+  const failed = [sitesResult, expensesResult].find((result) => result && !result.ok);
+
+  const banner =
+    failed && !failed.ok && failed.kind === 'endpoint_unavailable' ? (
+      <ApiUnavailableBanner endpoint={failed.endpoint} method={failed.method} />
+    ) : failed ? (
+      <ErrorNotice
+        message="Could not load the expenses."
+        onRetry={() => {
+          void reloadSites();
+          void reloadExpenses();
+        }}
+      />
+    ) : null;
 
   return (
-    <div className="space-y-4">
-      <section className="card-standard p-5">
-        <p className="text-xs font-semibold text-on-surface-variant">Expenses</p>
-        <h2 className="mt-2 text-2xl font-semibold text-on-surface">Site spend browser</h2>
-        <p className="mt-2 max-w-2xl text-sm font-medium text-on-surface-variant">
-          This route is wired to the live sites list and the per-site expense entry API.
-        </p>
-      </section>
-
-      {sitesResult && !sitesResult.ok && sitesResult.kind === 'endpoint_unavailable' ? (
-        <ApiUnavailableBanner endpoint={sitesResult.endpoint} method={sitesResult.method} />
-      ) : null}
-      {expensesResult && !expensesResult.ok && expensesResult.kind === 'endpoint_unavailable' ? (
-        <ApiUnavailableBanner endpoint={expensesResult.endpoint} method={expensesResult.method} />
-      ) : null}
-
-      <label className="grid gap-2 rounded-2xl border border-outline-variant bg-surface p-4 text-sm font-semibold text-on-surface">
-        Site
-        <Select
-          value={siteId}
-          onChange={setSiteId}
-          label="Site"
-          options={sites.map((site) => ({ value: site.siteId, label: site.name }))}
-        />
-      </label>
-
-      <section className="grid grid-cols-2 gap-3">
-        <div className="rounded-2xl border border-outline-variant bg-surface p-4">
-          <div className="text-xs font-semibold text-on-surface-variant">Expenses</div>
-          <div className="mt-2 text-2xl font-semibold text-on-surface">{expenses.length}</div>
-        </div>
-        <div className="rounded-2xl border border-outline-variant bg-surface p-4">
-          <div className="text-xs font-semibold text-on-surface-variant">Total</div>
-          <div className="mt-2 text-2xl font-semibold text-on-surface"><Amount>₹{total.toLocaleString('en-IN')}</Amount></div>
-        </div>
-      </section>
-
-      <section className="rounded-2xl border border-outline-variant bg-surface p-4">
-        <h3 className="text-lg font-semibold text-on-surface">Expense entries</h3>
-        <div className="mt-4 grid gap-3">
-          {expensesResult?.ok ? (
-            expenses.length > 0 ? (
-              expenses.map((entry) => (
-                <article key={entry.id} className="rounded-2xl bg-surface-container-low px-4 py-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <div className="text-base font-semibold text-on-surface">{entry.description}</div>
-                      <div className="text-sm text-on-surface-variant">{formatDate(entry.date)}</div>
-                    </div>
-                    <div className="text-right">
-                      <div className="text-base font-semibold text-on-surface"><Amount>₹{Number(entry.amount).toLocaleString('en-IN')}</Amount></div>
-                      <div className="text-xs font-semibold text-on-surface-variant">{entry.category}</div>
-                    </div>
-                  </div>
-                </article>
-              ))
-            ) : (
-              <div className="rounded-2xl border border-outline-variant bg-surface px-4 py-4 text-sm font-medium text-on-surface-variant">
-                No expense entries found for this site
-              </div>
-            )
-          ) : (
-            <div className="rounded-2xl border border-outline-variant bg-surface px-4 py-4 text-sm font-medium text-on-surface-variant">
-              {siteId ? 'Loading expenses...' : 'Select a site to load expenses.'}
-            </div>
+    <>
+      <PageHeading title="Expenses" subtitle="All sites" />
+      <div className="cols">
+        {/* First in the page so a phone reads: site, total, entries. */}
+        <div className="lg:order-2">
+          {sites.length > 0 && (
+            <Field id="expense-site" label="Site">
+              <Select
+                id="expense-site"
+                value={siteId}
+                onChange={setSiteId}
+                label="Site"
+                options={sites.map((site) => ({ value: site.siteId, label: site.name }))}
+              />
+            </Field>
+          )}
+          {expenses && (
+            <Tile>
+              <p className="num text-[2.75rem] font-medium leading-none tracking-tight">
+                <Amount>{formatRupees(total)}</Amount>
+              </p>
+              <p className="mt-2 text-sm">{expenses.length === 1 ? '1 expense shown' : `${expenses.length} expenses shown`}</p>
+            </Tile>
           )}
         </div>
-      </section>
-    </div>
+
+        <div>
+          {banner}
+          {sites.length === 0 ? (
+            <EmptyState title="No sites yet" hint="Expenses show here once a site has some" />
+          ) : expenses ? (
+            <>
+              <SectionHeading>Expense entries</SectionHeading>
+              {expenses.length === 0 ? (
+                <EmptyState title="No expenses for this site" />
+              ) : (
+                <ul className="grid gap-row">
+                  {expenses.map((entry) => (
+                    <li key={entry.id}>
+                      <ListRow
+                        leading={<TypeIcon type="expense" />}
+                        title={entry.description}
+                        subtitle={`${entry.category}, ${day(entry.date)}`}
+                        value={<Amount>{formatRupees(Number(entry.amount))}</Amount>}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
+          ) : !expensesResult ? (
+            <div role="status" aria-busy="true" aria-label="Loading expenses" className="grid gap-row">
+              {[0, 1, 2].map((row) => (
+                <Skeleton key={row} className="h-17" />
+              ))}
+            </div>
+          ) : null}
+        </div>
+      </div>
+    </>
   );
 }

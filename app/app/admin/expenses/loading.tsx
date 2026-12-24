@@ -1,14 +1,18 @@
-import { PageStack } from "@/components/ui/page-primitives";
+import { PageHeading, Skeleton } from "@/components/ui/page-primitives";
 
 export default function Loading() {
   return (
-    <PageStack>
-      <section className="h-24 animate-pulse rounded-2xl bg-surface-container-low" />
-      <section className="space-y-3">
-        <div className="h-32 animate-pulse rounded-2xl bg-surface-container-low" />
-        <div className="h-32 animate-pulse rounded-2xl bg-surface-container-low" />
-        <div className="h-32 animate-pulse rounded-2xl bg-surface-container-low" />
-      </section>
-    </PageStack>
+    <>
+      <PageHeading title="Expenses" subtitle="All sites" />
+      <div role="status" aria-busy="true" aria-label="Loading expenses" className="cols">
+        <div>
+          <Skeleton className="h-19" />
+          <Skeleton className="h-22" />
+          {[0, 1, 2].map((row) => (
+            <Skeleton key={row} className="h-17" />
+          ))}
+        </div>
+      </div>
+    </>
   );
 }

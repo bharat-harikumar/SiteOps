@@ -5,7 +5,9 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
-import { ModalShell } from "@/components/ui/motion";
+import { Button } from "@/components/ui/Button";
+import { Field, TextInput } from "@/components/ui/Field";
+import { Sheet } from "@/components/ui/Sheet";
 import { requestJson } from "@/lib/http/client";
 import { notifyError } from "@/lib/ui/toast";
 
@@ -17,7 +19,13 @@ export function DangerZone() {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
 
+  function close() {
+    setOpen(false);
+    setText("");
+  }
+
   async function purge() {
+    if (busy || text !== PHRASE) return;
     setBusy(true);
     const res = await requestJson("/api/admin/purge", {
       method: "POST",
@@ -36,53 +44,46 @@ export function DangerZone() {
   }
 
   return (
-    <section className="card-standard flex flex-col gap-3 rounded-2xl border border-red-500/20 p-4">
-      <h3 className="text-lg font-semibold tracking-tight text-error">Danger Zone</h3>
-      <p className="text-xs text-on-surface-variant">
-        Permanently delete every site and all logs across the workspace. User accounts are kept.
-        This cannot be undone
-      </p>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="flex h-11 w-full items-center justify-center gap-2 rounded border border-red-500/40 bg-red-500/10 text-xs font-semibold text-error transition hover:bg-red-500/20 active:scale-[0.98]"
-      >
-        <Trash2 className="w-[18px] h-[18px]" />
-        Delete Everything
-      </button>
+    <section className="raised grid gap-card rounded-card p-card">
+      <div>
+        <h2 className="text-lg font-medium leading-tight tracking-tight text-danger">Delete everything</h2>
+        <p className="mt-1 text-sm text-ink-muted">
+          Removes every site and all entries for the whole company. Accounts stay. This cannot be undone.
+        </p>
+      </div>
+      <Button variant="danger" icon={Trash2} onClick={() => setOpen(true)}>
+        Delete everything
+      </Button>
 
-      <ModalShell
+      <Sheet
         open={open}
-        onClose={() => setOpen(false)}
-        className="w-full max-w-md rounded-2xl border border-red-500/20 bg-slate-950 shadow-2xl"
-      >
-        <div className="space-y-4 p-5">
-          <h3 className="text-lg font-semibold tracking-tight text-white">Delete everything?</h3>
-          <p className="text-sm text-slate-400">
-            This removes all sites and logs for the whole workspace. Type{" "}
-            <span className="font-semibold text-white">{PHRASE}</span> to confirm.
-          </p>
-          <input
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder={PHRASE}
-            className="input-standard bg-slate-900"
-          />
-          <div className="flex gap-3 pt-2">
-            <button type="button" onClick={() => setOpen(false)} className="btn-secondary h-11 flex-1">
+        onClose={close}
+        role="alertdialog"
+        title="Delete everything?"
+        description="This removes every site and all entries for the whole company."
+        footer={
+          <>
+            <Button variant="raised" onClick={close}>
               Cancel
-            </button>
-            <button
-              type="button"
-              onClick={() => void purge()}
-              disabled={busy || text !== PHRASE}
-              className="h-11 flex-1 rounded-2xl border border-red-500/40 bg-red-500/20 text-xs font-semibold text-red-300 transition-colors hover:bg-red-500/30 disabled:opacity-40"
-            >
-              {busy ? "Deleting…" : "Delete everything"}
-            </button>
-          </div>
-        </div>
-      </ModalShell>
+            </Button>
+            <Button type="submit" form="purge-form" variant="danger" loading={busy} disabled={text !== PHRASE}>
+              Delete everything
+            </Button>
+          </>
+        }
+      >
+        <form
+          id="purge-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void purge();
+          }}
+        >
+          <Field id="purge-phrase" label={`Type "${PHRASE}" to confirm`}>
+            <TextInput id="purge-phrase" value={text} onChange={(e) => setText(e.target.value)} autoComplete="off" />
+          </Field>
+        </form>
+      </Sheet>
     </section>
   );
 }

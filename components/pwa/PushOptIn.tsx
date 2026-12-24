@@ -1,8 +1,9 @@
 'use client';
 
-import { Bell, BellOff, Loader2 } from 'lucide-react';
+import { Bell, BellOff } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
+import { Button } from '@/components/ui/Button';
 import { requestJson } from '@/lib/http/client';
 import { notifyError, toastSuccess } from '@/lib/ui/toast';
 import { toast } from 'sonner';
@@ -53,7 +54,7 @@ export function PushOptIn() {
     try {
       const permission = await Notification.requestPermission();
       if (permission !== 'granted') {
-        toast('Notifications permission denied', { icon: '🔕' });
+        toast('Alerts are blocked. Allow them in your browser settings.');
         return;
       }
       const reg = await navigator.serviceWorker.ready;
@@ -73,9 +74,9 @@ export function PushOptIn() {
         return;
       }
       setSubscribed(true);
-      toastSuccess('Push notifications enabled');
+      toastSuccess('Phone alerts turned on');
     } catch {
-      toast.error('Could not enable notifications');
+      toast.error('Could not turn on phone alerts');
     } finally {
       setBusy(false);
     }
@@ -95,9 +96,9 @@ export function PushOptIn() {
         await sub.unsubscribe();
       }
       setSubscribed(false);
-      toastSuccess('Push notifications disabled');
+      toastSuccess('Phone alerts turned off');
     } catch {
-      toast.error('Could not disable notifications');
+      toast.error('Could not turn off phone alerts');
     } finally {
       setBusy(false);
     }
@@ -106,21 +107,14 @@ export function PushOptIn() {
   if (!supported) return null;
 
   return (
-    <button
-      type="button"
+    <Button
+      variant="raised"
+      size="sm"
+      loading={busy}
+      icon={subscribed ? BellOff : Bell}
       onClick={() => void (subscribed ? disable() : enable())}
-      disabled={busy}
-      aria-label={subscribed ? 'Disable push notifications' : 'Enable push notifications'}
-      className="btn-secondary flex items-center gap-2 rounded-full px-3 py-1.5 disabled:opacity-50"
     >
-      {busy ? (
-        <Loader2 className="h-4 w-4 animate-spin" />
-      ) : subscribed ? (
-        <BellOff className="h-4 w-4" />
-      ) : (
-        <Bell className="h-4 w-4" />
-      )}
-      {subscribed ? 'Push on' : 'Enable push'}
-    </button>
+      {subscribed ? 'Turn off phone alerts' : 'Turn on phone alerts'}
+    </Button>
   );
 }

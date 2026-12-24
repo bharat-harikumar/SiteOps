@@ -22,7 +22,11 @@ export default async function AdminAnalyticsPage() {
   }
   if (!can(session.user.role, 'analytics:read')) notFound();
 
-  const initialAnalytics = await getAdminAnalytics(generateRequestId(), DEFAULT_PERIOD);
+  // A failed load must not take the page down: the client asks again and offers "Try again".
+  const initialAnalytics = await getAdminAnalytics(generateRequestId(), DEFAULT_PERIOD).catch((error: unknown) => {
+    console.error('admin analytics: first load failed', error);
+    return undefined;
+  });
   return (
     <AdminAnalyticsPageClient
       initialPeriod={DEFAULT_PERIOD}

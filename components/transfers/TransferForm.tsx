@@ -6,6 +6,8 @@ import { ArrowDown } from 'lucide-react';
 import { toast } from 'sonner';
 import { notifyError } from '@/lib/ui/toast';
 
+import { SavedOnPhone } from '@/components/pwa/SavedOnPhone';
+import { isQueuedReply } from '@/lib/pwa/outbox';
 import { UnitSelect, type UnitOption } from '@/components/logs/UnitSelect';
 import { requestJson } from '@/lib/http/client';
 import { createIdempotencyKeys, IDEMPOTENCY_HEADER } from '@/lib/http/idempotencyKey';
@@ -34,7 +36,20 @@ type Props = {
 
 type ResourceType = 'Labour' | 'Materials';
 
-export function TransferForm({ sites, defaultFromSiteId, onSuccess }: Props) {
+/** The form, or word that what was just filled in is kept on this phone. */
+export function TransferForm(props: Props) {
+  const [keptFrom, setKeptFrom] = useState<string | null>(null);
+  if (keptFrom)
+    return (
+      <>
+        <PageHeading title="Transfer" subtitle="Move stock or people" />
+        <SavedOnPhone siteId={keptFrom} onAnother={() => setKeptFrom(null)} />
+      </>
+    );
+  return <FilledForm {...props} onKept={setKeptFrom} />;
+}
+
+function FilledForm({ sites, defaultFromSiteId, onSuccess, onKept }: Props & { onKept: (fromSiteId: string) => void }) {
   const router = useNavRouter();
   // One Idempotency-Key per submission: a retry of the same data cannot save twice.
   const [idemKeys] = useState(createIdempotencyKeys);
@@ -122,6 +137,10 @@ export function TransferForm({ sites, defaultFromSiteId, onSuccess }: Props) {
       return;
     }
     idemKeys.clear();
+    if (isQueuedReply(res.data)) {
+      onKept(fromSiteId);
+      return;
+    }
 
     toast.success('Transfer sent for approval');
     if (onSuccess) onSuccess();

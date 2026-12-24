@@ -1,15 +1,20 @@
-import { PageStack } from "@/components/ui/page-primitives";
+import { PageHeading, Skeleton } from "@/components/ui/page-primitives";
 
 export default function Loading() {
   return (
-    <PageStack>
-      <section className="h-32 animate-pulse rounded-2xl bg-surface-container-low" />
-      <section className="space-y-3">
-        <div className="h-14 animate-pulse rounded-2xl bg-surface-container-low" />
-        <div className="h-14 animate-pulse rounded-2xl bg-surface-container-low" />
-        <div className="h-14 animate-pulse rounded-2xl bg-surface-container-low" />
-        <div className="h-14 animate-pulse rounded-2xl bg-surface-container-low" />
-      </section>
-    </PageStack>
+    <>
+      <PageHeading title="Profile" subtitle="Your account" />
+      <div role="status" aria-busy="true" aria-label="Loading your profile" className="cols cols-even">
+        <div>
+          <Skeleton className="h-23" />
+          <Skeleton className="h-108" />
+        </div>
+        <div>
+          <Skeleton className="h-27" />
+          <Skeleton className="h-17" />
+          <Skeleton className="h-17" />
+        </div>
+      </div>
+    </>
   );
 }

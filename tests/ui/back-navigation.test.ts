@@ -102,6 +102,7 @@ const DISMISSIBLE_OVERLAYS = [
   "components/tools/ToolMovementForm.tsx",
   "components/tools/ToolLedgerDrawer.tsx",
   "components/search/GlobalSearchOverlay.tsx",
+  "components/ui/Sheet.tsx",
 ];
 
 describe("overlay dismissal", () => {
@@ -109,7 +110,7 @@ describe("overlay dismissal", () => {
     const missing = DISMISSIBLE_OVERLAYS.filter(
       (file) =>
         !codeLines(file).some((line) =>
-          /useBackDismiss\s*\(|<ModalShell\b/.test(line),
+          /useBackDismiss\s*\(|<ModalShell\b|<Sheet\b/.test(line),
         ),
     );
     expect(missing).toEqual([]);

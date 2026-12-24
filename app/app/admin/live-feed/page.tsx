@@ -1,16 +1,21 @@
 'use client';
 
 import { createBrowserClient } from '@supabase/ssr';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
+import { Button } from '@/components/ui/Button';
+import { ListRow } from '@/components/ui/ListRow';
+import { StatusTag } from '@/components/ui/StatusTag';
+import { TypeIcon } from '@/components/ui/TypeIcon';
+import { EmptyState, ErrorNotice, PageHeading } from '@/components/ui/page-primitives';
+import { useApiResult } from '@/lib/http/useApiQuery';
 import type { ActivityItem } from '@/lib/types/domain';
-import { formatDateTime } from '@/lib/utils/formatDate';
-import { EntryTypeIcon } from '@/components/constants/EntryTypeIcon';
+import { ago } from '@/lib/ui/ago';
 
 type FeedState =
   | { kind: 'loading' }
   | { kind: 'ready' }
-  | { kind: 'error'; message: string };
+  | { kind: 'error' };
 
 type RealtimeInsertPayload = { new: Record<string, unknown> };
 
@@ -22,13 +27,17 @@ const FEED_SOURCES = [
   { table: 'incident_reports', type: 'incident' as const, idField: 'incident_report_id' },
 ];
 
-const TYPE_META: Record<ActivityItem['type'], { bg: string; fg: string }> = {
-  labour: { bg: 'bg-primary-container', fg: 'text-on-primary-container' },
-  material: { bg: 'bg-amber-500/15', fg: 'text-amber-300' },
-  machinery: { bg: 'bg-slate-500/15', fg: 'text-slate-300' },
-  expense: { bg: 'bg-primary-container', fg: 'text-on-primary-container' },
-  incident: { bg: 'bg-red-500/10', fg: 'text-red-300' },
+const TYPE_NAMES: Record<ActivityItem['type'], string> = {
+  labour: 'Labour',
+  material: 'Material',
+  machinery: 'Machinery',
+  expense: 'Expense',
+  incident: 'Incident',
 };
+
+// Further down than this, the reader is in the middle of the list.
+const SCROLLED = 40;
+const KEEP = 200;
 
 function toActivityItem(payload: RealtimeInsertPayload, type: ActivityItem['type'], idField: string): ActivityItem | null {
   const row = payload.new;
@@ -41,7 +50,14 @@ function toActivityItem(payload: RealtimeInsertPayload, type: ActivityItem['type
 
 export default function AdminLiveFeedPage() {
   const [activities, setActivities] = useState<ActivityItem[]>([]);
+  // New rows wait here while the reader is scrolled down, so the list never moves under them.
+  const [waiting, setWaiting] = useState<ActivityItem[]>([]);
+  const waitingRef = useRef<ActivityItem[]>([]);
   const [state, setState] = useState<FeedState>({ kind: 'loading' });
+  const [attempt, setAttempt] = useState(0);
+  const [, setMinute] = useState(0);
+  const { data: sites } = useApiResult<{ siteId: string; name: string }[]>('/api/sites');
+  const siteName = (id: string) => (sites?.ok ? sites.data.find((s) => s.siteId === id)?.name : undefined) ?? 'A site';
 
   const supabase = useMemo(() => {
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -50,9 +66,30 @@ export default function AdminLiveFeedPage() {
     return createBrowserClient(supabaseUrl, supabaseKey);
   }, []);
 
+  function showWaiting() {
+    const rows = waitingRef.current;
+    if (rows.length === 0) return;
+    waitingRef.current = [];
+    setWaiting([]);
+    setActivities((prev) => [...rows, ...prev].slice(0, KEEP));
+  }
+
+  useEffect(() => {
+    const onScroll = () => {
+      if (window.scrollY <= SCROLLED) showWaiting();
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    // Keeps "5 min ago" moving.
+    const tick = window.setInterval(() => setMinute((n) => n + 1), 60_000);
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.clearInterval(tick);
+    };
+  }, []);
+
   useEffect(() => {
     if (!supabase) {
-      setState({ kind: 'error', message: 'Supabase is not configured for live feed.' });
+      setState({ kind: 'error' });
       return;
     }
 
@@ -64,7 +101,12 @@ export default function AdminLiveFeedPage() {
         (payload) => {
           const item = toActivityItem(payload as RealtimeInsertPayload, source.type, source.idField);
           if (!item) return;
-          setActivities((prev) => [item, ...prev].slice(0, 200));
+          if (window.scrollY > SCROLLED) {
+            waitingRef.current = [item, ...waitingRef.current].slice(0, KEEP);
+            setWaiting(waitingRef.current);
+          } else {
+            setActivities((prev) => [item, ...prev].slice(0, KEEP));
+          }
         },
       );
     });
@@ -73,68 +115,71 @@ export default function AdminLiveFeedPage() {
       if (status === 'SUBSCRIBED') {
         setState({ kind: 'ready' });
       } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-        setState({ kind: 'error', message: `Live feed channel error: ${status}` });
+        setState({ kind: 'error' });
       }
     });
 
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [supabase]);
+  }, [supabase, attempt]);
 
   return (
-    <div className="flex flex-col gap-4">
-      <header className="flex items-center justify-between">
-        <div>
-          <h2 className="text-lg font-semibold text-white">Live Feed</h2>
-          <p className="text-sm text-on-surface-variant">Real-time activity across all sites</p>
-        </div>
-        <span
-          className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
-            state.kind === 'ready'
-              ? 'bg-primary-container text-on-primary-container'
-              : 'bg-surface-container-low text-on-surface-variant'
-          }`}
-        >
-          <span
-            className={`h-2 w-2 rounded-full ${state.kind === 'ready' ? 'bg-primary animate-pulse' : 'bg-outline'}`}
-          />
+    <div className="flex flex-col gap-card">
+      <PageHeading title="Live feed" subtitle="As it happens" />
+      <div role="status">
+        <StatusTag tone={state.kind === 'ready' ? 'active' : state.kind === 'loading' ? 'pending' : 'blocked'}>
           {state.kind === 'ready' ? 'Live' : state.kind === 'loading' ? 'Connecting' : 'Offline'}
-        </span>
-      </header>
+        </StatusTag>
+      </div>
 
       {state.kind === 'error' ? (
-        <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
-          {state.message}
-        </div>
+        <ErrorNotice
+          message="The live feed is not connected."
+          onRetry={
+            supabase
+              ? () => {
+                  setState({ kind: 'loading' });
+                  setAttempt((n) => n + 1);
+                }
+              : undefined
+          }
+        />
       ) : null}
 
-      <section className="divide-y divide-outline-variant rounded-xl border border-outline-variant bg-surface-container-lowest">
-        {activities.length === 0 ? (
-          <div className="p-4 text-sm text-on-surface-variant">
-            {state.kind === 'loading' ? 'Connecting to live feed…' : 'No activity yet.'}
-          </div>
-        ) : (
-          activities.map((activity) => {
-            const meta = TYPE_META[activity.type];
-            return (
-              <article key={`${activity.type}-${activity.id}`} className="flex items-start gap-3 p-3">
-                <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${meta.bg} ${meta.fg}`}>
-                  <EntryTypeIcon type={activity.type} className="h-4 w-4" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm text-white">
-                    <span className="font-semibold capitalize">{activity.type}</span> entry logged at site {activity.siteId}.
-                  </p>
-                  <p className="text-xs font-semibold mt-0.5 text-on-surface-variant">
-                    {formatDateTime(activity.createdAt)}
-                  </p>
-                </div>
-              </article>
-            );
-          })
-        )}
-      </section>
+      {waiting.length > 0 && (
+        <div className="sticky top-(--header-h) z-10 flex justify-center">
+          <Button
+            size="sm"
+            onClick={() => {
+              window.scrollTo({ top: 0 });
+              showWaiting();
+            }}
+          >
+            {waiting.length === 1 ? 'Show 1 new entry' : `Show ${waiting.length} new entries`}
+          </Button>
+        </div>
+      )}
+
+      {activities.length === 0 && state.kind !== 'error' ? (
+        <EmptyState
+          title={state.kind === 'loading' ? 'Connecting…' : 'Nothing new yet'}
+          hint="Entries show here as they are logged"
+        />
+      ) : null}
+
+      <ul aria-live="polite" aria-relevant="additions" className="grid gap-row">
+        {activities.map((activity) => (
+          <li key={`${activity.type}-${activity.id}`}>
+            <ListRow
+              leading={<TypeIcon type={activity.type} />}
+              title={`${TYPE_NAMES[activity.type]} entry`}
+              subtitle={`${siteName(activity.siteId)}, ${ago(activity.createdAt)}`}
+              href={`/app/sites/${activity.siteId}`}
+            />
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

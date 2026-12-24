@@ -1,5 +1,5 @@
-// Height of the fixed bottom nav (AppFooterNav, h-20); a menu must clear it.
-export const BOTTOM_NAV_HEIGHT = 80;
+// Room the fixed bottom menu takes, raised button included; a menu must clear it.
+export const BOTTOM_NAV_HEIGHT = 96;
 const GAP = 8;
 
 // Open a dropdown upward when it would run under the bottom nav and there is

@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { confirmDialog } from "@/lib/ui/confirm";
 import { notifyError, notifyGenericError } from "@/lib/ui/toast";
 
+import { SavedOnPhone } from "@/components/pwa/SavedOnPhone";
 import { requestJson } from "@/lib/http/client";
 import { createIdempotencyKeys, IDEMPOTENCY_HEADER } from "@/lib/http/idempotencyKey";
 import { useApiResult } from "@/lib/http/useApiQuery";
@@ -37,6 +38,7 @@ import { DatePicker } from "@/components/ui/DatePicker";
 import { Field, TextArea, TextInput } from "@/components/ui/Field";
 import { Select } from "@/components/ui/Select";
 import { Card } from "@/components/ui/Surface";
+import { isQueuedReply } from "@/lib/pwa/outbox";
 import { useLocalToday } from "@/lib/ui/useLocalToday";
 
 type Props = {
@@ -82,7 +84,14 @@ function selectedSubcategoryName(value: FieldValue) {
   return "";
 }
 
-export function EntryForm({
+/** The form, or word that what was just filled in is kept on this phone. */
+export function EntryForm(props: Props) {
+  const [kept, setKept] = useState(false);
+  if (kept) return <SavedOnPhone siteId={props.siteId} onAnother={() => setKept(false)} />;
+  return <FilledForm {...props} onKept={() => setKept(true)} />;
+}
+
+function FilledForm({
   categoryId,
   categoryName,
   siteId,
@@ -90,7 +99,8 @@ export function EntryForm({
   initialValues,
   entryCreatedAt,
   onSuccess,
-}: Props) {
+  onKept,
+}: Props & { onKept: () => void }) {
   const router = useNavRouter();
   const fields = applyWorkStageRequirement(resolveEntryFields(categoryName), {
     // `isEdit` is declared below; use entryId directly rather than reordering.
@@ -308,6 +318,10 @@ export function EntryForm({
       return;
     }
     idemKeys.clear();
+    if (isQueuedReply(res.data)) {
+      onKept();
+      return;
+    }
     toast.success(isEdit ? "Entry saved" : "Entry saved");
     if (onSuccess) { onSuccess(); return; }
     const spend = kind === "material" || kind === "expense" || kind === "labour" || kind === "machinery";

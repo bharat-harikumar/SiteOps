@@ -2,14 +2,20 @@
 
 import { useState } from 'react';
 
+import { useLastData } from '@/components/catalog/useLastData';
 import { ApiUnavailableBanner } from '@/components/ui/ApiUnavailableBanner';
+import { Segmented } from '@/components/ui/Segmented';
+import { Card, Tile } from '@/components/ui/Surface';
+import { TypeIcon } from '@/components/ui/TypeIcon';
+import { ProgressBar } from '@/components/ui/marks/ProgressBar';
+import { ErrorNotice, PageHeading, Skeleton } from '@/components/ui/page-primitives';
 import type { ClientResult } from '@/lib/http/client';
 import { useApiResult } from '@/lib/http/useApiQuery';
-import { friendlyErrorMessage } from '@/lib/ui/toastMessages';
-import { Select } from "@/components/ui/Select";
+
+type Period = '7d' | '30d' | '90d';
 
 type AnalyticsResponse = {
-  period: '7d' | '30d' | '90d';
+  period: Period;
   sites: number;
   entries: {
     labour: number;
@@ -21,93 +27,109 @@ type AnalyticsResponse = {
   resourceRequests: number;
 };
 
+const DAYS: Record<Period, number> = { '7d': 7, '30d': 30, '90d': 90 };
+const PERIODS = (Object.keys(DAYS) as Period[]).map((value) => ({ value, label: `${DAYS[value]} days` }));
+const TYPES = [
+  ['labour', 'Labour'],
+  ['material', 'Material'],
+  ['machinery', 'Machinery'],
+  ['expense', 'Expense'],
+  ['incident', 'Incident'],
+] as const;
+
 export function AdminAnalyticsPageClient({
   initialPeriod,
   initialAnalytics,
 }: {
-  initialPeriod: '7d' | '30d' | '90d';
-  initialAnalytics: AnalyticsResponse;
+  initialPeriod: Period;
+  initialAnalytics?: AnalyticsResponse;
 }) {
-  const [period, setPeriod] = useState<'7d' | '30d' | '90d'>(initialPeriod);
-  // Keyed by period: each window is cached and revalidated independently, and
-  // switching periods renders the last-seen value instantly then refreshes.
-  // The server render already fetched the initial period; seed that key so the
-  // first paint shows numbers, not a loading state (audit F16). Other periods
-  // fetch on demand exactly as before.
-  const { data: result } = useApiResult<AnalyticsResponse>(`/api/admin/analytics?period=${period}`, {
-    fallbackData: period === initialPeriod
-      ? ({ ok: true, data: initialAnalytics, status: 200 } as ClientResult<AnalyticsResponse>)
-      : undefined,
+  const [period, setPeriod] = useState<Period>(initialPeriod);
+  // Keyed by period: each window is cached and revalidated on its own. The
+  // server render seeds the first one, so numbers are in the first paint.
+  const { data: result, mutate } = useApiResult<AnalyticsResponse>(`/api/admin/analytics?period=${period}`, {
+    fallbackData:
+      period === initialPeriod && initialAnalytics
+        ? ({ ok: true, data: initialAnalytics, status: 200 } as ClientResult<AnalyticsResponse>)
+        : undefined,
   });
+  const data = useLastData(result, period);
+  const total = data ? TYPES.reduce((sum, [key]) => sum + data.entries[key], 0) : 0;
+  const largest = data ? Math.max(1, ...TYPES.map(([key]) => data.entries[key])) : 1;
 
   return (
-    <div className="space-y-4">
-      <section className="card-standard p-5">
-        <p className="text-xs font-semibold text-on-surface-variant">Pulse</p>
-        <h2 className="mt-2 text-2xl font-semibold text-on-surface">Admin analytics</h2>
-        <p className="mt-2 max-w-2xl text-sm font-medium text-on-surface-variant">
-          Periodic stats now come from the live admin analytics API and stay route-driven.
-        </p>
-      </section>
+    <>
+      <PageHeading title="Analytics" subtitle="All sites" />
+      <div className="cols">
+        <div>
+          <Segmented<Period> label="Period" value={period} onChange={setPeriod} options={PERIODS} />
+          {result && !result.ok && result.kind === 'endpoint_unavailable' ? (
+            <ApiUnavailableBanner endpoint={result.endpoint} method={result.method} />
+          ) : null}
+          {result && !result.ok && result.kind !== 'endpoint_unavailable' ? (
+            <ErrorNotice message="Could not load the numbers." onRetry={() => void mutate()} />
+          ) : null}
 
-      {result && !result.ok && result.kind === 'endpoint_unavailable' ? (
-        <ApiUnavailableBanner endpoint={result.endpoint} method={result.method} />
-      ) : null}
-      {result && !result.ok && result.kind !== 'endpoint_unavailable' ? (
-        <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm font-medium text-red-300">
-          {friendlyErrorMessage(result.code)}
+          {data ? (
+            <>
+              <Tile>
+                <p className="num text-[3.25rem] font-medium leading-none tracking-tight">{total.toLocaleString('en-IN')}</p>
+                <p className="mt-2 text-sm">Entries logged in the last {DAYS[period]} days</p>
+              </Tile>
+              <Card className="grid gap-3.75">
+                <h2 className="text-lg font-medium leading-tight tracking-tight">By type</h2>
+                {total === 0 ? (
+                  <p className="text-sm text-ink-muted">No entries in this period</p>
+                ) : (
+                  <ul className="grid gap-3.75">
+                    {TYPES.map(([key, label]) => (
+                      <li key={key} className="flex items-center gap-3">
+                        <TypeIcon type={key} />
+                        <div className="min-w-0 flex-1">
+                          <div className="mb-1.75 flex items-center justify-between gap-3">
+                            <span>{label}</span>
+                            <span className="num text-lg font-medium leading-none">{data.entries[key].toLocaleString('en-IN')}</span>
+                          </div>
+                          <ProgressBar percent={(data.entries[key] / largest) * 100} label={`${label}: ${data.entries[key]} entries`} />
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </Card>
+            </>
+          ) : !result ? (
+            <div role="status" aria-busy="true" aria-label="Loading analytics" className="grid gap-card">
+              <Skeleton className="h-25" />
+              <Skeleton className="h-78" />
+            </div>
+          ) : null}
         </div>
-      ) : null}
 
-      <label className="grid gap-2 rounded-2xl border border-outline-variant bg-surface p-4 text-sm font-semibold text-on-surface">
-        Period
-        <Select
-          value={period}
-          onChange={(value) => setPeriod(value as typeof period)}
-          label="Period"
-          options={[
-            { value: "7d", label: "7d" },
-            { value: "30d", label: "30d" },
-            { value: "90d", label: "90d" },
-          ]}
-        />
-      </label>
-
-      {result?.ok ? (
-        <section className="grid gap-3">
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            <div className="rounded-2xl border border-outline-variant bg-surface p-4">
-              <div className="text-xs font-semibold text-on-surface-variant">Sites</div>
-              <div className="mt-2 text-2xl font-semibold text-on-surface">{result.data.sites}</div>
-            </div>
-            <div className="rounded-2xl border border-outline-variant bg-surface p-4">
-              <div className="text-xs font-semibold text-on-surface-variant">Labour</div>
-              <div className="mt-2 text-2xl font-semibold text-on-surface">{result.data.entries.labour}</div>
-            </div>
-            <div className="rounded-2xl border border-outline-variant bg-surface p-4">
-              <div className="text-xs font-semibold text-on-surface-variant">Expense</div>
-              <div className="mt-2 text-2xl font-semibold text-on-surface">{result.data.entries.expense}</div>
-            </div>
-            <div className="rounded-2xl border border-outline-variant bg-surface p-4">
-              <div className="text-xs font-semibold text-on-surface-variant">Requests</div>
-              <div className="mt-2 text-2xl font-semibold text-on-surface">{result.data.resourceRequests}</div>
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-outline-variant bg-surface p-4">
-            <h3 className="text-lg font-semibold text-on-surface">Breakdown</h3>
-            <div className="mt-4 grid grid-cols-2 gap-3 text-sm md:grid-cols-3">
-              <div className="rounded-2xl bg-surface-container-low px-3 py-3">Material: <span className="font-semibold">{result.data.entries.material}</span></div>
-              <div className="rounded-2xl bg-surface-container-low px-3 py-3">Machinery: <span className="font-semibold">{result.data.entries.machinery}</span></div>
-              <div className="rounded-2xl bg-surface-container-low px-3 py-3">Incident: <span className="font-semibold">{result.data.entries.incident}</span></div>
-            </div>
-          </div>
-        </section>
-      ) : (
-        <div className="rounded-2xl border border-outline-variant bg-surface px-4 py-6 text-sm font-medium text-on-surface-variant">
-          Loading analytics...
+        <div>
+          {data ? (
+            <>
+              <div className="grid grid-cols-2 gap-3">
+                {(
+                  [
+                    [data.sites, data.sites === 1 ? 'Site' : 'Sites'],
+                    [data.resourceRequests, data.resourceRequests === 1 ? 'Resource request' : 'Resource requests'],
+                  ] as const
+                ).map(([value, label]) => (
+                  <Card key={label}>
+                    <p className="num text-[2.125rem] font-medium leading-none">{value.toLocaleString('en-IN')}</p>
+                    <p className="mt-1.75 text-sm text-ink-muted">{label}</p>
+                  </Card>
+                ))}
+              </div>
+              <Card>
+                <h2 className="text-lg font-medium leading-tight tracking-tight">{(total / DAYS[period]).toFixed(1)} entries a day</h2>
+                <p className="mt-1 text-sm text-ink-muted">Average across all sites</p>
+              </Card>
+            </>
+          ) : null}
         </div>
-      )}
-    </div>
+      </div>
+    </>
   );
 }

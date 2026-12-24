@@ -5,9 +5,8 @@ import { toast } from 'sonner';
 
 import { CreateUserDrawer } from '@/components/admin-users/CreateUserDrawer';
 import { ResetPasswordDialog } from '@/components/admin-users/ResetPasswordDialog';
-import { UsersHeader } from '@/components/admin-users/UsersHeader';
-import { UsersTable } from '@/components/admin-users/UsersTable';
-import { UsersToolbar } from '@/components/admin-users/UsersToolbar';
+import { UsersList } from '@/components/admin-users/UsersList';
+import { UsersSummary } from '@/components/admin-users/UsersSummary';
 import {
   filterUsers,
   needsDemoteConfirm,
@@ -16,6 +15,7 @@ import {
   type AdminUser,
   type UserFilter,
 } from '@/components/admin-users/adminUsersView';
+import { ErrorNotice, PageHeading } from '@/components/ui/page-primitives';
 import type { Role } from '@/lib/auth/roles';
 import { requestJson, type ClientResult } from '@/lib/http/client';
 import { useApiResult } from '@/lib/http/useApiQuery';
@@ -55,15 +55,18 @@ export function AdminUsersPageClient({
   const visible = useMemo(() => sortUsers(filterUsers(users, query, filter)), [users, query, filter]);
 
   async function handleRoleChange(user: AdminUser, nextRole: Role) {
-    if (needsDemoteConfirm(user.role, nextRole)) {
-      const confirmed = await confirmDialog({
-        title: `Remove admin access from ${user.email ?? 'this user'}?`,
-        message: 'This signs them out now. They keep their account as a Supervisor.',
-        confirmLabel: 'Change role',
-        tone: 'danger',
-      });
-      if (!confirmed) return;
-    }
+    // The change is one tap in a menu, so both directions ask first.
+    const demoting = needsDemoteConfirm(user.role, nextRole);
+    const who = user.email ?? 'this person';
+    const confirmed = await confirmDialog({
+      title: demoting ? `Remove admin access from ${who}?` : `Make ${who} an admin?`,
+      message: demoting
+        ? 'This signs them out now. They keep their account as a Supervisor.'
+        : 'Admins can see every site and manage every account.',
+      confirmLabel: demoting ? 'Make supervisor' : 'Make admin',
+      tone: demoting ? 'danger' : 'default',
+    });
+    if (!confirmed) return;
 
     setSavingId(user.userId);
     const res = await requestJson<{ role: Role; changed: boolean; note?: string }>(
@@ -78,7 +81,7 @@ export function AdminUsersPageClient({
 
     if (!res.ok) {
       notifyError(res);
-      void loadUsers(); // resync the dropdown to the server's truth
+      void loadUsers(); // resync the row to the server's truth
       return;
     }
     setUsers((prev) => prev.map((u) => (u.userId === user.userId ? { ...u, role: res.data.role } : u)));
@@ -91,33 +94,34 @@ export function AdminUsersPageClient({
   }
 
   return (
-    <div className="space-y-6">
-      <UsersHeader stats={stats} onNewAccount={() => setCreating(true)} />
+    <>
+      <PageHeading title="Users" subtitle="Accounts and access" />
+      <div className="cols">
+        <div className="lg:order-2">
+          <UsersSummary stats={stats} onNewAccount={() => setCreating(true)} />
+        </div>
+        <div>
+          {listResult && !listResult.ok && (
+            <ErrorNotice message="Could not refresh the accounts." onRetry={() => void loadUsers()} />
+          )}
+          <UsersList
+            users={visible}
+            currentUserId={currentUserId}
+            savingId={savingId}
+            query={query}
+            onQueryChange={setQuery}
+            filter={filter}
+            onFilterChange={setFilter}
+            onRoleChange={(user, role) => void handleRoleChange(user, role)}
+            onResetPassword={setResetting}
+          />
+        </div>
 
-      {/* overflow-visible: .card-standard clips, which would cut off the ⋯ menu. */}
-      <section className="card-standard flex flex-col gap-4 overflow-visible p-5">
-        <UsersToolbar query={query} onQueryChange={setQuery} filter={filter} onFilterChange={setFilter} />
-        <UsersTable
-          users={visible}
-          currentUserId={currentUserId}
-          savingId={savingId}
-          error={listResult && !listResult.ok ? listResult.message : null}
-          onRetry={() => void loadUsers()}
-          hasFilters={query.trim() !== '' || filter !== 'all'}
-          onClearFilters={() => {
-            setQuery('');
-            setFilter('all');
-          }}
-          query={query}
-          onRoleChange={(user, role) => void handleRoleChange(user, role)}
-          onResetPassword={setResetting}
-        />
-      </section>
-
-      <CreateUserDrawer open={creating} onClose={() => setCreating(false)} onCreated={() => void loadUsers()} />
-      {resetting ? (
-        <ResetPasswordDialog user={resetting} onClose={() => setResetting(null)} onReset={handleReset} />
-      ) : null}
-    </div>
+        <CreateUserDrawer open={creating} onClose={() => setCreating(false)} onCreated={() => void loadUsers()} />
+        {resetting ? (
+          <ResetPasswordDialog user={resetting} onClose={() => setResetting(null)} onReset={handleReset} />
+        ) : null}
+      </div>
+    </>
   );
 }

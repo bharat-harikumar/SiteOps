@@ -1,8 +1,7 @@
-'use client';
+import { ButtonLink } from "@/components/ui/ButtonLink";
+import { Card } from "@/components/ui/Surface";
 
-import { motion } from 'motion/react';
-import { ShieldAlert } from 'lucide-react';
-import Link from 'next/link';
+import { AuthFrame } from "../AuthFrame";
 
 // SiteOps is closed / invite-only: self-signup is disabled. Admins provision
 // every account; users only log in. This page is kept (not deleted) so signup
@@ -10,40 +9,13 @@ import Link from 'next/link';
 // block below.
 export default function SignUpPage() {
   return (
-    <div className="min-h-dvh bg-background flex flex-col justify-center py-12 sm:px-6 lg:px-8 px-4">
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-        className="sm:mx-auto sm:w-full sm:max-w-md"
-      >
-        <div className="text-center">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-primary-container border border-outline mb-6">
-            <ShieldAlert className="w-8 h-8 text-primary" />
-          </div>
-          <h1 className="text-3xl font-semibold tracking-tight text-on-surface">Registration closed</h1>
-          <p className="mt-2 text-sm text-on-surface-variant font-medium">
-            SiteOps accounts are provisioned by an administrator. Contact your admin to get access.
-          </p>
-        </div>
-      </motion.div>
-
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, delay: 0.1 }}
-        className="mt-8 sm:mx-auto sm:w-full sm:max-w-md"
-      >
-        <div className="card-standard py-8 px-6 sm:px-10 text-center">
-          <Link
-            href="/auth/sign-in"
-            className="font-semibold text-primary hover:text-primary/80 transition-colors text-xs"
-          >
-            Back to sign in
-          </Link>
-        </div>
-      </motion.div>
-    </div>
+    <AuthFrame title="Ask your admin" intro="SiteOps accounts are made by an admin. Ask yours to add you.">
+      <Card>
+        <ButtonLink href="/auth/sign-in" variant="raised" className="w-full">
+          Back to sign in
+        </ButtonLink>
+      </Card>
+    </AuthFrame>
   );
 }
 
