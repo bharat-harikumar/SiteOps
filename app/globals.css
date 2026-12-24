@@ -39,7 +39,7 @@
 
   /* The page title and the round buttons beside it. */
   --header-top: max(24px, calc(env(safe-area-inset-top) + 8px));
-  --header-h: calc(var(--header-top) + 58px);
+  --header-h: calc(var(--header-top) + 63px);
 }
 
 @theme {

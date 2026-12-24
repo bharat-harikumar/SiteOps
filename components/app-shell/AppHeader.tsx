@@ -84,7 +84,7 @@ export function AppHeader({ initialUnread = 0 }: Props) {
   return (
     // The page's own PageHeading sits over the empty middle; app/styles/shell.css.
     <header className="app-header fixed inset-x-0 top-0 z-50 h-(--header-h) bg-page pl-(--sal) pr-(--sar) pt-(--header-top) lg:left-28 lg:pl-0">
-      <div className="shell-row flex items-center gap-2.5" data-home={isDashboard ? '' : undefined}>
+      <div className="shell-row flex min-h-[51px] items-center gap-2.5" data-home={isDashboard ? '' : undefined}>
         {!TOP_LEVEL.includes(pathname) && <IconButton label="Go back" icon={ChevronLeft} onClick={goUp} data-up="" />}
         <span className="flex-1" />
         <IconButton label="Search remarks" icon={Search} onClick={() => setSearchOpen(true)} />

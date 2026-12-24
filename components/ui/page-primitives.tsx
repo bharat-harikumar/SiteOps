@@ -19,12 +19,12 @@ export function PageHeading({ title, subtitle }: { title: string; subtitle?: Rea
         <div>
           {/* A long name steps down in size on a phone instead of being cut. */}
           <h1
-            className={`-mb-0.5 truncate pb-1.5 font-medium leading-[1.12] tracking-tight text-ink ${title.length > 12 ? "text-xl lg:text-title" : "text-title"}`}
+            className={`-mb-1.5 truncate pb-1.5 font-medium leading-[1.12] tracking-tight text-ink ${title.length > 12 ? "text-xl lg:text-title" : "text-title"}`}
             title={title}
           >
             {title}
           </h1>
-          {subtitle && <p className="mt-1 truncate text-sm leading-tight text-ink-muted">{subtitle}</p>}
+          {subtitle && <p className="mt-0.5 truncate text-sm leading-[1.35] text-ink-muted">{subtitle}</p>}
         </div>
       </div>
     </div>
