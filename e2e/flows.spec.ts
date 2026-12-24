@@ -123,7 +123,7 @@ test("an entry is edited from its sheet, and Back returns to the list", async ({
   await page.goto(`/app/sites/${tools.source}/operations/all`);
   await page.getByRole("button", { name: /^Brickwork/ }).click();
   await page.getByRole("dialog", { name: "Brickwork" }).getByRole("link", { name: "Edit" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Edit entry" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Edit labour" })).toBeVisible();
   await page.goBack();
   await expect(page.getByRole("heading", { level: 1, name: "All entries" })).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);

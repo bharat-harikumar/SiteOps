@@ -106,7 +106,9 @@ for (const screen of SCREENS)
             (!isHome && !!el.closest(".app-header")),
         })), screen.name === "home",
       );
-      const usable = controls.filter((control) => !control.skip && !CHANGES_DATA.test(control.name));
+      // Other tests' tools show in the shared lists too, until those tests end.
+      const foreign = (name: string) => /\bBarrel [0-9a-f]{8}\b/.test(name) && !name.includes(tools.toolName);
+      const usable = controls.filter((control) => !control.skip && !CHANGES_DATA.test(control.name) && !foreign(control.name));
       expect(usable.length).toBeGreaterThan(0);
       for (const control of usable) expect(control.name, `control ${control.index} has a name`).not.toBe("");
 
@@ -116,7 +118,10 @@ for (const screen of SCREENS)
 
       const dead: string[] = [];
       for (const control of usable.filter(({ href }) => !href)) {
-        const target = page.locator(CONTROLS).nth(control.index);
+        // Tools of other tests come and go in the shared lists, so there a control is found again by its name.
+        const target = control.name.includes(tools.toolName)
+          ? page.locator(CONTROLS).and(page.getByRole("button", { name: control.name, exact: true })).first()
+          : page.locator(CONTROLS).nth(control.index);
         const before = await look(page);
         if ((await target.getAttribute("type")) === "range") await target.press("ArrowRight");
         else await target.click();
@@ -124,7 +129,7 @@ for (const screen of SCREENS)
           .poll(() => look(page), { timeout: 2500, intervals: [50, 100, 250] })
           .not.toBe(before)
           .catch(() => dead.push(control.name));
-        await expect(page.getByText("This page could not be found.")).toHaveCount(0);
+        await expect(page.getByRole("heading", { name: "Page not found" })).toHaveCount(0);
         await open(page, path);
       }
       expect(dead, "controls that did nothing").toEqual([]);
