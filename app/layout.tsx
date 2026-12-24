@@ -1,22 +1,14 @@
 import type { Metadata } from "next";
 import type { Viewport } from "next";
 import type { ReactNode } from "react";
-import { Inter } from "next/font/google";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 
 import { HIDE_VALUES_BOOT_SCRIPT } from "@/lib/ui/privacy";
 import { THEME_BOOT_SCRIPT } from "@/lib/ui/theme";
 
+import { fontVariables } from "./fonts";
 import Providers from "./providers";
 import "./globals.css";
-
-const inter = Inter({
-  subsets: ["latin"],
-  variable: "--font-inter",
-  display: "swap",
-  // No weight list: Inter is variable, so one file covers 100–900. A fixed
-  // 400–700 list left the 80+ font-semibold (800) headings rendering at 700.
-});
 
 export const metadata: Metadata = {
   title: "SiteOps",
@@ -57,7 +49,7 @@ export default function RootLayout({
   return (
     // suppressHydrationWarning: the boot script adds data-theme and data-privacy to
     // <html> before React hydrates. Applies to this element only, not its children.
-    <html lang="en" className={`${inter.variable} bg-[#020617]`} suppressHydrationWarning>
+    <html lang="en" className={`${fontVariables} bg-[#020617]`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT + HIDE_VALUES_BOOT_SCRIPT }} />
       </head>

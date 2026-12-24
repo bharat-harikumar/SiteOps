@@ -63,7 +63,7 @@
      while staying visibly darker than slate-400, so the hierarchy holds. */
   --color-slate-500: #748298;
 
-  --font-sans: "Inter", system-ui, sans-serif;
+  --font-sans: var(--font-rupee), var(--font-outfit), system-ui, sans-serif;
   --font-mono: "JetBrains Mono", monospace;
 
   --radius-xs: 4px;
@@ -94,6 +94,11 @@
 }
 
 @layer components {
+  /* Digits of equal width, so amounts line up in a column. */
+  .num {
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+
   .safe-area-top {
     padding-top: env(safe-area-inset-top);
   }
