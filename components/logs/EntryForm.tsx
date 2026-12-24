@@ -7,9 +7,8 @@ import { toast } from "sonner";
 import { confirmDialog } from "@/lib/ui/confirm";
 import { notifyError, notifyGenericError } from "@/lib/ui/toast";
 
-import { SavedOnPhone } from "@/components/pwa/SavedOnPhone";
 import { requestJson } from "@/lib/http/client";
-import { createIdempotencyKeys, IDEMPOTENCY_HEADER } from "@/lib/http/idempotencyKey";
+import { IDEMPOTENCY_HEADER } from "@/lib/http/idempotencyKey";
 import { useApiResult } from "@/lib/http/useApiQuery";
 import type { MaterialUnitRule } from "@/lib/catalog/units";
 import { pickCategoryIdByName, type CategoryRowLike } from "@/lib/catalog/selectors";
@@ -29,6 +28,7 @@ import {
 } from "./entryFieldRegistry";
 import { clearsFieldError, validateEntryValues, type ValidationFailure } from "./EntryForm.validate";
 import { EntryTotal } from "./EntryTotal";
+import { FormSession } from "./FormSession";
 import { LabourCostFields, labourTotal } from "./LabourCostFields";
 import { SubcategoryCombobox, type SubcategoryOption } from "./SubcategoryCombobox";
 import { UnitSelect, type UnitOption } from "./UnitSelect";
@@ -39,6 +39,7 @@ import { Field, TextArea, TextInput } from "@/components/ui/Field";
 import { Select } from "@/components/ui/Select";
 import { Card } from "@/components/ui/Surface";
 import { isQueuedReply } from "@/lib/pwa/outbox";
+import type { Draft } from "@/lib/ui/draft";
 import { useLocalToday } from "@/lib/ui/useLocalToday";
 
 type Props = {
@@ -50,10 +51,10 @@ type Props = {
   // Drives the legacy Work Stage exemption — entries predating the field
   // (2026-07-25) must stay editable without inventing a building phase.
   entryCreatedAt?: string | null;
-  onSuccess?: () => void;
 };
 
 type FieldValue = string | number | SubcategoryOption | UnitOption | null;
+type Typed = { values: Record<string, FieldValue>; otEnabled: boolean };
 
 // Which card a field sits in. Anything else is something to count or pay for.
 const BASICS = new Set(["date", "workType", "materialType", "equipmentType", "category", "incidentType", "severity", "workStage", "name"]);
@@ -84,11 +85,14 @@ function selectedSubcategoryName(value: FieldValue) {
   return "";
 }
 
-/** The form, or word that what was just filled in is kept on this phone. */
 export function EntryForm(props: Props) {
-  const [kept, setKept] = useState(false);
-  if (kept) return <SavedOnPhone siteId={props.siteId} onAnother={() => setKept(false)} />;
-  return <FilledForm {...props} onKept={() => setKept(true)} />;
+  const { categoryId, siteId, entryId } = props;
+  return (
+    // A saved entry is not kept half-changed: someone else may change it meanwhile.
+    <FormSession<Typed> draftKey={entryId ? null : `entry:${categoryId}:${siteId ?? ""}`}>
+      {({ draft, onKept }) => <FilledForm {...props} draft={draft} onKept={() => onKept(siteId)} />}
+    </FormSession>
+  );
 }
 
 function FilledForm({
@@ -98,9 +102,9 @@ function FilledForm({
   entryId,
   initialValues,
   entryCreatedAt,
-  onSuccess,
+  draft,
   onKept,
-}: Props & { onKept: () => void }) {
+}: Props & { draft: Draft<Typed>; onKept: () => void }) {
   const router = useNavRouter();
   const fields = applyWorkStageRequirement(resolveEntryFields(categoryName), {
     // `isEdit` is declared below; use entryId directly rather than reordering.
@@ -112,6 +116,7 @@ function FilledForm({
   const isEdit = Boolean(entryId);
 
   const [values, setValues] = useState<Record<string, FieldValue>>(() => {
+    if (draft.value) return draft.value.values;
     const v: Record<string, FieldValue> = {};
     for (const f of fields) {
       const raw = initialValues?.[f.name] as FieldValue | string | undefined;
@@ -147,14 +152,16 @@ function FilledForm({
     if (today && hasDate && !isEdit) setValues((v) => (v.date ? v : { ...v, date: today }));
   }, [today, hasDate, isEdit]);
 
-  // One Idempotency-Key per submission: a retry of the same data cannot save twice.
-  const [idemKeys] = useState(createIdempotencyKeys);
   const [submitting, setSubmitting] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [fieldError, setFieldError] = useState<ValidationFailure | null>(null);
 
   const hadInitialOt = kind === "labour" && Boolean(initialValues?.otEnabled);
-  const [otEnabled, setOtEnabled] = useState(hadInitialOt);
+  const [otEnabled, setOtEnabled] = useState(draft.value?.otEnabled ?? hadInitialOt);
+  const [touched, setTouched] = useState(draft.value !== null);
+  useEffect(() => {
+    if (touched) draft.save({ values, otEnabled });
+  }, [draft, touched, values, otEnabled]);
 
   async function handleToggleOt(next: boolean) {
     // Switching OT off on a saved entry deletes its amount on save — confirm it.
@@ -167,12 +174,14 @@ function FilledForm({
       });
       if (!confirmed) return;
     }
+    setTouched(true);
     setOtEnabled(next);
     if (!next) setFieldError((prev) => (prev?.field === "otTotalAmount" ? null : prev));
   }
 
   function update(name: string, val: FieldValue) {
     setFieldError((prev) => (prev && clearsFieldError(prev.field, name) ? null : prev));
+    setTouched(true);
     setValues((s) => ({ ...s, [name]: val }));
   }
 
@@ -307,7 +316,7 @@ function FilledForm({
       headers: {
         "content-type": "application/json",
         // Creates only: PATCH already sets the same values on a retry.
-        ...(isEdit ? {} : { [IDEMPOTENCY_HEADER]: idemKeys.keyFor(body) }),
+        ...(isEdit ? {} : { [IDEMPOTENCY_HEADER]: draft.idemKeys.keyFor(body) }),
       },
       body,
     });
@@ -317,13 +326,12 @@ function FilledForm({
       notifyError(res);
       return;
     }
-    idemKeys.clear();
+    draft.clear();
     if (isQueuedReply(res.data)) {
       onKept();
       return;
     }
-    toast.success(isEdit ? "Entry saved" : "Entry saved");
-    if (onSuccess) { onSuccess(); return; }
+    toast.success("Entry saved");
     const spend = kind === "material" || kind === "expense" || kind === "labour" || kind === "machinery";
     if (spend && res.data) {
       router.replace(entrySuccessDestination(res.data as Entry, kind, siteId ?? ""));

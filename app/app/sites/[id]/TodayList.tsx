@@ -18,7 +18,7 @@ const OPERATIONS = [
   { type: 'incident', label: 'Incident' },
 ] as const;
 
-/** Every kind of entry: how many there are, and what was spent on it today. */
+/** Every kind of entry: how many today and in all, and what was spent on it today. */
 export function TodayList({
   siteId,
   initialSummary,
@@ -46,7 +46,7 @@ export function TodayList({
                 href={`/app/sites/${siteId}/operations/${type}`}
                 leading={<TypeIcon type={type} />}
                 title={label}
-                subtitle={`${totalCount.toLocaleString('en-IN')} ${totalCount === 1 ? 'entry' : 'entries'}`}
+                subtitle={`${todayCount.toLocaleString('en-IN')} today, ${totalCount.toLocaleString('en-IN')} in all`}
                 // Incidents have no cost, so they show how many.
                 value={todaySpend === null ? todayCount || 'None' : <Amount>{formatRupees(todaySpend)}</Amount>}
               />

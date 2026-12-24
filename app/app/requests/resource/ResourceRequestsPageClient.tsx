@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 
 import { RequestStatusTag } from '@/components/requests/ReviewCard';
 import type { RequestStatus } from '@/components/requests/useReviewQueue';
@@ -14,9 +14,10 @@ import { Sheet } from '@/components/ui/Sheet';
 import { Card } from '@/components/ui/Surface';
 import { TypeIcon } from '@/components/ui/TypeIcon';
 import { requestJson } from '@/lib/http/client';
-import { createIdempotencyKeys, IDEMPOTENCY_HEADER } from '@/lib/http/idempotencyKey';
+import { IDEMPOTENCY_HEADER } from '@/lib/http/idempotencyKey';
 import { useApiQuery } from '@/lib/http/useApiQuery';
 import { ago } from '@/lib/ui/ago';
+import { useDraft } from '@/lib/ui/draft';
 import { toastClientError, toastSuccess } from '@/lib/ui/toast';
 
 type RequestType = 'Labour' | 'Materials' | 'Money' | 'Machinery';
@@ -116,12 +117,15 @@ export function ResourceRequestsPageClient({
 }
 
 function NewRequest({ sites, onSent }: { sites: { siteId: string; name: string }[]; onSent: () => void }) {
-  // One Idempotency-Key per submission: a retry of the same data cannot save twice.
-  const [idemKeys] = useState(createIdempotencyKeys);
-  const [siteId, setSiteId] = useState(sites.length === 1 ? sites[0].siteId : '');
-  const [type, setType] = useState<RequestType>('Materials');
-  const [details, setDetails] = useState('');
-  const [reason, setReason] = useState('');
+  const draft = useDraft<{ siteId: string; type: RequestType; details: string; reason: string }>('request');
+  const [siteId, setSiteId] = useState(draft.value?.siteId ?? (sites.length === 1 ? sites[0].siteId : ''));
+  const [type, setType] = useState<RequestType>(draft.value?.type ?? 'Materials');
+  const [details, setDetails] = useState(draft.value?.details ?? '');
+  const [reason, setReason] = useState(draft.value?.reason ?? '');
+  useEffect(() => {
+    if (details || reason) draft.save({ siteId, type, details, reason });
+    else draft.clear();
+  }, [draft, siteId, type, details, reason]);
   const [tried, setTried] = useState(false);
   const [sending, setSending] = useState(false);
 
@@ -140,7 +144,7 @@ function NewRequest({ sites, onSent }: { sites: { siteId: string; name: string }
     setSending(true);
     const result = await requestJson<ResourceRequest>('/api/requests/resource', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', [IDEMPOTENCY_HEADER]: idemKeys.keyFor(body) },
+      headers: { 'Content-Type': 'application/json', [IDEMPOTENCY_HEADER]: draft.idemKeys.keyFor(body) },
       body,
     });
     setSending(false);
@@ -148,7 +152,7 @@ function NewRequest({ sites, onSent }: { sites: { siteId: string; name: string }
       toastClientError(result); // What was typed stays for another try.
       return;
     }
-    idemKeys.clear();
+    draft.clear();
     toastSuccess('Request sent');
     setDetails('');
     setReason('');

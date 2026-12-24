@@ -131,7 +131,7 @@ export function CatalogAddModal({ noun, disabled, withRemark, solid, onCheckSimi
           aria-label={solid ? addCtaLabel(thing) : undefined}
           onClick={() => setOwnOpen(true)}
         >
-          {solid ? "Add" : addCtaLabel(noun)}
+          {solid ? "Add" : addCtaLabel(thing)}
         </Button>
       )}
 

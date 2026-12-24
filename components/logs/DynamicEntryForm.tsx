@@ -5,9 +5,8 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useNavRouter } from '@/lib/nav/useNavRouter';
 import { toast } from "sonner";
 
-import { SavedOnPhone } from "@/components/pwa/SavedOnPhone";
 import { requestJson } from "@/lib/http/client";
-import { createIdempotencyKeys, IDEMPOTENCY_HEADER } from "@/lib/http/idempotencyKey";
+import { IDEMPOTENCY_HEADER } from "@/lib/http/idempotencyKey";
 import { useApiResult } from "@/lib/http/useApiQuery";
 import { friendlyErrorMessage } from "@/lib/ui/toastMessages";
 import { Button } from "@/components/ui/Button";
@@ -17,7 +16,10 @@ import { EmptyState, ErrorNotice, PageStack, Skeleton } from "@/components/ui/pa
 import { Select } from "@/components/ui/Select";
 import { Card } from "@/components/ui/Surface";
 import { isQueuedReply } from "@/lib/pwa/outbox";
+import type { Draft } from "@/lib/ui/draft";
 import { useLocalToday } from "@/lib/ui/useLocalToday";
+
+import { FormSession } from "./FormSession";
 
 // Entry form for custom ("dynamic") categories — those not in the static
 // entryFieldRegistry. The form is driven by the category's approved
@@ -47,23 +49,28 @@ type Props = {
   siteId?: string;
 };
 
-/** The form, or word that what was just filled in is kept on this phone. */
+type Typed = { date: string; values: Record<string, string> };
+
 export function DynamicEntryForm(props: Props) {
-  const [kept, setKept] = useState(false);
-  if (kept) return <SavedOnPhone siteId={props.siteId} onAnother={() => setKept(false)} />;
-  return <FilledForm {...props} onKept={() => setKept(true)} />;
+  const { categoryId, siteId } = props;
+  return (
+    <FormSession<Typed> draftKey={`entry:${categoryId}:${siteId ?? ""}`}>
+      {({ draft, onKept }) => <FilledForm {...props} draft={draft} onKept={() => onKept(siteId)} />}
+    </FormSession>
+  );
 }
 
-function FilledForm({ categoryId, categoryName, siteId, onKept }: Props & { onKept: () => void }) {
+function FilledForm({ categoryId, categoryName, siteId, draft, onKept }: Props & { draft: Draft<Typed>; onKept: () => void }) {
   const router = useNavRouter();
   const today = useLocalToday();
-  const [date, setDate] = useState("");
+  const [date, setDate] = useState(draft.value?.date ?? "");
   useEffect(() => {
     if (today) setDate((current) => current || today);
   }, [today]);
-  const [values, setValues] = useState<Record<string, string>>({});
-  // One Idempotency-Key per submission: a retry of the same data cannot save twice.
-  const [idemKeys] = useState(createIdempotencyKeys);
+  const [values, setValues] = useState<Record<string, string>>(draft.value?.values ?? {});
+  useEffect(() => {
+    if (Object.values(values).some(Boolean)) draft.save({ date, values });
+  }, [draft, date, values]);
   const [submitting, setSubmitting] = useState(false);
 
   // Cached category tree (dedupes + instant on revisit). Field definitions are
@@ -125,7 +132,7 @@ function FilledForm({ categoryId, categoryName, siteId, onKept }: Props & { onKe
       // already saved (the server returns them) instead of duplicating them.
       const res = await requestJson("/api/entries/dynamic", {
         method: "POST",
-        headers: { "content-type": "application/json", [IDEMPOTENCY_HEADER]: idemKeys.keyFor(body) },
+        headers: { "content-type": "application/json", [IDEMPOTENCY_HEADER]: draft.idemKeys.keyFor(body) },
         body,
       });
       if (!res.ok) {
@@ -144,7 +151,7 @@ function FilledForm({ categoryId, categoryName, siteId, onKept }: Props & { onKe
       kept ||= isQueuedReply(res.data);
     }
     setSubmitting(false);
-    idemKeys.clear();
+    draft.clear();
     if (kept) {
       onKept();
       return;

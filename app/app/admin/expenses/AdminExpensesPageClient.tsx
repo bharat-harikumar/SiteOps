@@ -77,7 +77,7 @@ export function AdminExpensesPageClient({ initialSites }: { initialSites: Site[]
 
   return (
     <>
-      <PageHeading title="Expenses" subtitle="All sites" />
+      <PageHeading title="Expenses" subtitle="One site at a time" />
       <div className="cols">
         {/* First in the page so a phone reads: site, total, entries. */}
         <div className="lg:order-2">

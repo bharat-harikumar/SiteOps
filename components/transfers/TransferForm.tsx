@@ -6,11 +6,11 @@ import { ArrowDown } from 'lucide-react';
 import { toast } from 'sonner';
 import { notifyError } from '@/lib/ui/toast';
 
-import { SavedOnPhone } from '@/components/pwa/SavedOnPhone';
 import { isQueuedReply } from '@/lib/pwa/outbox';
+import { FormSession } from '@/components/logs/FormSession';
 import { UnitSelect, type UnitOption } from '@/components/logs/UnitSelect';
 import { requestJson } from '@/lib/http/client';
-import { createIdempotencyKeys, IDEMPOTENCY_HEADER } from '@/lib/http/idempotencyKey';
+import { IDEMPOTENCY_HEADER } from '@/lib/http/idempotencyKey';
 import { useCatalogNames } from '@/lib/catalog/useCatalogNames';
 import { filterToAllowedCanonical } from '@/lib/catalog/selectors';
 import { labourDefaultTypes, materialDefaultTypes } from '@/lib/validation/schemas';
@@ -21,6 +21,7 @@ import { PageHeading } from '@/components/ui/page-primitives';
 import { Segmented } from '@/components/ui/Segmented';
 import { Select } from '@/components/ui/Select';
 import { Card, Tile } from '@/components/ui/Surface';
+import type { Draft } from '@/lib/ui/draft';
 
 export type TransferSiteOption = {
   siteId: string;
@@ -31,28 +32,34 @@ export type TransferSiteOption = {
 type Props = {
   sites: TransferSiteOption[];
   defaultFromSiteId?: string;
-  onSuccess?: () => void;
 };
 
 type ResourceType = 'Labour' | 'Materials';
 
-/** The form, or word that what was just filled in is kept on this phone. */
+type Typed = {
+  fromSiteId: string;
+  toSiteId: string;
+  resourceType: ResourceType;
+  workTypeEnum: string;
+  materialTypeEnum: string;
+  unit: UnitOption | null;
+  quantity: string;
+  remarks: string;
+};
+
 export function TransferForm(props: Props) {
-  const [keptFrom, setKeptFrom] = useState<string | null>(null);
-  if (keptFrom)
-    return (
-      <>
-        <PageHeading title="Transfer" subtitle="Move stock or people" />
-        <SavedOnPhone siteId={keptFrom} onAnother={() => setKeptFrom(null)} />
-      </>
-    );
-  return <FilledForm {...props} onKept={setKeptFrom} />;
+  return (
+    <>
+      <PageHeading title="Transfer" subtitle="Move stock or people" />
+      <FormSession<Typed> draftKey={`transfer:${props.defaultFromSiteId ?? ''}`}>
+        {({ draft, onKept }) => <FilledForm {...props} draft={draft} onKept={onKept} />}
+      </FormSession>
+    </>
+  );
 }
 
-function FilledForm({ sites, defaultFromSiteId, onSuccess, onKept }: Props & { onKept: (fromSiteId: string) => void }) {
+function FilledForm({ sites, defaultFromSiteId, draft, onKept }: Props & { draft: Draft<Typed>; onKept: (fromSiteId: string) => void }) {
   const router = useNavRouter();
-  // One Idempotency-Key per submission: a retry of the same data cannot save twice.
-  const [idemKeys] = useState(createIdempotencyKeys);
   const [tried, setTried] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -64,14 +71,19 @@ function FilledForm({ sites, defaultFromSiteId, onSuccess, onKept }: Props & { o
   const labourWorkTypes = filterToAllowedCanonical(labourCatalog, labourDefaultTypes);
   const materialTypes = filterToAllowedCanonical(materialCatalog, materialDefaultTypes);
 
-  const [fromSiteId, setFromSiteId] = useState(defaultFromSiteId || '');
-  const [toSiteId, setToSiteId] = useState('');
-  const [resourceType, setResourceType] = useState<ResourceType>('Materials');
-  const [workTypeEnum, setWorkTypeEnum] = useState<string>('');
-  const [materialTypeEnum, setMaterialTypeEnum] = useState<string>('');
-  const [unit, setUnit] = useState<UnitOption | null>(null);
-  const [quantity, setQuantity] = useState('');
-  const [remarks, setRemarks] = useState('');
+  const [fromSiteId, setFromSiteId] = useState(draft.value?.fromSiteId ?? defaultFromSiteId ?? '');
+  const [toSiteId, setToSiteId] = useState(draft.value?.toSiteId ?? '');
+  const [resourceType, setResourceType] = useState<ResourceType>(draft.value?.resourceType ?? 'Materials');
+  const [workTypeEnum, setWorkTypeEnum] = useState(draft.value?.workTypeEnum ?? '');
+  const [materialTypeEnum, setMaterialTypeEnum] = useState(draft.value?.materialTypeEnum ?? '');
+  const [unit, setUnit] = useState<UnitOption | null>(draft.value?.unit ?? null);
+  const [quantity, setQuantity] = useState(draft.value?.quantity ?? '');
+  const [remarks, setRemarks] = useState(draft.value?.remarks ?? '');
+  useEffect(() => {
+    // The rest fills itself in, so on its own it is nothing to bring back.
+    if (toSiteId || quantity || remarks)
+      draft.save({ fromSiteId, toSiteId, resourceType, workTypeEnum, materialTypeEnum, unit, quantity, remarks });
+  }, [draft, fromSiteId, toSiteId, resourceType, workTypeEnum, materialTypeEnum, unit, quantity, remarks]);
 
   // Default the selection to the first catalog option once it loads, without
   // clobbering a choice the user already made.
@@ -127,7 +139,7 @@ function FilledForm({ sites, defaultFromSiteId, onSuccess, onKept }: Props & { o
     const body = JSON.stringify(payload);
     const res = await requestJson<{ transferId: string }>('/api/transfers', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', [IDEMPOTENCY_HEADER]: idemKeys.keyFor(body) },
+      headers: { 'content-type': 'application/json', [IDEMPOTENCY_HEADER]: draft.idemKeys.keyFor(body) },
       body,
     });
     setIsLoading(false);
@@ -136,15 +148,14 @@ function FilledForm({ sites, defaultFromSiteId, onSuccess, onKept }: Props & { o
       notifyError(res);
       return;
     }
-    idemKeys.clear();
+    draft.clear();
     if (isQueuedReply(res.data)) {
       onKept(fromSiteId);
       return;
     }
 
     toast.success('Transfer sent for approval');
-    if (onSuccess) onSuccess();
-    else router.replace(`/app/sites/${fromSiteId}`);
+    router.replace(`/app/sites/${fromSiteId}`);
   }
 
   const siteName = (id: string) => sites.find((site) => site.siteId === id)?.name;
@@ -152,117 +163,114 @@ function FilledForm({ sites, defaultFromSiteId, onSuccess, onKept }: Props & { o
   const counted = labour ? 'people' : (unit?.name ?? 'units');
 
   return (
-    <>
-      <PageHeading title="Transfer" subtitle="Move stock or people" />
-      <form onSubmit={handleSubmit} noValidate className="cols">
-        <div>
-          <Card className="grid gap-card">
-            <Field id="transfer-from-site" label="From" error={shown('from-site')}>
-              <Select
-                id="transfer-from-site"
-                value={fromSiteId}
-                onChange={(value) => {
-                  setFromSiteId(value);
-                  if (value === toSiteId) setToSiteId('');
-                }}
-                options={[
-                  { value: '', label: 'Choose a site' },
-                  ...sites.map((s) => ({ value: s.siteId, label: s.name })),
-                ]}
-              />
-            </Field>
-            <ArrowDown className="size-5 justify-self-center text-accent-text" strokeWidth={1.7} aria-hidden />
-            <Field id="transfer-to-site" label="To" error={shown('to-site')}>
-              <Select
-                id="transfer-to-site"
-                value={toSiteId}
-                onChange={setToSiteId}
-                options={[
-                  { value: '', label: 'Choose a site' },
-                  ...sites.filter((s) => s.siteId !== fromSiteId).map((s) => ({ value: s.siteId, label: s.name })),
-                ]}
-              />
-            </Field>
-          </Card>
-
-          <Card className="grid gap-card">
-            <Segmented<ResourceType>
-              label="What to move"
-              value={resourceType}
-              onChange={setResourceType}
+    <form onSubmit={handleSubmit} noValidate className="cols">
+      <div>
+        <Card className="grid gap-card">
+          <Field id="transfer-from-site" label="From" error={shown('from-site')}>
+            <Select
+              id="transfer-from-site"
+              value={fromSiteId}
+              onChange={(value) => {
+                setFromSiteId(value);
+                if (value === toSiteId) setToSiteId('');
+              }}
               options={[
-                { value: 'Materials', label: 'Material' },
-                { value: 'Labour', label: 'People' },
+                { value: '', label: 'Choose a site' },
+                ...sites.map((s) => ({ value: s.siteId, label: s.name })),
               ]}
             />
-            {labour ? (
-              <Field id="transfer-work-type" label="Work type" error={shown('work-type')}>
+          </Field>
+          <ArrowDown className="size-5 justify-self-center text-accent-text" strokeWidth={1.7} aria-hidden />
+          <Field id="transfer-to-site" label="To" error={shown('to-site')}>
+            <Select
+              id="transfer-to-site"
+              value={toSiteId}
+              onChange={setToSiteId}
+              options={[
+                { value: '', label: 'Choose a site' },
+                ...sites.filter((s) => s.siteId !== fromSiteId).map((s) => ({ value: s.siteId, label: s.name })),
+              ]}
+            />
+          </Field>
+        </Card>
+
+        <Card className="grid gap-card">
+          <Segmented<ResourceType>
+            label="What to move"
+            value={resourceType}
+            onChange={setResourceType}
+            options={[
+              { value: 'Materials', label: 'Material' },
+              { value: 'Labour', label: 'People' },
+            ]}
+          />
+          {labour ? (
+            <Field id="transfer-work-type" label="Work type" error={shown('work-type')}>
+              <Select
+                id="transfer-work-type"
+                value={workTypeEnum}
+                onChange={setWorkTypeEnum}
+                disabled={labourLoading}
+                options={[
+                  { value: '', label: labourLoading ? 'Loading…' : labourWorkTypes.length ? 'Choose one' : 'No work types yet' },
+                  ...labourWorkTypes.map((v) => ({ value: v, label: v })),
+                ]}
+              />
+            </Field>
+          ) : (
+            <div className="grid grid-cols-2 gap-3">
+              <Field id="transfer-material-type" label="Material type" error={shown('material-type')}>
                 <Select
-                  id="transfer-work-type"
-                  value={workTypeEnum}
-                  onChange={setWorkTypeEnum}
-                  disabled={labourLoading}
+                  id="transfer-material-type"
+                  value={materialTypeEnum}
+                  onChange={setMaterialTypeEnum}
+                  disabled={materialLoading}
                   options={[
-                    { value: '', label: labourLoading ? 'Loading…' : labourWorkTypes.length ? 'Choose one' : 'No work types yet' },
-                    ...labourWorkTypes.map((v) => ({ value: v, label: v })),
+                    { value: '', label: materialLoading ? 'Loading…' : materialTypes.length ? 'Choose one' : 'No material types yet' },
+                    ...materialTypes.map((v) => ({ value: v, label: v })),
                   ]}
                 />
               </Field>
-            ) : (
-              <div className="grid grid-cols-2 gap-3">
-                <Field id="transfer-material-type" label="Material type" error={shown('material-type')}>
-                  <Select
-                    id="transfer-material-type"
-                    value={materialTypeEnum}
-                    onChange={setMaterialTypeEnum}
-                    disabled={materialLoading}
-                    options={[
-                      { value: '', label: materialLoading ? 'Loading…' : materialTypes.length ? 'Choose one' : 'No material types yet' },
-                      ...materialTypes.map((v) => ({ value: v, label: v })),
-                    ]}
-                  />
-                </Field>
-                {/* UnitSelect renders its own label. */}
-                <UnitSelect id="transfer-unit" error={shown('unit')} label="Unit" value={unit} onChange={setUnit} />
-              </div>
-            )}
-            <CountInput
-              id="transfer-quantity"
-              label={labour ? 'People' : (unit?.name ?? 'Quantity')}
-              error={shown('quantity')}
-              value={quantity}
-              onChange={setQuantity}
-              rules={{ min: 0, step: 0.01, required: true }}
-              slider
-              floor={labour ? 20 : 100}
+              {/* UnitSelect renders its own label. */}
+              <UnitSelect id="transfer-unit" error={shown('unit')} label="Unit" value={unit} onChange={setUnit} />
+            </div>
+          )}
+          <CountInput
+            id="transfer-quantity"
+            label={labour ? 'People' : (unit?.name ?? 'Quantity')}
+            error={shown('quantity')}
+            value={quantity}
+            onChange={setQuantity}
+            rules={{ min: 0, step: 0.01, required: true }}
+            slider
+            floor={labour ? 20 : 100}
+          />
+          <Field id="transfer-remarks" label="Remarks">
+            <TextArea
+              id="transfer-remarks"
+              rows={2}
+              value={remarks}
+              onChange={(e) => setRemarks(e.target.value)}
+              placeholder="Loading or transport details"
             />
-            <Field id="transfer-remarks" label="Remarks">
-              <TextArea
-                id="transfer-remarks"
-                rows={2}
-                value={remarks}
-                onChange={(e) => setRemarks(e.target.value)}
-                placeholder="Loading or transport details"
-              />
-            </Field>
-          </Card>
-        </div>
+          </Field>
+        </Card>
+      </div>
 
-        <div>
-          <Tile>
-            <p className="text-sm opacity-85 [overflow-wrap:anywhere]">
-              {siteName(fromSiteId) ?? 'From site'} to {siteName(toSiteId) ?? 'another site'}
-            </p>
-            <p className="num my-2.5 text-[2.5rem] font-medium leading-none tracking-tight [overflow-wrap:anywhere]">
-              {(Number(quantity) || 0).toLocaleString('en-IN')} {counted}
-            </p>
-            <p className="text-sm opacity-85">{what ? `${what}, needs approval` : 'Needs approval'}</p>
-          </Tile>
-          <Button type="submit" className="min-h-14" loading={isLoading}>
-            Send transfer
-          </Button>
-        </div>
-      </form>
-    </>
+      <div>
+        <Tile>
+          <p className="text-sm opacity-85 [overflow-wrap:anywhere]">
+            {siteName(fromSiteId) ?? 'From site'} to {siteName(toSiteId) ?? 'another site'}
+          </p>
+          <p className="num my-2.5 text-[2.5rem] font-medium leading-none tracking-tight [overflow-wrap:anywhere]">
+            {(Number(quantity) || 0).toLocaleString('en-IN')} {counted}
+          </p>
+          <p className="text-sm opacity-85">{what ? `${what}, needs approval` : 'Needs approval'}</p>
+        </Tile>
+        <Button type="submit" className="min-h-14" loading={isLoading}>
+          Send transfer
+        </Button>
+      </div>
+    </form>
   );
 }

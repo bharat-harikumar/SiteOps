@@ -4,8 +4,8 @@ import { Loader2, Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 
 import { Amount } from "@/components/ui/Amount";
-import { IconButton } from "@/components/ui/Button";
-import { IconLink } from "@/components/ui/ButtonLink";
+import { Button, IconButton } from "@/components/ui/Button";
+import { ButtonLink, IconLink } from "@/components/ui/ButtonLink";
 import { ListRow } from "@/components/ui/ListRow";
 import { Sheet } from "@/components/ui/Sheet";
 import { TypeIcon } from "@/components/ui/TypeIcon";
@@ -20,9 +20,11 @@ import { entryLine, type Entry } from "./entryFormat";
 import { useHighlight } from "./useHighlight";
 
 export type DayRow = { id: string; type: EntryType; entry: Entry; spend: number; soFar?: number };
+const editHref = (row: DayRow) => `/app/logs/${row.id}?type=${row.type}`;
+
 export type Day = { date: string; total: number; rows: DayRow[] };
 
-/** Entries by day. A tap on one shows all of it; the pencil and the bin sit beside it. */
+/** Entries by day. A tap on one shows all of it, with Edit and Delete; they sit beside it too where there is room. */
 export function EntryDays({
   days,
   showType = false,
@@ -73,8 +75,8 @@ export function EntryDays({
                     value={row.type !== "incident" && <Amount>{formatRupees(row.spend)}</Amount>}
                     highlighted={target && highlighting}
                     actions={
-                      <div className="-ml-2 flex">
-                        <IconLink label={`Edit ${title}`} icon={Pencil} href={`/app/logs/${row.id}?type=${row.type}`} />
+                      <div className={`-ml-2 flex ${showType ? "max-lg:hidden" : ""}`}>
+                        <IconLink label={`Edit ${title}`} icon={Pencil} href={editHref(row)} />
                         <IconButton
                           bare
                           tone="danger"
@@ -93,7 +95,32 @@ export function EntryDays({
           </ul>
         </section>
       ))}
-      <Sheet open={openRow !== null} onClose={() => setOpenRow(null)} title={openRow ? entryLine(openRow.row.entry, openRow.row.type).title : ""}>
+      <Sheet
+        open={openRow !== null}
+        onClose={() => setOpenRow(null)}
+        title={openRow ? entryLine(openRow.row.entry, openRow.row.type).title : ""}
+        footer={
+          openRow && (
+            <>
+              <Button
+                variant="raised"
+                icon={Trash2}
+                className="text-danger"
+                onClick={() => {
+                  setOpenRow(null);
+                  onDelete(openRow.row);
+                }}
+              >
+                Delete
+              </Button>
+              {/* In place of the sheet's own history entry, so Back leads to the list. */}
+              <ButtonLink replace href={editHref(openRow.row)} icon={Pencil}>
+                Edit
+              </ButtonLink>
+            </>
+          )
+        }
+      >
         {openRow && (
           <EntryDetails entry={openRow.row.entry} type={openRow.row.type} date={dayName(openRow.date, today)} soFar={openRow.row.soFar} />
         )}

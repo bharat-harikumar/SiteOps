@@ -2,6 +2,7 @@
 
 import { KeyRound, UserCog } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import { Fragment } from 'react';
 
 import { RowActionsMenu, type RowAction } from '@/components/catalog/RowActionsMenu';
 import { ListRow } from '@/components/ui/ListRow';
@@ -45,7 +46,14 @@ export function UserRow({ user, isSelf, saving, onRoleChange, onResetPassword }:
       }
       title={
         <>
-          {label}
+          {/* A long address breaks before the @, not mid-word. */}
+          {label.split('@').map((part, index) => (
+            <Fragment key={index}>
+              {index > 0 && <wbr />}
+              {index > 0 && '@'}
+              {part}
+            </Fragment>
+          ))}
           {isSelf && <span className="ml-1.5 text-sm font-normal text-ink-muted">You</span>}
         </>
       }

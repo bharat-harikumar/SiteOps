@@ -6,6 +6,7 @@ import { useSWRConfig } from "swr";
 import { isToolDataKey } from "@/lib/client/tools";
 import { startAuthCacheBridge } from "@/lib/pwa/authCacheBridge";
 import { clearUserData } from "@/lib/pwa/userCaches";
+import { clearDrafts } from "@/lib/ui/draft";
 
 /**
  * Loads the sign-in library after the page is ready, but without waiting for a
@@ -17,7 +18,10 @@ export function AuthCacheBridge() {
   useEffect(() => {
     let stopped = false;
     let stop: (() => void) | undefined;
-    const clearCaches = () => void clearUserData().catch(() => {});
+    const clearCaches = () => {
+      clearDrafts();
+      void clearUserData().catch(() => {});
+    };
 
     import("@/lib/auth/browserClient")
       .then(({ getSupabaseBrowserClient }) => {

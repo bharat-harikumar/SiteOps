@@ -146,9 +146,10 @@ export function SiteTools({
                         size="sm"
                         variant="raised"
                         icon={Undo2}
+                        aria-label="Return to godown"
                         onClick={() => setOperation({ action: "return", toolId: tool.toolId })}
                       >
-                        Return to godown
+                        Return
                       </Button>
                       <Button
                         size="sm"

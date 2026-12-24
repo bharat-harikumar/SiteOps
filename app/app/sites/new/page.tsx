@@ -21,7 +21,7 @@ export default async function SitesNewPage() {
 
   return (
     <PageStack className="mx-auto max-w-xl">
-      <PageHeading title="New site" subtitle="You can change all of this later" />
+      <PageHeading title="New site" subtitle="Change it any time" />
       <SitesNewPageClient
         role={session.user.role as "Admin" | "Supervisor"}
         supervisors={supervisors}
