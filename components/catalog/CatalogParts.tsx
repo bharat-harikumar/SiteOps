@@ -31,7 +31,7 @@ export function CatalogSection({
       {rows.length === 0 ? (
         <p className="raised-sm rounded-row px-4 py-6 text-center text-sm text-ink-muted">Nothing here yet</p>
       ) : (
-        <ul className="grid gap-row">
+        <ul className="grid grid-cols-1 gap-row">
           {rows.map((row) => (
             <li key={row.id}>
               <ListRow

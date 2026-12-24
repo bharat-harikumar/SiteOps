@@ -31,6 +31,15 @@ export function movementOutcome(
   return result.status === 409 || result.status === 400 ? "review" : "error";
 }
 
+export const MOVEMENT_VERBS: Record<MovementActionName, string> = {
+  send: "Send",
+  receive: "Receive",
+  return: "Return",
+  transfer: "Transfer",
+  add: "Add",
+  remove: "Remove",
+};
+
 export function movementSentence(
   action: MovementActionName,
   name: string,
@@ -38,16 +47,8 @@ export function movementSentence(
   from: string,
   to: string,
 ): string {
-  const verb = {
-    send: "Send",
-    receive: "Receive",
-    return: "Return",
-    transfer: "Transfer",
-    add: "Add",
-    remove: "Remove",
-  }[action];
   if (action === "add") return `Add ${quantity} × ${name} to Godown.`;
   if (action === "remove")
     return `Remove ${quantity} × ${name} from Godown stock.`;
-  return `${verb} ${quantity} × ${name} from ${from} to ${to}.`;
+  return `${MOVEMENT_VERBS[action]} ${quantity} × ${name} from ${from} to ${to}.`;
 }

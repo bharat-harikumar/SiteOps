@@ -88,7 +88,7 @@ export function CatalogManager({ tabs }: { tabs?: ReactNode }) {
         {catalog.failed && <ErrorNotice message="Could not refresh the catalog." onRetry={catalog.retry} />}
 
         {/* The chips scroll inside their own box; the padding keeps their shadows whole. */}
-        <div role="group" aria-label="Operation" className="scrollbar-none -mx-5 -my-2 flex gap-2.25 overflow-x-auto px-5 py-2 lg:-mx-2 lg:px-2">
+        <div role="group" aria-label="Operation" className="scrollbar-none -mx-[20px] -my-2 flex gap-2.25 overflow-x-auto px-[20px] py-2 lg:-mx-2 lg:px-2">
           {operations.map((op, i) => {
             const chosen = i === activeOperation;
             return (

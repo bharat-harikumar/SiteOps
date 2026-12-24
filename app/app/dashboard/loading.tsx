@@ -5,7 +5,7 @@ export default function Loading() {
     <PageLoading
       label="Loading sites"
       title="Sites"
-      main={["h-55", "h-41", "h-13", "h-17", "h-17", "h-17", "h-17"]}
+      main={["h-56.25", "h-41", "h-13", "h-17", "h-17", "h-17", "h-17"]}
       aside={["h-29"]}
     />
   );

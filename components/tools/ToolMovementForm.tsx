@@ -11,6 +11,7 @@ import { Sheet } from "@/components/ui/Sheet";
 import type { ClientResult } from "@/lib/http/client";
 import { friendlyErrorMessage } from "@/lib/ui/toastMessages";
 import {
+  MOVEMENT_VERBS,
   movementOutcome,
   movementSentence,
   quantityError,
@@ -41,14 +42,6 @@ const TITLES: Record<MovementActionName, string> = {
   transfer: "Transfer to another site",
   add: "Add stock",
   remove: "Remove damaged or lost",
-};
-const VERBS: Record<MovementActionName, string> = {
-  send: "Send",
-  receive: "Receive",
-  return: "Return",
-  transfer: "Transfer",
-  add: "Add",
-  remove: "Remove",
 };
 
 export function ToolMovementForm({
@@ -251,7 +244,7 @@ export function ToolMovementForm({
         !loading &&
         !error && (
           <Button type="submit" form={`${id}-form`} disabled={blocked} loading={busy} className="w-full min-w-0 [overflow-wrap:anywhere]">
-            {selected && !qtyError ? `${VERBS[action]} ${Number(rawQty)} × ${selected.name}` : TITLES[action]}
+            {selected && !qtyError ? `${MOVEMENT_VERBS[action]} ${Number(rawQty)} × ${selected.name}` : TITLES[action]}
           </Button>
         )
       }

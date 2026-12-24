@@ -23,9 +23,9 @@ export function StackBar({ parts, label, slim = false }: { parts: StackPart[]; l
 /** Which colour is which, with each part's figure. */
 export function StackKey({ parts }: { parts: { key: string; label: string; display: ReactNode }[] }) {
   return (
-    <ul className="grid grid-cols-2 gap-x-4 gap-y-2.25 text-sm">
+    <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,max(40%,8.5rem)),1fr))] gap-x-4 gap-y-2.25 text-sm">
       {parts.map((part, index) => (
-        <li key={part.key} className="flex min-w-0 items-center gap-1.75 text-ink-muted">
+        <li key={part.key} className="flex min-w-0 flex-wrap items-center gap-1.75 text-ink-muted">
           <span className={`size-2.5 shrink-0 rounded-xs ${SHARES[index % 4]}`} aria-hidden="true" />
           {part.label}
           <span className="num ml-auto font-medium text-ink">{part.display}</span>

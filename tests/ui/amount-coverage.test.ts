@@ -18,9 +18,9 @@ function tsxFiles(dir: string): string[] {
   });
 }
 
-// A currency value rendered as a JSX child: `{formatCurrency(…)}`,
-// `{formatCompactCurrency(…)}`, `{formatBudgetPair(…)}` or a literal `₹{…}`.
-const CURRENCY_CHILD = /(?<![$\w])\{(?:formatCurrency|formatCompactCurrency|formatBudgetPair)\(|₹\{/g;
+// A currency value rendered as a JSX child: `{formatRupees(…)}` or any other
+// formatter in lib/ui/money.ts, or a literal `₹{…}`.
+const CURRENCY_CHILD = /(?<![$\w=])\{(?:\w+Rupees)\(|₹\{/g;
 const AMOUNT_OPEN = /<Amount(?:\s[^>]*)?>\s*$/;
 
 function unmaskedCurrency(rel: string): string[] {

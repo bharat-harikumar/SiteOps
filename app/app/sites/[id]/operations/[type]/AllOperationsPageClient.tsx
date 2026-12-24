@@ -26,14 +26,11 @@ import {
   type SpendType,
 } from "@/components/operations/entryFormat";
 import { countActiveFilters } from "@/components/operations/filterCount";
-import { Amount } from "@/components/ui/Amount";
+import { WhereItWent } from "@/components/operations/WhereItWent";
 import { Button } from "@/components/ui/Button";
-import { Card } from "@/components/ui/Surface";
-import { StackBar, StackKey } from "@/components/ui/marks/StackBar";
-import { EmptyState, PageHeading, SectionHeading } from "@/components/ui/page-primitives";
+import { EmptyState, PageHeading } from "@/components/ui/page-primitives";
 import { requestJson } from "@/lib/http/client";
 import { useNavRouter } from "@/lib/nav/useNavRouter";
-import { shortRupees } from "@/lib/ui/money";
 import { notifyError } from "@/lib/ui/toast";
 
 // Matches the per-type limit the server page requests; a short page therefore
@@ -201,13 +198,7 @@ export default function AllOperationsPageClient({
       <div className="cols cols-aside">
         <div>
           {grandTotal > 0 && (
-            <Card className="grid gap-3.5">
-              <SectionHeading>Where it went</SectionHeading>
-              <div data-amount-chart="">
-                <StackBar label="Labour, material, machinery and expense, as shares of the total" parts={parts} />
-              </div>
-              <StackKey parts={parts.map((part) => ({ ...part, display: <Amount mask="₹ **">{shortRupees(part.value)}</Amount> }))} />
-            </Card>
+            <WhereItWent parts={parts} />
           )}
         </div>
 

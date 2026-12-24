@@ -23,20 +23,16 @@ import {
   resolveEntryFields,
   resolveEntryKind,
   entryEndpointFor,
-  numericInputModeFor,
   type EntryField,
 } from "./entryFieldRegistry";
 import { clearsFieldError, validateEntryValues, type ValidationFailure } from "./EntryForm.validate";
-import { EntryTotal } from "./EntryTotal";
+import { EntryFieldRow, isCounted, type FieldValue } from "./EntryFieldRow";
+import { EntryFormTotal } from "./EntryFormTotal";
 import { FormSession } from "./FormSession";
-import { LabourCostFields, labourTotal } from "./LabourCostFields";
-import { SubcategoryCombobox, type SubcategoryOption } from "./SubcategoryCombobox";
-import { UnitSelect, type UnitOption } from "./UnitSelect";
+import { LabourCostFields } from "./LabourCostFields";
+import type { SubcategoryOption } from "./SubcategoryCombobox";
+import type { UnitOption } from "./UnitSelect";
 import { Button } from "@/components/ui/Button";
-import { CountInput } from "@/components/ui/CountInput";
-import { DatePicker } from "@/components/ui/DatePicker";
-import { Field, TextArea, TextInput } from "@/components/ui/Field";
-import { Select } from "@/components/ui/Select";
 import { Card } from "@/components/ui/Surface";
 import { isQueuedReply } from "@/lib/pwa/outbox";
 import type { Draft } from "@/lib/ui/draft";
@@ -53,16 +49,11 @@ type Props = {
   entryCreatedAt?: string | null;
 };
 
-type FieldValue = string | number | SubcategoryOption | UnitOption | null;
 type Typed = { values: Record<string, FieldValue>; otEnabled: boolean };
 
 // Which card a field sits in. Anything else is something to count or pay for.
 const BASICS = new Set(["date", "workType", "materialType", "equipmentType", "category", "incidentType", "severity", "workStage", "name"]);
 const NOTES = new Set(["description", "remarks"]);
-const HINTS: Record<string, string> = {
-  remarks: "Anything the office should know",
-  description: "What happened, or what it was for",
-};
 
 function defaultValue(field: EntryField): FieldValue {
   switch (field.kind) {
@@ -365,7 +356,7 @@ function FilledForm({
   const errorFor = (name: string) => (fieldError?.field === name ? fieldError.message : null);
   const row = (f: EntryField, wide: boolean) => (
     <div key={f.name} className={wide ? "col-span-2" : "min-w-0"}>
-      <FieldRow
+      <EntryFieldRow
         field={f}
         value={values[f.name]}
         onChange={(v) => update(f.name, v)}
@@ -415,7 +406,7 @@ function FilledForm({
             <>
               <Toggle checked={otEnabled} onChange={(next) => void handleToggleOt(next)} label="Overtime" />
               {otEnabled && (
-                <FieldRow
+                <EntryFieldRow
                   field={OT_AMOUNT_FIELD}
                   value={values.otTotalAmount}
                   onChange={(v) => update(OT_AMOUNT_FIELD.name, v)}
@@ -426,10 +417,10 @@ function FilledForm({
             </>
           )}
           {notes.map((f) => (
-            <FieldRow key={f.name} field={f} value={values[f.name]} onChange={(v) => update(f.name, v)} error={errorFor(f.name)} />
+            <EntryFieldRow key={f.name} field={f} value={values[f.name]} onChange={(v) => update(f.name, v)} error={errorFor(f.name)} />
           ))}
         </Card>
-        <Total kind={kind} values={values} splitLabour={splitLabour} otEnabled={otEnabled} />
+        <EntryFormTotal kind={kind} values={values} splitLabour={splitLabour} otEnabled={otEnabled} />
         <Button type="submit" icon={Check} loading={submitting} className="min-h-14">
           Save entry
         </Button>
@@ -440,135 +431,5 @@ function FilledForm({
         )}
       </div>
     </form>
-  );
-}
-
-const isCounted = (field: EntryField) => field.name === "count";
-
-function Total({
-  kind,
-  values,
-  splitLabour,
-  otEnabled,
-}: {
-  kind: ReturnType<typeof resolveEntryKind>;
-  values: Record<string, FieldValue>;
-  splitLabour: boolean;
-  otEnabled: boolean;
-}) {
-  const num = (name: string) => Number(values[name] || 0);
-  switch (kind) {
-    case "labour":
-      return <EntryTotal {...labourTotal(splitLabour, values)} overtime={otEnabled ? num("otTotalAmount") : 0} />;
-    case "material": {
-      // The price of one shows a slipped digit at a glance.
-      const unit = (values.unit as UnitOption | null)?.name;
-      const each = num("quantity") > 0 && num("cost") > 0 ? [{ label: `For one ${unit ?? "unit"}`, amount: num("cost") / num("quantity") }] : [];
-      return <EntryTotal total={num("cost")} lines={each} />;
-    }
-    case "machinery":
-      return <EntryTotal total={num("totalCost")} lines={[]} />;
-    case "expense":
-      return <EntryTotal total={num("amount")} lines={[]} />;
-    default:
-      return null; // An incident costs nothing here.
-  }
-}
-
-function FieldRow({
-  field,
-  value,
-  onChange,
-  categoryId = "",
-  siteId,
-  allowedUnitNames,
-  hint,
-  error,
-}: {
-  field: EntryField;
-  value: FieldValue;
-  onChange: (v: FieldValue) => void;
-  categoryId?: string;
-  siteId?: string;
-  allowedUnitNames?: string[];
-  hint?: string;
-  error: string | null;
-}) {
-  const id = `field-${field.name}`;
-  const text = String(value ?? "");
-
-  if (field.kind === "unit") {
-    return (
-      <UnitSelect
-        id={id}
-        label={field.label}
-        value={value as UnitOption | null}
-        onChange={onChange}
-        required={field.required}
-        allowedNames={allowedUnitNames}
-        error={error}
-      />
-    );
-  }
-  if (field.kind === "subcategory") {
-    return (
-      <SubcategoryCombobox
-        id={id}
-        label={field.label}
-        noun={field.noun}
-        parentCategoryId={categoryId}
-        value={value as SubcategoryOption | null}
-        onChange={onChange}
-        required={field.required}
-        siteId={siteId}
-        error={error}
-      />
-    );
-  }
-  if (isCounted(field)) {
-    const { min = 0, max, step = 1, required } = field;
-    return (
-      <CountInput id={id} label={field.label} value={text} onChange={onChange} rules={{ min, max, step, required }} error={error} slider />
-    );
-  }
-
-  const money = field.kind === "number" && /cost|amount/i.test(field.name);
-  return (
-    <Field id={id} label={money ? `${field.label} (₹)` : field.label} hint={hint} error={error}>
-      {field.kind === "select" ? (
-        <Select
-          id={id}
-          value={text}
-          onChange={onChange}
-          required={field.required}
-          options={[{ value: "", label: "Choose one" }, ...(field.options ?? [])]}
-        />
-      ) : field.kind === "textarea" ? (
-        <TextArea
-          id={id}
-          rows={2}
-          value={text}
-          onChange={(e) => onChange(e.target.value)}
-          required={field.required}
-          placeholder={HINTS[field.name]}
-        />
-      ) : field.kind === "date" ? (
-        <DatePicker id={id} value={text} onChange={onChange} clearable={!field.required} />
-      ) : (
-        <TextInput
-          id={id}
-          type={field.kind === "number" ? "number" : "text"}
-          inputMode={numericInputModeFor(field)}
-          enterKeyHint="next"
-          value={text}
-          onChange={(e) => onChange(e.target.value)}
-          min={field.min}
-          max={field.max}
-          step={field.step}
-          placeholder={field.placeholder}
-          required={field.required}
-        />
-      )}
-    </Field>
   );
 }

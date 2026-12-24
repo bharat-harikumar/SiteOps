@@ -44,7 +44,7 @@ export function ReviewCard({
         {kind}
         <RequestStatusTag status={status} />
       </p>
-      <h3 className={`mt-1.25 font-medium leading-tight tracking-tight ${title.length > 40 ? "text-lg" : "text-[1.375rem]"}`}>{title}</h3>
+      <h2 className={`mt-1.25 font-medium leading-tight tracking-tight ${title.length > 40 ? "text-lg" : "text-[1.375rem]"}`}>{title}</h2>
       <p className="mt-0.5 text-sm text-ink-muted" suppressHydrationWarning>
         {place}, {ago(createdAt)}
       </p>

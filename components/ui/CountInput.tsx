@@ -57,34 +57,37 @@ export function CountInput({
 
   return (
     <div className="grid gap-3">
-      <div className="flex items-center gap-3">
-        <label htmlFor={id} className="min-w-0 flex-1 text-lg font-medium leading-tight tracking-tight">
+      {/* With very large text the buttons drop under the label. */}
+      <div className="flex flex-wrap items-center gap-3">
+        <label htmlFor={id} className="min-w-0 flex-1 basis-20 text-lg font-medium leading-tight tracking-tight">
           {label}
         </label>
-        <IconButton
-          label={`One fewer: ${label}`}
-          icon={Minus}
-          disabled={disabled || number === null || number <= min}
-          onClick={() => stepTo(Math.ceil(number ?? 0) - 1)}
-        />
-        <input
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? `${id}-error` : undefined}
-          id={id}
-          type="number"
-          inputMode="numeric"
-          value={shown}
-          disabled={disabled}
-          onChange={(event) => onChange(event.target.value)}
-          {...rules}
-          className="field-box count-box num h-12.5 w-19.5 shrink-0 text-center text-[1.75rem] tracking-tight"
-        />
-        <IconButton
-          label={`One more: ${label}`}
-          icon={Plus}
-          disabled={disabled || (number !== null && number >= max)}
-          onClick={() => stepTo(Math.floor(number || 0) + 1)}
-        />
+        <div className="flex max-w-full items-center gap-3">
+          <IconButton
+            label={`One fewer: ${label}`}
+            icon={Minus}
+            disabled={disabled || number === null || number <= min}
+            onClick={() => stepTo(Math.ceil(number ?? 0) - 1)}
+          />
+          <input
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? `${id}-error` : undefined}
+            id={id}
+            type="number"
+            inputMode="numeric"
+            value={shown}
+            disabled={disabled}
+            onChange={(event) => onChange(event.target.value)}
+            {...rules}
+            className="field-box count-box num h-12.5 w-19.5 min-w-0 text-center text-[1.75rem] tracking-tight"
+          />
+          <IconButton
+            label={`One more: ${label}`}
+            icon={Plus}
+            disabled={disabled || (number !== null && number >= max)}
+            onClick={() => stepTo(Math.floor(number || 0) + 1)}
+          />
+        </div>
       </div>
       {canSlide && (
         <div className="count-slider sunken rounded-control">

@@ -23,7 +23,7 @@ export function DailySpendTile() {
 
   return (
     // One height for loading, failed and loaded, so the page below never moves.
-    <Tile className="flex min-h-55 flex-col">
+    <Tile className="flex min-h-56.25 flex-col">
       {columns ? (
         <>
           <p className="num text-[2.375rem] font-medium leading-none tracking-tight">

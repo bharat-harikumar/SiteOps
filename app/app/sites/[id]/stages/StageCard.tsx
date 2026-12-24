@@ -35,9 +35,9 @@ export function StageCard({
         type="button"
         onClick={onToggle}
         aria-expanded={open}
-        className="grid w-full gap-3.5 rounded-card p-card text-left -outline-offset-2"
+        className="grid w-full grid-cols-1 gap-3.5 rounded-card p-card text-left -outline-offset-2"
       >
-        <span className="flex items-start justify-between gap-3">
+        <span className="flex flex-wrap items-start justify-between gap-3">
           <span className="min-w-0">
             <span className="block text-lg font-medium leading-tight tracking-tight [overflow-wrap:anywhere]">{row.label}</span>
             <span className="mt-0.75 block text-sm text-ink-muted">

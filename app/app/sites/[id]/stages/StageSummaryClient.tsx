@@ -2,13 +2,13 @@
 
 import { useState } from "react";
 
+import { WhereItWent } from "@/components/operations/WhereItWent";
 import { Amount } from "@/components/ui/Amount";
-import { Card, Tile } from "@/components/ui/Surface";
-import { StackBar, StackKey } from "@/components/ui/marks/StackBar";
+import { Tile } from "@/components/ui/Surface";
 import { TapeScale } from "@/components/ui/marks/TapeScale";
-import { EmptyState, PageHeading, SectionHeading } from "@/components/ui/page-primitives";
+import { EmptyState, PageHeading } from "@/components/ui/page-primitives";
 import type { StageSummaryRow } from "@/lib/catalog/stageSummaryView";
-import { formatRupees, shortRupees } from "@/lib/ui/money";
+import { formatRupees } from "@/lib/ui/money";
 
 import { StageCard } from "./StageCard";
 import { costByType } from "./stageView";
@@ -71,13 +71,7 @@ export default function StageSummaryClient({
             )}
           </Tile>
           {tracked > 0 && (
-            <Card className="grid gap-3.5">
-              <SectionHeading>Where it went</SectionHeading>
-              <div data-amount-chart="">
-                <StackBar label="Labour, material, machinery and expense, as shares of the total" parts={parts} />
-              </div>
-              <StackKey parts={parts.map((part) => ({ ...part, display: <Amount mask="₹ **">{shortRupees(part.value)}</Amount> }))} />
-            </Card>
+            <WhereItWent parts={parts} />
           )}
         </div>
       </div>

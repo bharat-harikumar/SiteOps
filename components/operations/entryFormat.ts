@@ -71,14 +71,6 @@ export const typeLabel: Record<EntryType, string> = {
   incident: clientDescriptorFor("incident").label,
 };
 
-export function formatCurrency(value: number) {
-  return new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    maximumFractionDigits: 0,
-  }).format(value);
-}
-
 export function formatQuantityTotals(
   totals: ReadonlyArray<{ unit: string | null; total: number }>,
   maxShown = 3,
