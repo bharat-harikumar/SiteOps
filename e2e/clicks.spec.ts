@@ -72,7 +72,7 @@ async function open(page: Page, path: string) {
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   // Ready means React has taken over the last control, not just drawn it.
   await page.waitForFunction((controls) => {
-    const last = [...document.querySelectorAll(`main :is(${controls})`)].at(-1);
+    const last = [...document.querySelectorAll(controls)].at(-1);
     return last && Object.keys(last).some((key) => key.startsWith("__reactProps"));
   }, CONTROLS);
 }
