@@ -8,15 +8,20 @@ import { can } from '@/lib/auth/capabilities';
 import type { Role } from '@/lib/auth/roles';
 import { newLogHref } from '@/lib/nav/siteFromPath';
 
+// Pages opened from Home keep it lit. A supervisor has Profile in the menu itself.
+const isUnderHome = (pathname: string, isAdmin: boolean) =>
+  /^\/app\/(dashboard|sites|tools)\b/.test(pathname) || (isAdmin && pathname === '/app/profile');
+
 export function AppFooterNav({ role }: { role: Role }) {
   const pathname = usePathname();
+  const isAdmin = can(role, 'resource:manage_all');
 
   const navItems = [
-    { label: 'Home', icon: Home, href: '/app/dashboard', active: /^\/app\/(dashboard|sites|tools)\b/.test(pathname) },
+    { label: 'Home', icon: Home, href: '/app/dashboard', active: isUnderHome(pathname, isAdmin) },
     { label: 'Requests', icon: FileText, href: '/app/requests/resource', active: pathname.startsWith('/app/requests') },
     { label: 'New log', icon: Plus, href: newLogHref(pathname), active: pathname.startsWith('/app/logs'), primary: true },
     { label: 'Transfers', icon: ArrowRightLeft, href: '/app/transfers/new', active: pathname.startsWith('/app/transfers') },
-    ...(can(role, 'resource:manage_all')
+    ...(isAdmin
       ? [{ label: 'Admin', icon: BarChart3, href: '/app/admin/approvals', active: pathname.startsWith('/app/admin') }]
       : [{ label: 'Profile', icon: User, href: '/app/profile', active: pathname === '/app/profile' }]),
   ];

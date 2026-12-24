@@ -11,10 +11,10 @@ const VARIANTS: Record<ButtonVariant, string> = {
   link: "text-accent-text",
 };
 const SIZES: Record<ButtonSize, string> = {
-  md: "min-h-12.5 rounded-control px-4.5 text-base",
-  sm: "min-h-11 rounded-field px-3.5 text-[0.90625rem]",
+  md: "min-h-12.5 rounded-control px-4.5 text-base [&>svg]:size-5",
+  sm: "min-h-11 rounded-field px-3.5 text-[0.90625rem] [&>svg]:size-4.25",
 };
-const LINK = "min-h-11 text-[0.9375rem]";
+const LINK = "min-h-11 text-[0.9375rem] [&>svg]:size-5";
 
 export const buttonLook = (variant: ButtonVariant, size: ButtonSize, className = "") =>
   `pressable inline-flex items-center justify-center gap-2 text-center font-semibold disabled:opacity-55 ${VARIANTS[variant]} ${variant === "link" ? LINK : SIZES[size]} ${className}`;
@@ -39,9 +39,9 @@ export function Button({
       {...props}
     >
       {loading ? (
-        <Loader2 className="size-5 shrink-0 animate-spin" aria-hidden />
+        <Loader2 className="shrink-0 animate-spin" aria-hidden />
       ) : (
-        Icon && <Icon className="size-5 shrink-0" strokeWidth={1.7} aria-hidden />
+        Icon && <Icon className="shrink-0" strokeWidth={1.7} aria-hidden />
       )}
       {children}
     </button>

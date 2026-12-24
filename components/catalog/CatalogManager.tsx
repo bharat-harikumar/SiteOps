@@ -110,7 +110,7 @@ export function CatalogManager({ tabs }: { tabs?: ReactNode }) {
           return (
             <CatalogSection
               key={list.key}
-              title={list.noun}
+              title={list.noun[0] + list.noun.slice(1).toLowerCase()}
               icon={LIST_ICONS[list.key] ?? Shapes}
               add={
                 <CatalogAddModal

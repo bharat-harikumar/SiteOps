@@ -3,7 +3,6 @@
    Dark comes first and also covers a page with no theme set. */
 /* The same in both themes */
 :root {
-  --knob: #ffffff;
   --scrim: #0000007a;
   --status-bar: #23292d; /* Same as STATUS_BAR_COLOR in lib/ui/theme.ts */
 }
@@ -11,6 +10,7 @@
 :root,
 [data-theme="dark"] {
   color-scheme: dark;
+  --knob: #dfe3e4;
   --page: #181b1d;
   --card: #252a2c;
   --card-low: #1f2325;
@@ -41,6 +41,7 @@
 
 [data-theme="light"] {
   color-scheme: light;
+  --knob: #ffffff;
   --page: #e6e6e3;
   --card: #f2f2ef;
   --card-low: #ebebe8;

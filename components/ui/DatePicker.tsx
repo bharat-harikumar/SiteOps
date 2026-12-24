@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 
 import { useBackDismiss } from "@/lib/nav/useBackDismiss";
 import { parseDateValue, toDateValue } from "@/lib/ui/localDate";
@@ -55,16 +55,14 @@ export function calendarDays(viewDate: Date) {
   });
 }
 
+/** "24 Dec", with the year when it is not this one. */
 export function formatDateFieldValue(value: string) {
-  if (!value) return "Select date";
+  if (!value) return "Choose a date";
   const date = parseDateValue(value);
-  return Number.isNaN(date.getTime())
-    ? value
-    : date.toLocaleDateString("en-GB", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-    });
+  if (Number.isNaN(date.getTime())) return value;
+  // en-US only for the month: British English writes "Sept".
+  const day = `${date.getDate()} ${date.toLocaleDateString("en-US", { month: "short" })}`;
+  return date.getFullYear() === new Date().getFullYear() ? day : `${day} ${date.getFullYear()}`;
 }
 
 export function DatePicker({
@@ -241,8 +239,8 @@ export function DatePicker({
         onClick={() => setOpen(!open)}
         className="field-box flex min-h-12.5 w-full cursor-pointer items-center justify-between gap-2 px-4 text-left text-base"
       >
-        <span className={value ? "" : "text-ink-muted"}>{formatDateFieldValue(value)}</span>
-        <CalendarDays aria-hidden className="size-5 shrink-0 text-ink-muted" strokeWidth={1.7} />
+        <span className={value ? "truncate" : "truncate font-normal text-ink-muted"}>{formatDateFieldValue(value)}</span>
+        <ChevronDown aria-hidden className="size-4 shrink-0 text-ink-muted" />
       </button>
 
       <Sheet open={open && asSheet} onClose={() => setOpen(false)} title="Choose date" layer="picker">

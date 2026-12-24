@@ -15,7 +15,7 @@ export function ButtonLink({
 }: ComponentProps<typeof Link> & { variant?: ButtonVariant; size?: ButtonSize; icon?: LucideIcon }) {
   return (
     <Link className={buttonLook(variant, size, className)} {...props}>
-      {Icon && <Icon className="size-5 shrink-0" strokeWidth={1.7} aria-hidden />}
+      {Icon && <Icon className="shrink-0" strokeWidth={1.7} aria-hidden />}
       {children}
     </Link>
   );

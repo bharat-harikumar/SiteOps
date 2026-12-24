@@ -54,10 +54,6 @@ const SCREENS: Screen[] = [
 const UNSOUND: Record<string, string> = {
   analytics: "getAdminAnalytics passes a Date the database driver rejects; needs a backend fix",
 };
-// Screens already rebuilt. Every screen had controls under 44px before the
-// redesign, so the tap check starts with an entry here.
-const REBUILT = new Set<string>(["home", "site", "new site", "work stages", "choose a type", "new transfer", "resource requests", "field requests", "approvals"]);
-
 // Vercel serves this script itself; it does not exist here.
 test.beforeEach(({ context }) =>
   context.route("**/_vercel/**", (route) => route.fulfill({ contentType: "text/javascript", body: "" })),
@@ -127,7 +123,7 @@ for (const role of ["Supervisor", "Admin"] as const) {
       });
 
       test(`${screen.name}: tap targets`, async ({ page, tools }) => {
-        test.fixme(!REBUILT.has(screen.name) || screen.name in UNSOUND, "Not rebuilt yet");
+        test.fixme(screen.name in UNSOUND, UNSOUND[screen.name]);
         const path = await open(tools);
         await page.setViewportSize({ width: 390, height: 900 });
         await checkScreen(page, path, screen.heading);

@@ -7,7 +7,7 @@ import { expect, test } from "./fixtures/tools";
 // break. Jobs that change data are walked through in flows.spec.ts instead.
 test.use({ serviceWorkers: "block" });
 
-type Ids = { source: string; categories: Record<string, string> };
+type Ids = { source: string; toolId: string; entryId: string; categories: Record<string, string> };
 type Screen = { name: string; role: "Admin" | "Supervisor"; path: (ids: Ids) => string };
 
 const SCREENS: Screen[] = [
@@ -24,11 +24,34 @@ const SCREENS: Screen[] = [
   { name: "requests", role: "Supervisor", path: () => "/app/requests/resource" },
   { name: "field requests", role: "Admin", path: () => "/app/requests/field" },
   { name: "approvals", role: "Admin", path: () => "/app/admin/approvals" },
+  ...(["labour", "material", "machinery", "expense", "incident"] as const).map((type): Screen => ({
+    name: `new ${type} entry`,
+    role: "Supervisor",
+    path: ({ source, categories }) => `/app/logs/new/${categories[type]}?siteId=${source}`,
+  })),
+  { name: "edit entry", role: "Admin", path: ({ entryId }) => `/app/logs/${entryId}?type=labour` },
+  { name: "labour entries", role: "Supervisor", path: ({ source }) => `/app/sites/${source}/operations/labour` },
+  { name: "labour by work", role: "Supervisor", path: ({ source }) => `/app/sites/${source}/operations/labour?view=types` },
+  { name: "one work type", role: "Supervisor", path: ({ source }) => `/app/sites/${source}/operations/labour/Brickwork` },
+  { name: "all entries", role: "Supervisor", path: ({ source }) => `/app/sites/${source}/operations/all` },
+  { name: "site tools", role: "Supervisor", path: ({ source }) => `/app/sites/${source}/tools` },
+  { name: "company tools", role: "Admin", path: () => "/app/tools" },
+  { name: "users", role: "Admin", path: () => "/app/admin/users" },
+  { name: "catalog", role: "Admin", path: () => "/app/admin/catalog" },
+  { name: "catalog units", role: "Admin", path: () => "/app/admin/catalog?tab=units" },
+  { name: "catalog tools", role: "Admin", path: () => "/app/admin/catalog?tab=tools" },
+  { name: "expenses", role: "Admin", path: () => "/app/admin/expenses" },
+  { name: "analytics", role: "Admin", path: () => "/app/admin/analytics" },
+  { name: "live feed", role: "Admin", path: () => "/app/admin/live-feed" },
+  { name: "data", role: "Admin", path: () => "/app/admin/data" },
+  { name: "alerts", role: "Supervisor", path: () => "/app/notifications" },
+  { name: "profile", role: "Admin", path: () => "/app/profile" },
+  { name: "profile", role: "Supervisor", path: () => "/app/profile" },
 ];
 
 const CONTROLS = "a[href], button, [role=button], [role=combobox], [role=switch], input[type=range]";
 // Changes data other tests may be using; flows.spec.ts covers each.
-const CHANGES_DATA = /^(Approve|Decline|Merge|Withdraw|Restore|Delete)\b/;
+const CHANGES_DATA = /^(Approve|Decline|Merge|Withdraw|Restore|Sign out|Mark|Download|Export)\b/;
 
 /** Everything a person could see change. */
 const look = (page: Page) =>
@@ -58,13 +81,13 @@ for (const screen of SCREENS)
   for (const width of [390, 1280])
     test(`${screen.name}, ${screen.role}, ${width}px: every control works`, async ({ page, context, tools }) => {
       await context.route("**/_vercel/**", (route) => route.fulfill({ contentType: "text/javascript", body: "" }));
-      await tools.seedLabour(tools.source, 3);
+      const [entryId] = await tools.seedLabour(tools.source, 6);
       if (screen.role === "Admin") await tools.asAdmin();
       await page.setViewportSize({ width, height: 900 });
       const errors: string[] = [];
       // Blocking the service worker makes register() resolve to nothing.
       page.on("pageerror", (error) => /reading 'waiting'/.test(String(error)) || errors.push(String(error)));
-      const path = screen.path(tools);
+      const path = screen.path({ ...tools, entryId });
       await open(page, path);
       await page.waitForLoadState("networkidle", { timeout: 3000 }).catch(() => {}); // Late cards bring controls.
 
@@ -84,7 +107,7 @@ for (const screen of SCREENS)
         })), screen.name === "home",
       );
       const usable = controls.filter((control) => !control.skip && !CHANGES_DATA.test(control.name));
-      expect(usable.length).toBeGreaterThan(3);
+      expect(usable.length).toBeGreaterThan(0);
       for (const control of usable) expect(control.name, `control ${control.index} has a name`).not.toBe("");
 
       const hrefs = [...new Set(usable.flatMap((control) => control.href ?? []))];

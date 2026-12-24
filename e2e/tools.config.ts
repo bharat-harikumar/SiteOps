@@ -17,11 +17,12 @@ if (!isDisposableTestDatabase(database))
 export default defineConfig({
   testDir: ".",
   testMatch: production
-    ? ["tools-pwa.spec.ts", "pwa-resilience.spec.ts", "overlays.spec.ts", "screens.spec.ts", "clicks.spec.ts", "flows.spec.ts"]
+    ? ["tools-inventory.spec.ts", "offline-saving.spec.ts", "tools-pwa.spec.ts", "pwa-resilience.spec.ts", "overlays.spec.ts", "screens.spec.ts", "clicks.spec.ts", "flows.spec.ts"]
     : "tools-inventory.spec.ts",
-  fullyParallel: false,
+  // Each test has its own people, sites and tools.
+  fullyParallel: production,
   // The dev server compiles pages on demand and cannot serve several at once.
-  workers: production ? 4 : 1,
+  workers: production ? 6 : 1,
   timeout: 60000,
   outputDir: "/tmp/siteops-tools-browser-results",
   reporter: "list",

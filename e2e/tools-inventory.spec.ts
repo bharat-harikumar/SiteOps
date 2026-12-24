@@ -1,4 +1,14 @@
+import type { Locator, Page } from "@playwright/test";
+
 import { test, expect } from "./fixtures/tools";
+
+test.use({ serviceWorkers: "block" });
+
+/** Picks from one of our dropdowns, whose list opens over the dialog. */
+async function pick(page: Page, dialog: Locator, field: string, option: RegExp) {
+  await dialog.getByRole("combobox", { name: field, exact: true }).click();
+  await page.getByRole("option", { name: option }).click();
+}
 
 test("supervisors can reach only their site tools and owned destinations", async ({
   page,
@@ -85,23 +95,17 @@ test("receive and transfer preselect the current site", async ({
     .getByRole("button", { name: "Receive from godown", exact: true })
     .click();
   let dialog = page.getByRole("dialog");
-  await dialog
-    .getByRole("combobox", { name: "Tool", exact: true })
-    .selectOption(tools.toolId);
+  await pick(page, dialog, "Tool", new RegExp(tools.toolName));
   await dialog
     .getByRole("button", { name: `Receive 1 × ${tools.toolName}`, exact: true })
     .click();
   await expect(page.getByText("3 here", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Transfer", exact: true }).click();
   dialog = page.getByRole("dialog");
-  await dialog
-    .getByRole("combobox", { name: "Destination site", exact: true })
-    .selectOption(tools.target);
-  await expect(
-    dialog
-      .getByRole("combobox", { name: "Destination site", exact: true })
-      .locator("option"),
-  ).toHaveCount(2);
+  // Only sites this supervisor runs: the prompt and the one other site.
+  await dialog.getByRole("combobox", { name: "Destination site", exact: true }).click();
+  await expect(page.getByRole("option")).toHaveCount(2);
+  await page.getByRole("option", { name: /^Kochi/ }).click();
   await dialog
     .getByRole("button", {
       name: `Transfer 1 × ${tools.toolName}`,
@@ -190,7 +194,7 @@ test("an older pending save cannot close a newly opened movement", async ({
     page
       .getByRole("dialog")
       .getByRole("combobox", { name: "Tool", exact: true }),
-  ).toHaveValue("");
+  ).toContainText("Choose a tool");
 });
 
 test("company overview is readable on a narrow phone and links to site stock", async ({
