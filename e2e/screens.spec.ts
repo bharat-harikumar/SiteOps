@@ -50,10 +50,6 @@ const SCREENS: Screen[] = [
   { name: "data", path: () => "/app/admin/data", heading: /^Data export$/, only: "Admin" },
 ];
 
-// Known faults outside the redesign's reach.
-const UNSOUND: Record<string, string> = {
-  analytics: "getAdminAnalytics passes a Date the database driver rejects; needs a backend fix",
-};
 // Vercel serves this script itself; it does not exist here.
 test.beforeEach(({ context }) =>
   context.route("**/_vercel/**", (route) => route.fulfill({ contentType: "text/javascript", body: "" })),
@@ -112,7 +108,6 @@ for (const role of ["Supervisor", "Admin"] as const) {
       };
 
       test(`${screen.name}: sound`, async ({ page, tools }) => {
-        test.fixme(screen.name in UNSOUND, UNSOUND[screen.name]);
         const errors = collectErrors(page);
         const path = await open(tools);
         for (const width of WIDTHS) {
@@ -123,7 +118,6 @@ for (const role of ["Supervisor", "Admin"] as const) {
       });
 
       test(`${screen.name}: tap targets`, async ({ page, tools }) => {
-        test.fixme(screen.name in UNSOUND, UNSOUND[screen.name]);
         const path = await open(tools);
         await page.setViewportSize({ width: 390, height: 900 });
         await checkScreen(page, path, screen.heading);

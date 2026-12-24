@@ -5,6 +5,8 @@ const ALLOWED = [
   // Owner-approved exception: the read-only daily spend for the Home tile.
   /^app\/api\/dashboard\/daily-spend\//,
   /^lib\/db\/queries\/dailySpend(\.test)?\.ts$/,
+  // Owner-approved exception: the Analytics query failed on every load.
+  /^lib\/db\/queries\/adminAnalytics(\.test)?\.ts$/,
 ];
 const PROTECTED = [/^app\/api\//, /^lib\//, /^proxy\.ts$/, /^drizzle\.config\.ts$/, /^scripts\/db-apply\.mts$/];
 

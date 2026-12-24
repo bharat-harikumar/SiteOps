@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { gt, sql } from "drizzle-orm";
 
 import { getOrSetJson } from "@/lib/cache/getOrSetJson";
 import { analyticsCacheKey } from "@/lib/cache/keys";
@@ -55,12 +55,12 @@ export async function getAdminAnalytics(
         }>(sql`
           SELECT
             (SELECT count(*) FROM ${sites})                                                              AS "siteCount",
-            (SELECT count(*) FROM ${labourEntries}   WHERE ${labourEntries.createdAt}   > ${since})     AS "labourCount",
-            (SELECT count(*) FROM ${materialEntries} WHERE ${materialEntries.createdAt} > ${since})     AS "materialCount",
-            (SELECT count(*) FROM ${machineryEntries} WHERE ${machineryEntries.createdAt} > ${since})   AS "machineryCount",
-            (SELECT count(*) FROM ${expenseEntries}  WHERE ${expenseEntries.createdAt}  > ${since})     AS "expenseCount",
-            (SELECT count(*) FROM ${incidentReports} WHERE ${incidentReports.createdAt} > ${since})     AS "incidentCount",
-            (SELECT count(*) FROM ${resourceRequests} WHERE ${resourceRequests.createdAt} > ${since})   AS "requestsCount"
+            (SELECT count(*) FROM ${labourEntries}   WHERE ${gt(labourEntries.createdAt, since)})     AS "labourCount",
+            (SELECT count(*) FROM ${materialEntries} WHERE ${gt(materialEntries.createdAt, since)})     AS "materialCount",
+            (SELECT count(*) FROM ${machineryEntries} WHERE ${gt(machineryEntries.createdAt, since)})   AS "machineryCount",
+            (SELECT count(*) FROM ${expenseEntries}  WHERE ${gt(expenseEntries.createdAt, since)})     AS "expenseCount",
+            (SELECT count(*) FROM ${incidentReports} WHERE ${gt(incidentReports.createdAt, since)})     AS "incidentCount",
+            (SELECT count(*) FROM ${resourceRequests} WHERE ${gt(resourceRequests.createdAt, since)})   AS "requestsCount"
         `)
       );
 
