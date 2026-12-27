@@ -11,6 +11,7 @@ import {
   labourTargets,
   machineryEntries,
   materialEntries,
+  siteStages,
   subcategories,
 } from "@/lib/db/schema";
 import { describeDb, seedSite, withRollback } from "@/lib/db/testing";
@@ -127,6 +128,41 @@ describeDb("rewriteEntryNames: labour targets", () => {
 
   it("keeps the target when the name does not change", async () => {
     expect(await after("Labour", "T_old", "T_old", [target("T_old", 60)])).toEqual([target("T_old", 60)]);
+  });
+});
+
+describeDb("rewriteEntryNames: site stage lists", () => {
+  // One site's list as [stage, finished on]; `from` becomes `to`; returns what is stored after.
+  const after = (categoryName: string, from: string, to: string, list: [string, string | null][]) =>
+    withRollback(async (tx) => {
+      const { siteId } = await seedSite(tx);
+      await tx.insert(siteStages).values(list.map(([stage, finishedOn]) => ({ siteId, stage, finishedOn })));
+      await rewriteEntryNames(tx, categoryName, from, to);
+      const rows = await tx.select().from(siteStages).where(eq(siteStages.siteId, siteId)).orderBy(siteStages.stage);
+      return rows.map((row) => [row.stage, row.finishedOn]);
+    });
+
+  it("moves the stage and its finish date to the new name", async () => {
+    expect(await after("Work Stage", "S_old", "S_new", [["S_old", "2026-10-11"], ["S_other", null]])).toEqual([
+      ["S_new", "2026-10-11"],
+      ["S_other", null],
+    ]);
+  });
+
+  it.each([
+    ["both finished: the later date", "2026-10-11", "2026-11-02", "2026-11-02"],
+    ["only the merged one finished", "2026-10-11", null, null],
+    ["only the kept one finished", null, "2026-11-02", null],
+  ])("joins two stages of one list, %s", async (_name, from, to, joined) => {
+    expect(await after("Work Stage", "S_old", "S_new", [["S_old", from], ["S_new", to]])).toEqual([["S_new", joined]]);
+  });
+
+  it("leaves lists alone when another category's item has the same name", async () => {
+    expect(await after("Labour", "S_old", "S_new", [["S_old", null]])).toEqual([["S_old", null]]);
+  });
+
+  it("keeps the stage when the name does not change", async () => {
+    expect(await after("Work Stage", "S_old", "S_old", [["S_old", "2026-10-11"]])).toEqual([["S_old", "2026-10-11"]]);
   });
 });
 
