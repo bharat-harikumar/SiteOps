@@ -20,6 +20,7 @@ const EntryForm = dynamicImport(() =>
 import { safeGetSessionFromHeaders } from "@/lib/auth/session";
 import { db } from "@/lib/db/client";
 import { categories } from "@/lib/db/schema";
+import { getStageList } from "@/lib/db/queries/siteStages";
 import { getSiteById } from "@/lib/db/queries/sites";
 import { reportingSiteFor } from "@/lib/nav/reportingSite";
 
@@ -53,6 +54,8 @@ export default async function LogsNewCategoryPage({
     role: session.user.role as "Admin" | "Supervisor",
   });
 
+  const siteStages = reportingSite && siteId ? await getStageList(siteId) : [];
+
   return (
     <>
       <PageHeading title={category.name} subtitle="New log" />
@@ -67,7 +70,7 @@ export default async function LogsNewCategoryPage({
       {!reportingSite ? null : resolveEntryKind(category.name) === "dynamic" ? (
         <DynamicEntryForm categoryId={category.categoryId} categoryName={category.name} siteId={siteId} />
       ) : (
-        <EntryForm categoryId={category.categoryId} categoryName={category.name} siteId={siteId} />
+        <EntryForm categoryId={category.categoryId} categoryName={category.name} siteId={siteId} siteStages={siteStages} />
       )}
     </>
   );

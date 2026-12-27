@@ -7,7 +7,8 @@ export type SiteRowData = {
   name: string;
   location: string;
   status: SiteStatusValue;
-  currentProgress: number | null;
+  /** Null while the site has no stage list: then only its status shows. */
+  progress: number | null;
   updatedAt: string | Date;
 };
 
@@ -17,7 +18,7 @@ export function SiteRow({ site }: { site: SiteRowData }) {
       href={`/app/sites/${site.id}`}
       title={site.name}
       subtitle={<span suppressHydrationWarning>{[site.location, ago(site.updatedAt)].filter(Boolean).join(', ')}</span>}
-      value={`${Math.round(site.currentProgress ?? 0)}%`}
+      value={site.progress !== null && `${site.progress}%`}
       status={<SiteStatus status={site.status} />}
     />
   );

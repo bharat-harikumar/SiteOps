@@ -2,8 +2,13 @@
 
 /** A stage on a site's list. `lastDate` is its latest entry; dates are yyyy-mm-dd. */
 export type ListedStage = { stage: string; finishedOn: string | null; lastDate: string | null };
+/** What is stored of it. */
+export type StageEntry = Pick<ListedStage, "stage" | "finishedOn">;
 export type StageChoice = { stage: string; lastDate: string | null };
 export type StageCount = { finished: number; total: number };
+
+/** All a screen needs to show a site's stages. `lastDate` is the latest entry of any kind. */
+export type SiteStages = { listed: ListedStage[]; choices: StageChoice[]; lastDate: string | null };
 
 const QUIET_DAYS = 14;
 const daysBetween = (from: string, to: string) => Math.floor((Date.parse(to) - Date.parse(from)) / 86_400_000);

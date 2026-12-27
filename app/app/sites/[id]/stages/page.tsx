@@ -26,12 +26,15 @@ export default async function SiteStagesPage({
   if (!site || site.archivedAt) notFound();
   if (!checkOwnership(session.user, site.supervisorId)) notFound();
 
+  const { rows, stages } = await loadStages(siteId);
   return (
     <StageSummaryClient
       siteId={siteId}
       siteName={site.name}
+      siteStatus={site.status}
       budget={site.budget ? Number(site.budget) : null}
-      rows={await loadStages(siteId)}
+      rows={rows}
+      stages={stages}
     />
   );
 }

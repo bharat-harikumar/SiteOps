@@ -4,11 +4,10 @@ import { CatalogChangedError } from "@/lib/catalog/lockCatalogMembers";
 import { db } from "@/lib/db/client";
 import type { Tx } from "@/lib/db/guard";
 import { categories, siteStages, sites, subcategories } from "@/lib/db/schema";
-import type { ListedStage, StageCount } from "@/lib/stages/progress";
+import type { StageCount, StageEntry } from "@/lib/stages/progress";
 
 // The shared db or a transaction handle.
 type Executor = Pick<Tx, "select">;
-export type StageEntry = Pick<ListedStage, "stage" | "finishedOn">;
 
 const LIST_KEY = "Work Stage";
 

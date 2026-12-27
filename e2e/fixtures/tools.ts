@@ -25,6 +25,12 @@ export const test = base.extend<{
     // Adds entries dated today; returns the ids, newest last.
     seedLabour: (siteId: string, count: number) => Promise<string[]>;
     updateSite: (siteId: string, values: { name?: string; budget?: number }) => Promise<void>;
+    // Adds stages to the catalog in this order, named "Basement 1a2b3c4d" and so on.
+    addStages: (...names: string[]) => Promise<string[]>;
+    // One labour entry on a stage, that many days ago.
+    logStage: (siteId: string, stage: string, daysAgo: number) => Promise<void>;
+    // Puts a stage on a site's list; `finished` days ago, or open.
+    listStage: (siteId: string, stage: string, finished?: number) => Promise<void>;
   };
 }>({
   tools: async ({ context, baseURL }, use) => {
@@ -79,6 +85,21 @@ export const test = base.extend<{
       const updateSite = async (siteId: string, values: { name?: string; budget?: number }) => {
         await sql`update sites set ${sql(values)} where site_id=${siteId}`;
       };
+      const addStages = async (...names: string[]) => {
+        await sql`insert into categories(name) values ('Work Stage') on conflict (name) do nothing`;
+        const stages = names.map((name) => `${name} ${tag}`);
+        for (const [n, stage] of stages.entries())
+          await sql`insert into subcategories(category_id,name,sort_order) select category_id, ${stage}, ${n} from categories where name='Work Stage'`;
+        return stages;
+      };
+      const logStage = async (siteId: string, stage: string, daysAgo: number) => {
+        await sql`insert into labour_entries(site_id,date,work_type,people_count,wage_per_head,salary_amount,work_stage,created_by)
+          values (${siteId}, current_date - ${daysAgo}::int, 'Brickwork', 2, 850, 1700, ${stage}, ${owner})`;
+      };
+      const listStage = async (siteId: string, stage: string, finished?: number) => {
+        await sql`insert into site_stages(site_id,stage,finished_on,updated_at)
+          values (${siteId}, ${stage}, current_date - ${finished ?? null}::int, now() - interval '1 hour')`;
+      };
       await authorize(owner, "Supervisor");
       await use({
         source,
@@ -90,9 +111,13 @@ export const test = base.extend<{
         categories,
         seedLabour,
         updateSite,
+        addStages,
+        logStage,
+        listStage,
       });
     } finally {
       await sql`delete from tools where tool_id=${toolId}`;
+      await sql`delete from subcategories where name like ${`% ${tag}`}`;
       await sql`delete from sites where site_id in (${source},${target},${foreign})`;
       await sql`delete from tool_categories where category_id=${category}`;
       await sql`delete from user_profiles where user_id in (${admin},${owner},${other})`;

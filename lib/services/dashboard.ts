@@ -3,7 +3,9 @@ import { and, desc, eq, isNull } from "drizzle-orm";
 import type { SessionUser } from "@/lib/auth/session";
 import { withStatementTimeout } from "@/lib/db/guard";
 import { notifications, sites } from "@/lib/db/schema";
+import { countStagesBySite } from "@/lib/db/queries/siteStages";
 import { measureDbQuery } from "@/lib/db/timing";
+import { progressOf } from "@/lib/stages/progress";
 import { generateRequestId } from "@/lib/utils/requestId";
 
 type DashboardSite = {
@@ -13,8 +15,8 @@ type DashboardSite = {
   location: string;
   status: "In Progress" | "Blocked" | "Completed";
   budget: string | null;
-  currentProgress: number | null;
-  currentPhase: string | null;
+  /** Percent, from the site's stages. Null when it has none: its status is shown instead. */
+  progress: number | null;
   supervisorId: string;
   updatedAt: Date;
 };
@@ -54,7 +56,7 @@ export async function getDashboardData(
   // All reads run under a statement_timeout guard so an aborted dashboard request
   // cannot orphan an in-flight query and pin a pool slot. For admins, active +
   // archived sites come from ONE scan of `sites` (partitioned in JS) instead of two.
-  const { allSiteRows, notificationRows } = await withStatementTimeout(async (tx) => {
+  const { siteRows, archivedRows, notificationRows } = await withStatementTimeout(async (tx) => {
     const sitesWhere =
       user.role === "Admin" ? eq(sites.isDeleted, false) : siteWhere;
     const [allSiteRows, notificationRows] = await Promise.all([
@@ -76,14 +78,22 @@ export async function getDashboardData(
           .limit(20)
       ),
     ]);
-    return { allSiteRows, notificationRows };
+    // Non-admins' `siteWhere` already excludes archived, so all their rows are active.
+    const active = allSiteRows.filter((s) => s.archivedAt === null);
+    const counts = await measureDbQuery(requestId, "dashboard.stages", () =>
+      countStagesBySite(active.map((s) => s.siteId), tx)
+    );
+    const withProgress = (s: (typeof allSiteRows)[number]) => ({
+      ...s,
+      progress: progressOf(s.status, counts.get(s.siteId) ?? { finished: 0, total: 0 }),
+    });
+    return {
+      siteRows: active.map(withProgress),
+      // Listed by name only, so theirs is not worked out.
+      archivedRows: allSiteRows.filter((s) => s.archivedAt !== null).map((s) => ({ ...s, progress: null })),
+      notificationRows,
+    };
   });
-
-  // Non-admins' `siteWhere` already excludes archived, so all their rows are active.
-  const siteRows =
-    user.role === "Admin" ? allSiteRows.filter((s) => s.archivedAt === null) : allSiteRows;
-  const archivedRows =
-    user.role === "Admin" ? allSiteRows.filter((s) => s.archivedAt !== null) : [];
 
   const unreadItems = notificationRows.filter((item) => item.readAt === null);
 

@@ -3,7 +3,9 @@ import { isProtected } from "../../scripts/lib/frontendOnly.mjs";
 describe("frontend-only check", () => {
   test.each([
     "app/api/sites/route.ts",
-    "lib/db/schema.ts",
+    "lib/db/client.ts",
+    "app/api/sites/[id]/route.ts",
+    "app/api/admin/catalog/merge/route.ts",
     "lib/catalog/review.ts",
     "lib/http/request.ts",
     "lib/utils/formatDate.ts",
@@ -31,5 +33,7 @@ describe("frontend-only check", () => {
     "app/api/dashboard/daily-spend/route.ts",
     "lib/db/queries/dailySpend.ts",
     "lib/db/queries/dailySpend.test.ts",
+    "app/api/sites/[id]/stage-finished/route.ts",
+    "lib/db/schema.ts",
   ])("%s may change", (p) => expect(isProtected(p)).toBe(false));
 });
