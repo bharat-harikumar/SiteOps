@@ -6,7 +6,7 @@ import { notFound, redirect } from "next/navigation";
 import { resolveEntryKind } from "@/components/logs/entryFieldRegistry";
 import { ButtonLink } from "@/components/ui/ButtonLink";
 import { PageHeading } from "@/components/ui/page-primitives";
-import { ReportingFromCard } from "@/components/logs/ReportingFromCard";
+import { SiteBar } from "@/components/logs/SiteBar";
 
 // Code-split the two entry forms (446 + ~210 LOC). Only one renders per request,
 // so the browser downloads just the matching chunk. SSR stays on (default) — no
@@ -55,17 +55,16 @@ export default async function LogsNewCategoryPage({
 
   return (
     <>
-      <PageHeading title={category.name} subtitle={reportingSite?.name ?? "New log"} />
-      {!reportingSite ? (
-        <ReportingFromCard
-          site={null}
-          action={
-            <ButtonLink variant="link" href="/app/logs/new">
-              Choose site
-            </ButtonLink>
-          }
-        />
-      ) : resolveEntryKind(category.name) === "dynamic" ? (
+      <PageHeading title={category.name} subtitle="New log" />
+      <SiteBar
+        site={reportingSite}
+        action={
+          <ButtonLink variant="raised" size="sm" href="/app/logs/new" aria-label={reportingSite ? "Change site" : undefined}>
+            {reportingSite ? "Change" : "Choose site"}
+          </ButtonLink>
+        }
+      />
+      {!reportingSite ? null : resolveEntryKind(category.name) === "dynamic" ? (
         <DynamicEntryForm categoryId={category.categoryId} categoryName={category.name} siteId={siteId} />
       ) : (
         <EntryForm categoryId={category.categoryId} categoryName={category.name} siteId={siteId} />

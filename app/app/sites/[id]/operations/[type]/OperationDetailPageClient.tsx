@@ -5,22 +5,20 @@ import { useMemo, useState } from "react";
 
 import CategoryGrid from "@/components/operations/CategoryGrid";
 import EntryLogList from "@/components/operations/EntryLogList";
-import { FilterBar } from "@/components/operations/FilterBar";
-import { SortField, StageField } from "@/components/operations/FilterFields";
 import { ListSummary } from "@/components/operations/ListSummary";
 import { PeopleThisWeek } from "@/components/operations/PeopleThisWeek";
 import { buildGroupedRows } from "@/components/operations/categoryView";
+import { DATES, oneOf, sortField, stageField } from "@/components/operations/entryFilters";
 import { type Entry, typeLabel } from "@/components/operations/entryFormat";
-import { countActiveFilters } from "@/components/operations/filterCount";
 import { Amount } from "@/components/ui/Amount";
-import { Field } from "@/components/ui/Field";
+import { FilterBar } from "@/components/ui/FilterBar";
 import { Segmented } from "@/components/ui/Segmented";
-import { Select } from "@/components/ui/Select";
 import { Card } from "@/components/ui/Surface";
 import { ProgressBar } from "@/components/ui/marks/ProgressBar";
 import { PageHeading, SectionHeading } from "@/components/ui/page-primitives";
 import type { EntryType } from "@/lib/db/queries/entries";
 import { useNavRouter } from "@/lib/nav/useNavRouter";
+import { activeFilters, filterQuery, type FilterValues } from "@/lib/ui/filters";
 import { shortRupees } from "@/lib/ui/money";
 
 type Filters = {
@@ -32,7 +30,6 @@ type Filters = {
 };
 type View = "days" | "types";
 
-const NO_FILTERS: Filters = { from: "", to: "", category: "", workStage: "", sort: "newest" };
 const KIND: Record<EntryType, string> = {
   labour: "work",
   material: "material",
@@ -40,13 +37,22 @@ const KIND: Record<EntryType, string> = {
   expense: "kind",
   incident: "kind",
 };
+const ONE_KIND: Record<EntryType, string> = {
+  labour: "Type of work",
+  material: "Material",
+  machinery: "Machine",
+  expense: "Kind of expense",
+  incident: "Kind of incident",
+};
+// Added up, the costliest come first; day by day, the latest.
+export const startSort = (view: View) => (view === "types" ? "highest_spend" : "newest");
 
 export default function OperationDetailPageClient({
   site,
   siteId,
   type,
   initialEntries: entries,
-  initialFilters,
+  initialFilters: filters,
   categoryOptions,
   workStages,
   highlightId = null,
@@ -65,27 +71,23 @@ export default function OperationDetailPageClient({
 }) {
   const router = useNavRouter();
   const pathname = usePathname();
-  const [filters, setFilters] = useState(initialFilters);
   const [view, setView] = useState<View>(initialView);
   const hasCost = type !== "incident";
 
-  function open(next: Filters, nextView: View) {
-    const params = new URLSearchParams();
-    if (next.from) params.set("from", next.from);
-    if (next.to) params.set("to", next.to);
-    if (next.category) params.set("category", next.category);
-    if (next.workStage) params.set("workStage", next.workStage);
-    if (next.sort !== "newest") params.set("sort", next.sort);
-    if (nextView === "types") params.set("view", "types");
-    const query = params.toString();
-    router.replace(query ? `${pathname}?${query}` : pathname);
+  const inside = [DATES, ...(hasCost ? [stageField(workStages)] : [])]; // What still applies one level down.
+  const fieldsOf = (shown: View) => [...inside, oneOf("category", ONE_KIND[type], categoryOptions, "All"), sortField(startSort(shown), hasCost)];
+  const fields = fieldsOf(view);
+
+  function open(next: FilterValues, nextView: View) {
+    const params = new URLSearchParams(filterQuery(fieldsOf(nextView), next));
+    if (nextView === "days" && hasCost) params.set("view", "days");
+    router.replace(params.size ? `${pathname}?${params}` : pathname);
   }
 
   const { totalSpend } = useMemo(
-    () => buildGroupedRows(entries, type, initialFilters.sort),
-    [entries, type, initialFilters.sort],
+    () => buildGroupedRows(entries, type, filters.sort),
+    [entries, type, filters.sort],
   );
-  const set = (patch: Partial<Filters>) => setFilters((current) => ({ ...current, ...patch }));
 
   const list = (
     <>
@@ -95,51 +97,24 @@ export default function OperationDetailPageClient({
           value={view}
           onChange={(next) => {
             setView(next);
-            open(initialFilters, next);
+            // An order nobody chose follows the view.
+            open(filters.sort === startSort(view) ? { ...filters, sort: startSort(next) } : filters, next);
           }}
           options={[
-            { value: "days", label: "By day" },
             { value: "types", label: `By ${KIND[type]}` },
+            { value: "days", label: "By day" },
           ]}
         />
       )}
-      <FilterBar
-        applied={initialFilters}
-        range={filters}
-        onRange={set}
-        activeCount={countActiveFilters({ ...initialFilters, from: "", to: "" }, initialFilters.category ? 1 : 0)}
-        onApply={() => open(filters, view)}
-        onClear={() => {
-          setFilters(NO_FILTERS);
-          open(NO_FILTERS, view);
-        }}
-        onDismiss={() => setFilters(initialFilters)}
-      >
-        <Field id="filter-category" label={`Only one ${KIND[type]}`}>
-          <Select
-            id="filter-category"
-            value={filters.category}
-            onChange={(category) => set({ category })}
-            options={[
-              { value: "", label: "All" },
-              ...Array.from(new Set(filters.category ? [filters.category, ...categoryOptions] : categoryOptions)).map((option) => ({
-                value: option,
-                label: option,
-              })),
-            ]}
-          />
-        </Field>
-        {hasCost && <StageField value={filters.workStage} onChange={(workStage) => set({ workStage })} stages={workStages} />}
-        <SortField value={filters.sort} onChange={(sort) => set({ sort })} withSpend={hasCost} />
-      </FilterBar>
-      <ListSummary count={entries.length} spend={hasCost ? totalSpend : null} limited />
+      <FilterBar fields={fields} values={filters} onApply={(next) => open(next, view)} />
+      <ListSummary count={entries.length} spend={hasCost ? totalSpend : null} limited filtered={activeFilters(fields.slice(0, -1), filters, null).length > 0} />
       {hasCost && view === "types" ? (
-        <CategoryGrid entries={entries} type={type} siteId={siteId} />
+        <CategoryGrid entries={entries} type={type} siteId={siteId} sort={filters.sort} query={filterQuery(inside, filters)} />
       ) : (
         <EntryLogList
           type={type}
           entries={entries}
-          sort={initialFilters.sort}
+          sort={filters.sort}
           highlightId={highlightId}
           onDeleted={() => router.refresh()}
         />

@@ -11,12 +11,15 @@ const CAP = 4.3; // Percent of the ring that one line width covers.
 export function Dial({
   percent,
   label,
+  title,
   value,
   caption,
   className = "",
 }: {
   percent: number;
   label: string;
+  /** What the figure is, in a word above it. */
+  title?: string;
   value: ReactNode;
   caption?: ReactNode;
   className?: string;
@@ -41,8 +44,9 @@ export function Dial({
         )}
       </svg>
       <div className="dial-hub absolute inset-[14%] grid place-content-center justify-items-center gap-1.5 rounded-full text-center">
+        {title && <span className="text-sm text-ink-muted">{title}</span>}
         <span className="num text-[clamp(1.375rem,23cqi,3.75rem)] font-medium leading-none tracking-tight">{value}</span>
-        {caption && <span className="text-sm text-ink-muted">{caption}</span>}
+        {caption && <span className="line-clamp-2 px-3 text-sm text-ink-muted">{caption}</span>}
       </div>
     </div>
   );

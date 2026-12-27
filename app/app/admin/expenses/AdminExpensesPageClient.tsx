@@ -94,6 +94,7 @@ export function AdminExpensesPageClient({ initialSites }: { initialSites: Site[]
           )}
           {expenses && (
             <Tile>
+              <p className="mb-2 text-sm opacity-85">Total spent</p>
               <p className="num text-[2.75rem] font-medium leading-none tracking-tight">
                 <Amount>{formatRupees(total)}</Amount>
               </p>

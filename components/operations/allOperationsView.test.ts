@@ -2,8 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   boundaryIdsFor,
-  buildApplyFiltersUrl,
-  canApplyFilters,
   canLoadMore,
   mergeLoadedRows,
   deriveOperationsView,
@@ -67,17 +65,6 @@ describe("deriveOperationsView", () => {
   });
 });
 
-describe("canApplyFilters", () => {
-  it("allows applying when at least one type is enabled", () => {
-    expect(canApplyFilters(new Set(["labour"]))).toBe(true);
-    expect(canApplyFilters(new Set(["labour", "material"]))).toBe(true);
-  });
-
-  it("blocks applying when no type is enabled (must select at least one)", () => {
-    expect(canApplyFilters(new Set())).toBe(false);
-  });
-});
-
 describe("parseTypesParam", () => {
   it("returns only valid spend types from a CSV param", () => {
     expect(parseTypesParam("labour,expense")).toEqual(["labour", "expense"]);
@@ -90,35 +77,6 @@ describe("parseTypesParam", () => {
   it("returns an empty array for an empty/absent param", () => {
     expect(parseTypesParam("")).toEqual([]);
     expect(parseTypesParam(undefined)).toEqual([]);
-  });
-});
-
-describe("buildApplyFiltersUrl", () => {
-  const siteId = "site-1";
-
-  it("builds a bare URL with no params when filters are empty and all types enabled", () => {
-    expect(
-      buildApplyFiltersUrl(siteId, { from: "", to: "", sort: "" }, new Set(["labour", "material", "machinery", "expense"])),
-    ).toBe(`/app/sites/${siteId}/operations/all`);
-  });
-
-  it("includes from/to/sort when set", () => {
-    const url = buildApplyFiltersUrl(
-      siteId,
-      { from: "2026-07-01", to: "2026-07-10", sort: "oldest" },
-      new Set(["labour", "material", "machinery", "expense"]),
-    );
-    expect(url).toBe(`/app/sites/${siteId}/operations/all?from=2026-07-01&to=2026-07-10&sort=oldest`);
-  });
-
-  it("omits the types param when all 4 spend types are enabled", () => {
-    const url = buildApplyFiltersUrl(siteId, { from: "", to: "", sort: "" }, new Set(["labour", "material", "machinery", "expense"]));
-    expect(url).not.toContain("types=");
-  });
-
-  it("includes the types param only for a strict subset", () => {
-    const url = buildApplyFiltersUrl(siteId, { from: "", to: "", sort: "" }, new Set(["labour", "expense"]));
-    expect(url).toBe(`/app/sites/${siteId}/operations/all?types=labour%2Cexpense`);
   });
 });
 

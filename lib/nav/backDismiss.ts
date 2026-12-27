@@ -45,3 +45,21 @@ export function attachBackDismiss(
     }, 0);
   };
 }
+
+const GIVE_UP_MS = 400;
+
+/**
+ * Runs `then` once an overlay that is closing now has left the history. A
+ * router.replace() before that is undone: the overlay's own history.back()
+ * returns to the address from before it opened.
+ */
+export function afterDismiss(win: Pick<WindowLike, "addEventListener" | "removeEventListener">, then: () => void): void {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const run = () => {
+    if (timer) clearTimeout(timer);
+    win.removeEventListener("popstate", run);
+    setTimeout(then, 0); // After the router's own popstate handler.
+  };
+  win.addEventListener("popstate", run);
+  timer = setTimeout(run, GIVE_UP_MS); // Its entry was gone already.
+}

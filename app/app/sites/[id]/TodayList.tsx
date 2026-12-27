@@ -8,7 +8,7 @@ import { SectionHeading } from '@/components/ui/page-primitives';
 import type { SiteOperationSummary } from '@/lib/db/queries/entries';
 import { useApiQuery } from '@/lib/http/useApiQuery';
 import { useLocalToday } from '@/lib/ui/useLocalToday';
-import { formatRupees } from '@/lib/ui/money';
+import { formatRupees, shortRupees } from '@/lib/ui/money';
 
 const OPERATIONS = [
   { type: 'labour', label: 'Labour' },
@@ -18,7 +18,7 @@ const OPERATIONS = [
   { type: 'incident', label: 'Incident' },
 ] as const;
 
-/** Every kind of entry: how many today and in all, and what was spent on it today. */
+/** Every kind of entry: how many today and in all, and what was spent on it. */
 export function TodayList({
   siteId,
   initialSummary,
@@ -39,7 +39,7 @@ export function TodayList({
       <SectionHeading>Today</SectionHeading>
       <ul className="grid gap-row">
         {OPERATIONS.map(({ type, label }) => {
-          const { totalCount, todayCount, todaySpend } = summary[type];
+          const { totalCount, todayCount, todaySpend, totalSpend } = summary[type];
           return (
             <li key={type}>
               <ListRow
@@ -49,6 +49,13 @@ export function TodayList({
                 subtitle={`${todayCount.toLocaleString('en-IN')} today, ${totalCount.toLocaleString('en-IN')} in all`}
                 // Incidents have no cost, so they show how many.
                 value={todaySpend === null ? todayCount || 'None' : <Amount>{formatRupees(todaySpend)}</Amount>}
+                status={
+                  totalSpend !== null && (
+                    <span className="num text-sm text-ink-muted">
+                      <Amount mask="₹ **">{shortRupees(totalSpend)}</Amount> in all
+                    </span>
+                  )
+                }
               />
             </li>
           );

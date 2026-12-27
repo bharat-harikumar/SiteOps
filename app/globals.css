@@ -5,6 +5,7 @@
 @source "../components";
 @source "../lib";
 @import "./styles/tokens.css";
+@import "./styles/accents.css";
 @import "./styles/theme.css";
 @import "./styles/surfaces.css";
 @import "./styles/motion.css";

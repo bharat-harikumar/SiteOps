@@ -6,6 +6,7 @@ import { startTransition, useState, type CSSProperties } from "react";
 import { clampPercent, countScale } from "@/lib/ui/scale";
 
 import { IconButton } from "./Button";
+import { RequiredMark } from "./Field";
 
 const SLIDER_LIMIT = 1000; // Past this a finger cannot pick a number.
 
@@ -61,6 +62,7 @@ export function CountInput({
       <div className="flex flex-wrap items-center gap-3">
         <label htmlFor={id} className="min-w-0 flex-1 basis-20 text-lg font-medium leading-tight tracking-tight">
           {label}
+          {rules.required && <RequiredMark />}
         </label>
         <div className="flex max-w-full items-center gap-3">
           <IconButton

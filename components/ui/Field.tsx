@@ -8,6 +8,13 @@ type FieldState = { "aria-describedby"?: string; "aria-invalid"?: true };
 const FieldContext = createContext<FieldState>({});
 export const useFieldState = () => useContext(FieldContext);
 
+/** Shown, not read out: the control itself says it is required. */
+export const RequiredMark = () => (
+  <span className="text-danger" aria-hidden="true">
+    {" *"}
+  </span>
+);
+
 export function Field({
   id,
   label,
@@ -32,11 +39,7 @@ export function Field({
     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-1.75">
       <label htmlFor={id} className="text-sm text-ink-muted">
         {label}
-        {required && (
-          <span className="text-danger" aria-hidden="true">
-            {" *"}
-          </span>
-        )}
+        {required && <RequiredMark />}
       </label>
       <FieldContext value={state}>{children}</FieldContext>
       {hint && (

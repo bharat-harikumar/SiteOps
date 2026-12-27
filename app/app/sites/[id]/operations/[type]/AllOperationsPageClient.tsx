@@ -4,13 +4,9 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { EntryDays, type Day } from "@/components/operations/EntryDays";
-import { FilterBar } from "@/components/operations/FilterBar";
-import { SortField } from "@/components/operations/FilterFields";
 import { ListSummary } from "@/components/operations/ListSummary";
 import {
   boundaryIdsFor,
-  buildApplyFiltersUrl,
-  canApplyFilters,
   canLoadMore,
   deriveOperationsView,
   mergeLoadedRows,
@@ -25,12 +21,14 @@ import {
   type EntryType,
   type SpendType,
 } from "@/components/operations/entryFormat";
-import { countActiveFilters } from "@/components/operations/filterCount";
+import { DATES, KINDS, sortField, stageField } from "@/components/operations/entryFilters";
 import { WhereItWent } from "@/components/operations/WhereItWent";
 import { Button } from "@/components/ui/Button";
+import { FilterBar } from "@/components/ui/FilterBar";
 import { EmptyState, PageHeading } from "@/components/ui/page-primitives";
 import { requestJson } from "@/lib/http/client";
 import { useNavRouter } from "@/lib/nav/useNavRouter";
+import { activeFilters, filterQuery } from "@/lib/ui/filters";
 import { notifyError } from "@/lib/ui/toast";
 
 // Matches the per-type limit the server page requests; a short page therefore
@@ -43,8 +41,9 @@ type Filters = {
   from: string;
   to: string;
   sort: AllOperationsSort;
+  workStage: string;
+  /** Empty means all. */
   types: SpendType[];
-  adjustedRange: boolean;
 };
 
 type Props = {
@@ -54,24 +53,23 @@ type Props = {
   initialFilters: Filters;
   capped: SpendType[];
   highlightId?: string | null;
+  // Active admin-managed "Work Stage" names, in catalog order.
+  workStages: string[];
 };
 
 export default function AllOperationsPageClient({
   site,
   siteId,
   initialRows,
-  initialFilters,
+  initialFilters: filters,
   capped,
   highlightId = null,
+  workStages,
 }: Props) {
   const router = useNavRouter();
-  const [filters, setFilters] = useState({
-    from: initialFilters.from,
-    to: initialFilters.to,
-    sort: initialFilters.sort,
-  });
-  const startTypes = () => new Set<SpendType>(initialFilters.types.length > 0 ? initialFilters.types : SPEND_TYPES);
-  const [enabledTypes, setEnabledTypes] = useState(startTypes);
+  const enabledTypes = useMemo(() => new Set<SpendType>(filters.types.length > 0 ? filters.types : SPEND_TYPES), [filters.types]);
+  const fields = [DATES, KINDS, stageField(workStages), sortField("newest")];
+  const values = { ...filters, types: filters.types.join(",") };
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
   // Local working copy of the SSR rows so delete can remove a row instantly
@@ -95,24 +93,6 @@ export default function AllOperationsPageClient({
     () => deriveOperationsView(rows, enabledTypes, filters.sort),
     [rows, enabledTypes, filters.sort],
   );
-
-  function toggleType(type: SpendType) {
-    setEnabledTypes((current) => {
-      const next = new Set(current);
-      if (next.has(type)) {
-        next.delete(type);
-      } else {
-        next.add(type);
-      }
-      return next;
-    });
-  }
-
-  function clearFilters() {
-    setFilters({ from: "", to: "", sort: "newest" });
-    setEnabledTypes(new Set(SPEND_TYPES));
-    router.replace(`/app/sites/${siteId}/operations/all`);
-  }
 
   async function handleDelete(row: { id: string; type: EntryType }) {
     if (!(await confirmEntryDelete())) return;
@@ -151,6 +131,7 @@ export default function AllOperationsPageClient({
       qs.set("after", String(boundaries[type]));
       if (filters.from) qs.set("from", filters.from);
       if (filters.to) qs.set("to", filters.to);
+      if (filters.workStage) qs.set("workStage", filters.workStage);
       return qs.toString();
     };
 
@@ -189,12 +170,11 @@ export default function AllOperationsPageClient({
     label: typeLabel[type],
     value: rows.filter((row) => row.type === type && enabledTypes.has(type)).reduce((sum, row) => sum + row.spend, 0),
   }));
-  const appliedTypes = initialFilters.types.length > 0 && initialFilters.types.length < SPEND_TYPES.length ? 1 : 0;
   const capNames = cappedTypes.map((type) => typeLabel[type].toLowerCase()).join(", ");
 
   return (
     <>
-      <PageHeading title="All entries" subtitle={site.name} />
+      <PageHeading title="All operations" subtitle={site.name} />
       <div className="cols cols-aside">
         <div>
           {grandTotal > 0 && (
@@ -204,48 +184,15 @@ export default function AllOperationsPageClient({
 
         <div>
           <FilterBar
-            applied={initialFilters}
-            range={filters}
-            onRange={(range) => setFilters((state) => ({ ...state, ...range }))}
-            activeCount={countActiveFilters({ from: "", to: "", sort: initialFilters.sort }, appliedTypes)}
-            canApply={canApplyFilters(enabledTypes)}
-            onApply={() => router.replace(buildApplyFiltersUrl(siteId, filters, enabledTypes))}
-            onClear={clearFilters}
-            onDismiss={() => {
-              setFilters({ from: initialFilters.from, to: initialFilters.to, sort: initialFilters.sort });
-              setEnabledTypes(startTypes());
+            fields={fields}
+            values={values}
+            onApply={(next) => {
+              const params = filterQuery(fields, next);
+              router.replace(`/app/sites/${siteId}/operations/all${params && `?${params}`}`);
             }}
-          >
-            <div className="grid gap-1.75" role="group" aria-label="Kinds of entry">
-              <p className="text-sm text-ink-muted" aria-hidden="true">
-                Kinds of entry
-              </p>
-              <div className="flex flex-wrap gap-2.25">
-                {SPEND_TYPES.map((type) => {
-                  const on = enabledTypes.has(type);
-                  return (
-                    <Button key={type} size="sm" variant={on ? "solid" : "raised"} aria-pressed={on} onClick={() => toggleType(type)}>
-                      {typeLabel[type]}
-                    </Button>
-                  );
-                })}
-              </div>
-              {!canApplyFilters(enabledTypes) && (
-                <p role="alert" className="text-sm font-medium text-danger">
-                  Choose at least one kind
-                </p>
-              )}
-            </div>
-            <SortField value={filters.sort} onChange={(sort) => setFilters((state) => ({ ...state, sort: sort as AllOperationsSort }))} withSpend />
-          </FilterBar>
+          />
 
-          {initialFilters.adjustedRange && (
-            <p role="status" className="rounded-card bg-warning-soft px-4 py-3 text-sm font-medium text-warning">
-              The first date was after the last, so they were swapped.
-            </p>
-          )}
-
-          <ListSummary count={visibleLogCount} spend={grandTotal} />
+          <ListSummary count={visibleLogCount} spend={grandTotal} partial={cappedTypes.length > 0} filtered={activeFilters(fields.slice(0, -1), values, null).length > 0} />
 
           {days.length === 0 ? (
             <EmptyState title="Nothing here" hint="No entries match. Try other dates, or clear the filters" />

@@ -1,4 +1,4 @@
-import { ArrowRightLeft, ListTree } from 'lucide-react';
+import { ArrowRightLeft, ListTree, Plus } from 'lucide-react';
 
 import { Amount } from '@/components/ui/Amount';
 import { Button } from '@/components/ui/Button';
@@ -7,6 +7,7 @@ import { SiteStatus } from '@/components/ui/SiteStatus';
 import { Card } from '@/components/ui/Surface';
 import { Dial } from '@/components/ui/marks/Dial';
 import { ProgressBar } from '@/components/ui/marks/ProgressBar';
+import { newLogHref } from '@/lib/nav/siteFromPath';
 import { formatRupees } from '@/lib/ui/money';
 
 import type { Site } from './SiteDetailPageClient';
@@ -41,17 +42,21 @@ export function SiteProgressCard({
       <div className="mx-auto -mt-1.5 w-full max-w-65.5">
         <Dial
           percent={progress}
+          title="Progress"
           value={`${progress}%`}
-          caption={site.currentPhase ?? 'Built'}
+          caption={site.currentPhase && `Phase: ${site.currentPhase}`}
           label={`${progress}% built${site.currentPhase ? `, now at ${site.currentPhase}` : ''}`}
         />
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
-        <ButtonLink href={`/app/sites/${id}/operations/all`} variant="raised" icon={ListTree}>
-          Entries
+      <ButtonLink href={newLogHref(`/app/sites/${id}`)} icon={Plus}>
+        New log entry
+      </ButtonLink>
+      <div className="flex flex-wrap gap-3 [&>*]:flex-auto">
+        <ButtonLink href={`/app/sites/${id}/operations/all`} variant="raised" icon={ListTree} className="px-3!">
+          All operations
         </ButtonLink>
-        <ButtonLink href={`/app/transfers/new?fromSite=${id}`} variant="raised" icon={ArrowRightLeft}>
+        <ButtonLink href={`/app/transfers/new?fromSite=${id}`} variant="raised" icon={ArrowRightLeft} className="px-3!">
           Transfer
         </ButtonLink>
       </div>
@@ -59,7 +64,7 @@ export function SiteProgressCard({
       <div className="grid gap-2.25">
         <p className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm text-ink-muted">
           <span>
-            <b className="num text-lg font-medium leading-none tracking-tight text-ink">
+            <b className="num text-2xl font-medium leading-none tracking-tight text-ink">
               <Amount>{formatRupees(spent)}</Amount>
             </b>{' '}
             spent

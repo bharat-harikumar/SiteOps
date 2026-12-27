@@ -31,7 +31,7 @@ const SCREENS: Screen[] = [
   })),
   { name: "edit entry", role: "Admin", path: ({ entryId }) => `/app/logs/${entryId}?type=labour` },
   { name: "labour entries", role: "Supervisor", path: ({ source }) => `/app/sites/${source}/operations/labour` },
-  { name: "labour by work", role: "Supervisor", path: ({ source }) => `/app/sites/${source}/operations/labour?view=types` },
+  { name: "labour by day", role: "Supervisor", path: ({ source }) => `/app/sites/${source}/operations/labour?view=days` },
   { name: "one work type", role: "Supervisor", path: ({ source }) => `/app/sites/${source}/operations/labour/Brickwork` },
   { name: "all entries", role: "Supervisor", path: ({ source }) => `/app/sites/${source}/operations/all` },
   { name: "site tools", role: "Supervisor", path: ({ source }) => `/app/sites/${source}/tools` },

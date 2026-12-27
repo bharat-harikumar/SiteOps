@@ -3,25 +3,26 @@ import path from "node:path";
 import { describe, expect, test } from "vitest";
 
 // Users got confused about which site they were logging for once they left the
-// category picker. Both steps of the log flow must show the same card.
+// category picker. Both steps of the log flow must show the same bar, and keep it in sight.
 const repoRoot = path.resolve(__dirname, "..", "..");
 const read = (rel: string) => readFileSync(path.join(repoRoot, rel), "utf8");
-const CARD = "components/logs/ReportingFromCard.tsx";
+const CARD = "components/logs/SiteBar.tsx";
 const FORM_PAGE = "app/app/logs/new/[categoryId]/page.tsx";
 
-describe("Reporting from card", () => {
+describe("Site bar", () => {
   test("is one shared component", () => {
     expect(existsSync(path.join(repoRoot, CARD))).toBe(true);
     const card = read(CARD);
     expect(card).toContain("Reporting from");
     expect(card).toContain("No site selected");
+    expect(card).toContain("sticky");
     // Site names stay visible: the client only hides amounts.
     expect(card).not.toContain("data-private");
   });
 
   test("the category picker and the entry form both render it", () => {
-    expect(read("app/app/logs/new/LogsNewPageClient.tsx")).toContain("<ReportingFromCard");
-    expect(read(FORM_PAGE)).toContain("<ReportingFromCard");
+    expect(read("app/app/logs/new/LogsNewPageClient.tsx")).toContain("<SiteBar");
+    expect(read(FORM_PAGE)).toContain("<SiteBar");
   });
 
   test("the entry form resolves the site with the ownership check and links back to the picker", () => {

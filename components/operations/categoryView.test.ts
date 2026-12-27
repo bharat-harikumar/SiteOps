@@ -180,3 +180,20 @@ describe("formatDeployed", () => {
     expect(formatDeployed(0, 0)).toBe("0 / 0");
   });
 });
+
+describe("buildCategorySummaries order", () => {
+  const entries = [
+    { materialType: "Steel", cost: "900", date: "2026-12-01" },
+    { materialType: "Cement", cost: "100", date: "2026-12-20" },
+    { materialType: "Sand", cost: "500", date: "2026-12-10" },
+  ];
+  it.each([
+    [undefined, "Steel,Sand,Cement"],
+    ["highest_spend", "Steel,Sand,Cement"],
+    ["lowest_spend", "Cement,Sand,Steel"],
+    ["newest", "Cement,Sand,Steel"],
+    ["oldest", "Steel,Sand,Cement"],
+  ])("%s", (sort, names) => {
+    expect(buildCategorySummaries(entries as any, "material", sort).map((item) => item.key).join()).toBe(names);
+  });
+});

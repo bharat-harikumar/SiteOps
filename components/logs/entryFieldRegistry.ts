@@ -45,11 +45,13 @@ export function numericInputModeFor(field: EntryField): "numeric" | "decimal" | 
   return field.step === 1 ? "numeric" : "decimal";
 }
 
+const REMARKS: EntryField = { name: "remarks", label: "Remarks", kind: "textarea", placeholder: "Optional. Anything else to note" };
+
 export const fallbackFields: EntryField[] = [
   { name: "date", label: "Date", kind: "date", required: true },
   { name: "name", label: "Name", kind: "text", required: true },
   { name: "quantity", label: "Quantity", kind: "number", required: true, ...ENTRY_FIELD_CONSTRAINTS.quantity },
-  { name: "remarks", label: "Remarks", kind: "textarea" },
+  REMARKS,
 ];
 
 // Exported, type-safe per-type map. The client entry-type descriptor
@@ -69,7 +71,7 @@ export const REGISTRY_BY_TYPE = {
       catalogCategoryName: "Work Stage",
       noun: "Work stage",
     },
-    { name: "remarks", label: "Remarks", kind: "textarea" },
+    REMARKS,
   ],
   material: [
     { name: "date", label: "Date", kind: "date", required: true },
@@ -85,7 +87,7 @@ export const REGISTRY_BY_TYPE = {
       noun: "Work stage",
     },
     { name: "cost", label: "Total cost", kind: "number", required: false, ...ENTRY_FIELD_CONSTRAINTS.cost },
-    { name: "remarks", label: "Remarks", kind: "textarea" },
+    REMARKS,
   ],
   machinery: [
     { name: "date", label: "Date", kind: "date", required: true },
@@ -101,7 +103,7 @@ export const REGISTRY_BY_TYPE = {
       catalogCategoryName: "Work Stage",
       noun: "Work stage",
     },
-    { name: "remarks", label: "Remarks", kind: "textarea" },
+    REMARKS,
   ],
   expense: [
     { name: "date", label: "Date", kind: "date", required: true },
@@ -113,7 +115,7 @@ export const REGISTRY_BY_TYPE = {
       catalogCategoryName: "Expense Category",
       noun: "Expense category",
     },
-    { name: "description", label: "Description", kind: "textarea", required: true },
+    { name: "description", label: "Description", kind: "textarea", required: true, placeholder: "For example: lunch for the crew" },
     {
       name: "workStage",
       label: "Work stage",
@@ -140,7 +142,7 @@ export const REGISTRY_BY_TYPE = {
       catalogCategoryName: "Incident Severity",
       noun: "Severity",
     },
-    { name: "description", label: "Description", kind: "textarea", required: true },
+    { name: "description", label: "Description", kind: "textarea", required: true, placeholder: "For example: rain stopped the work" },
     { name: "durationEstimate", label: "Duration (minutes)", kind: "number", ...ENTRY_FIELD_CONSTRAINTS.durationEstimate },
   ],
 } satisfies Record<EntryType, EntryField[]>;

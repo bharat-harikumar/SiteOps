@@ -125,7 +125,7 @@ export function SubcategoryCombobox({ id, label, parentCategoryId, value, onChan
   }
 
   return (
-    <Field id={id} label={label} error={error}>
+    <Field id={id} label={label} required={required} error={error}>
       <Select
         id={id}
         value={selected?.subcategoryId ?? ""}

@@ -67,11 +67,14 @@ export default async function OperationDetailPage({
       .map((t) => t.trim())
       .filter((t): t is SpendType => (SPEND_TYPES as readonly string[]).includes(t));
 
-    const { from, to, swapped } = swapDateRangeIfInverted(rawFrom, rawTo);
+    const workStage = getValue("workStage") ?? "";
+    const { from, to } = swapDateRangeIfInverted(rawFrom, rawTo);
 
+    const stages = loadActiveCatalogNames("Work Stage");
     const result = (await getEntriesBySite(siteId, "all", {
       from: from || undefined,
       to: to || undefined,
+      workStage: (workStage || undefined) as MaterialWorkStage | undefined,
       sort,
       fullAll: true,
       limit: 200,
@@ -98,25 +101,26 @@ export default async function OperationDetailPage({
         site={{ name: site.name }}
         siteId={siteId}
         initialRows={combinedRows}
-        initialFilters={{ from, to, sort, types: rawTypes, adjustedRange: swapped }}
+        initialFilters={{ from, to, sort, workStage, types: rawTypes.length < SPEND_TYPES.length ? rawTypes : [] }}
+        workStages={await stages}
         capped={capped}
         highlightId={highlight}
       />
     );
   }
 
+  const rawView = getValue("view");
+  // Added up per work or material by default; the days on request. A link from
+  // search always opens the days, where the entry can be shown.
+  const initialView = rawView === "days" || highlight || type === "incident" ? "days" : "types";
+  const { from, to } = swapDateRangeIfInverted(getValue("from") ?? "", getValue("to") ?? "");
   const initialFilters = {
-    from: getValue("from") ?? "",
-    to: getValue("to") ?? "",
+    from,
+    to,
     category: getValue("category") ?? "",
     workStage: getValue("workStage") ?? "",
-    sort: getValue("sort") ?? "newest",
+    sort: getValue("sort") ?? (initialView === "types" ? "highest_spend" : "newest"),
   };
-
-  const rawView = getValue("view");
-  // Days by default; the added-up view on request. A link from search always
-  // opens the days, where the entry can be shown.
-  const initialView = rawView === "types" && !highlight && type !== "incident" ? "types" : "days";
 
   const entries = await getEntriesBySite(siteId, type as EntryType, {
     from: initialFilters.from || undefined,

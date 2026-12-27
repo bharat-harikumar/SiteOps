@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { attachBackDismiss } from "./backDismiss";
+import { afterDismiss, attachBackDismiss } from "./backDismiss";
 
 // Behaves like the browser: back() moves to the previous entry, then fires popstate.
 function fakeWindow() {
@@ -130,5 +130,33 @@ describe("attachBackDismiss", () => {
       expect(closeSheet).not.toHaveBeenCalled();
       expect(win.history.state).toEqual({ searchOverlay: 1 });
     });
+  });
+});
+
+describe("afterDismiss", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it("waits for the overlay's own step back, then runs once", () => {
+    // Regression: filters were applied first, and closing the sheet undid them.
+    const { win, back, listenerCount } = fakeWindow();
+    const detach = attachBackDismiss(win, () => vi.fn(), () => false);
+    const apply = vi.fn(() => expect(win.history.state).toBeNull());
+    detach();
+    afterDismiss(win, apply);
+    expect(apply).not.toHaveBeenCalled();
+    vi.runAllTimers();
+    expect(back).toHaveBeenCalledTimes(1);
+    expect(apply).toHaveBeenCalledTimes(1);
+    expect(listenerCount()).toBe(0);
+  });
+
+  it("still runs when there is nothing to step back from", () => {
+    const { win, listenerCount } = fakeWindow();
+    const apply = vi.fn();
+    afterDismiss(win, apply);
+    vi.runAllTimers();
+    expect(apply).toHaveBeenCalledTimes(1);
+    expect(listenerCount()).toBe(0);
   });
 });
