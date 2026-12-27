@@ -38,7 +38,9 @@ function insertChunk(tableName: string, cols: ColMeta[], rows: BackupRow[]) {
       sql`(${sql.join(
         cols.map((c) => {
           const v = row[c.js];
-          if (v === null || v === undefined) return sql`NULL`;
+          // A column newer than the backup takes its default; NULL may be refused.
+          if (v === undefined) return sql`DEFAULT`;
+          if (v === null) return sql`NULL`;
           // jsonb must be cast; everything else binds as a param and Postgres
           // coerces (ISO string -> timestamp, decimal string -> numeric, etc.)
           return c.isJson ? sql`${JSON.stringify(v)}::jsonb` : sql`${v}`;

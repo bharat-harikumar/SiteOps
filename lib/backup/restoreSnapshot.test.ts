@@ -1,7 +1,8 @@
 // lib/backup/restoreSnapshot.test.ts
+import { eq } from "drizzle-orm";
 import { expect, it } from "vitest";
 
-import { labourEntries } from "@/lib/db/schema";
+import { labourEntries, sites } from "@/lib/db/schema";
 import { describeDb, seedSite, withRollback } from "@/lib/db/testing";
 import { toBackupJson } from "@/lib/export/serialize";
 import { readFullSnapshot } from "@/lib/export/snapshot";
@@ -68,6 +69,20 @@ describeDb("restoreSnapshot round-trip (DB)", () => {
           createdBy: userId,
         }),
       ).resolves.toBeDefined();
+    });
+  }, 30_000);
+
+  it("restores a backup from before a column and a table existed", async () => {
+    await withRollback(async (tx) => {
+      const { siteId } = await seedSite(tx);
+      const old = JSON.parse(toBackupJson(await readFullSnapshot(tx), TABLE_KEYS).toString());
+      delete old.tables.site_stages;
+      for (const site of old.tables.sites) delete site.noStages;
+
+      await restoreSnapshot(parseBackup(Buffer.from(JSON.stringify(old))), tx);
+
+      const [site] = await tx.select().from(sites).where(eq(sites.siteId, siteId));
+      expect(site.noStages).toBe(false);
     });
   }, 30_000);
 });

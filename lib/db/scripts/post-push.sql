@@ -751,6 +751,20 @@ CREATE POLICY "lt:write"
   USING ((auth.jwt() ->> 'user_role') = 'Admin')
   WITH CHECK ((auth.jwt() ->> 'user_role') = 'Admin');
 
+-- ── site_stages ───────────────────────────────────────────────────────────────
+ALTER TABLE public.site_stages ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "ss:select" ON public.site_stages;
+CREATE POLICY "ss:select"
+  ON public.site_stages FOR SELECT
+  USING (auth.role() = 'authenticated');
+
+DROP POLICY IF EXISTS "ss:write" ON public.site_stages;
+CREATE POLICY "ss:write"
+  ON public.site_stages FOR ALL
+  USING ((auth.jwt() ->> 'user_role') = 'Admin')
+  WITH CHECK ((auth.jwt() ->> 'user_role') = 'Admin');
+
 -- ── material_type_units ───────────────────────────────────────────────────────
 ALTER TABLE public.material_type_units ENABLE ROW LEVEL SECURITY;
 
