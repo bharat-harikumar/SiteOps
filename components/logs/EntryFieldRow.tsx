@@ -4,7 +4,8 @@ import { Field, TextArea, TextInput } from "@/components/ui/Field";
 import { Select } from "@/components/ui/Select";
 
 import { numericInputModeFor, type EntryField } from "./entryFieldRegistry";
-import { SubcategoryCombobox, type SubcategoryOption } from "./SubcategoryCombobox";
+import type { SubcategoryOption } from "@/components/catalog/useCatalogCreate";
+import { SubcategoryCombobox } from "./SubcategoryCombobox";
 import { UnitSelect, type UnitOption } from "./UnitSelect";
 
 export type FieldValue = string | number | SubcategoryOption | UnitOption | null;
@@ -19,6 +20,7 @@ export function EntryFieldRow({
   categoryId = "",
   siteId,
   allowedUnitNames,
+  first,
   hint,
   error,
 }: {
@@ -28,6 +30,8 @@ export function EntryFieldRow({
   categoryId?: string;
   siteId?: string;
   allowedUnitNames?: string[];
+  /** Choices of a catalog list to show before the others. */
+  first?: string[];
   hint?: string;
   error: string | null;
 }) {
@@ -58,6 +62,7 @@ export function EntryFieldRow({
         onChange={onChange}
         required={field.required}
         siteId={siteId}
+        first={first}
         error={error}
       />
     );

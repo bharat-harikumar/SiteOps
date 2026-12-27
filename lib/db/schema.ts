@@ -117,6 +117,8 @@ export const sites = pgTable("sites", {
   budget: decimal("budget", { precision: 15, scale: 2 }),
   currentProgress: integer("current_progress"),
   currentPhase: varchar("current_phase", { length: 100 }),
+  // Settled as a job without work stages, so nobody is asked to choose them.
+  noStages: boolean("no_stages").notNull().default(false),
   supervisorId: uuid("supervisor_id").notNull().references(() => userProfiles.userId),
   createdByUserId: uuid("created_by_user_id").notNull().references(() => userProfiles.userId),
   updatedByUserId: uuid("updated_by_user_id").notNull().references(() => userProfiles.userId),
@@ -249,6 +251,18 @@ export const labourTargets = pgTable("labour_targets", {
   uniqueIndex("labour_targets_site_work_type_uq").on(t.siteId, t.workType),
   check("labour_targets_worker_target_range", sql`${t.workerTarget} IS NULL OR ${t.workerTarget} BETWEEN 0 AND 100000`),
   check("labour_targets_helper_target_range", sql`${t.helperTarget} IS NULL OR ${t.helperTarget} BETWEEN 0 AND 100000`),
+]);
+
+// The work stages a site has to go through. `stage` is the catalog name, as on entries.
+export const siteStages = pgTable("site_stages", {
+  id: identityId(),
+  siteId: uuid("site_id").notNull().references(() => sites.siteId, { onDelete: "cascade" }),
+  stage: varchar("stage", { length: 100 }).notNull(),
+  finishedOn: date("finished_on"),
+  updatedBy: uuid("updated_by").references(() => userProfiles.userId, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("site_stages_site_stage_uq").on(t.siteId, t.stage),
 ]);
 
 export const materialEntries = pgTable("material_entries", {

@@ -1,13 +1,15 @@
-import { ArrowRightLeft, ListTree, Plus } from 'lucide-react';
+import { ArrowRightLeft, ChevronRight, ListTree, Plus } from 'lucide-react';
+import Link from 'next/link';
 
 import { Amount } from '@/components/ui/Amount';
 import { Button } from '@/components/ui/Button';
 import { ButtonLink } from '@/components/ui/ButtonLink';
-import { SiteStatus } from '@/components/ui/SiteStatus';
+import { SiteStatus, siteStatusLabel } from '@/components/ui/SiteStatus';
 import { Card } from '@/components/ui/Surface';
 import { Dial } from '@/components/ui/marks/Dial';
 import { ProgressBar } from '@/components/ui/marks/ProgressBar';
 import { newLogHref } from '@/lib/nav/siteFromPath';
+import { countStages, currentStage, progressOf, type SiteStages } from '@/lib/stages/progress';
 import { formatRupees } from '@/lib/ui/money';
 
 import type { Site } from './SiteDetailPageClient';
@@ -15,14 +17,21 @@ import type { Site } from './SiteDetailPageClient';
 export function SiteProgressCard({
   site,
   trackedSpend,
+  stages,
+  onChooseStages,
   onEdit,
 }: {
   site: Site;
   trackedSpend: string;
+  stages: SiteStages;
+  /** Given while nobody has settled which stages the job has. */
+  onChooseStages?: () => void;
   /** Left out when the person may not do it. */
   onEdit?: () => void;
 }) {
-  const progress = Math.round(site.currentProgress ?? 0);
+  const count = countStages(stages.listed);
+  const progress = progressOf(site.status, count);
+  const now = site.status === 'Completed' ? null : currentStage(stages.listed);
   const spent = Number(trackedSpend) || 0;
   const budget = Number(site.budget) || 0;
   const used = budget > 0 ? Math.round((spent / budget) * 100) : null;
@@ -39,15 +48,35 @@ export function SiteProgressCard({
         )}
       </div>
 
-      <div className="mx-auto -mt-1.5 w-full max-w-65.5">
-        <Dial
-          percent={progress}
-          title="Progress"
-          value={`${progress}%`}
-          caption={site.currentPhase && `Phase: ${site.currentPhase}`}
-          label={`${progress}% built${site.currentPhase ? `, now at ${site.currentPhase}` : ''}`}
-        />
-      </div>
+      {progress === null ? (
+        <div className="mx-auto -mt-1.5 grid w-full max-w-65.5 gap-3">
+          <Dial
+            percent={0}
+            title="Progress"
+            value={<span className="text-2xl">{siteStatusLabel(site.status)}</span>}
+            label={`Progress: ${siteStatusLabel(site.status)}`}
+          />
+          {onChooseStages && (
+            <Button variant="raised" onClick={onChooseStages}>
+              Choose the stages
+            </Button>
+          )}
+        </div>
+      ) : (
+        <Link href={`/app/sites/${id}/stages`} className="pressable mx-auto -mt-1.5 grid w-full max-w-65.5 gap-1 rounded-card">
+          <Dial
+            percent={progress}
+            title="Progress"
+            value={`${progress}%`}
+            caption={now && `Now: ${now}`}
+            label={`${progress}% finished${now ? `, now at ${now}` : ''}`}
+          />
+          <span className="flex min-h-11 items-center justify-center gap-1 text-sm text-ink-muted">
+            {count.total > 0 ? `${count.finished} of ${count.total} stages finished` : 'Work stages'}
+            <ChevronRight className="size-4 shrink-0" strokeWidth={1.7} aria-hidden />
+          </span>
+        </Link>
+      )}
 
       <ButtonLink href={newLogHref(`/app/sites/${id}`)} icon={Plus}>
         New log entry

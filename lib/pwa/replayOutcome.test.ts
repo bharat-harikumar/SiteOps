@@ -68,4 +68,14 @@ describe("describeRejectedWrite", () => {
       describeRejectedWrite({ pathname, body: { date: "2026-12-01" }, serverMessage: "nope" }),
     ).toBe(`Offline ${label} for 2026-12-01 was not saved: nope. Please enter it again.`);
   });
+
+  it.each([
+    [{ stage: "Plastering", finishedOn: "2026-12-03" }, '"Plastering is finished"'],
+    [{ stage: "Plastering", finishedOn: null }, '"Plastering is open again"'],
+    [null, "Stage change"],
+  ])("names a stage change %o", (body, what) => {
+    expect(describeRejectedWrite({ pathname: "/api/sites/s1/stage-finished", body, serverMessage: "not on this list" })).toBe(
+      `Offline ${what} was not saved: not on this list. Please check it on the Work stages page.`,
+    );
+  });
 });

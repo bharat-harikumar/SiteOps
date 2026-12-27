@@ -65,8 +65,6 @@ function EditSiteForm({
   const [name, setName] = useState(site.name);
   const [status, setStatus] = useState<Site["status"]>(site.status);
   const [budget, setBudget] = useState(site.budget ?? "");
-  const [phase, setPhase] = useState(site.currentPhase ?? "");
-  const [progress, setProgress] = useState(String(site.currentProgress ?? 0));
   const [supervisorId, setSupervisorId] = useState(site.supervisorId);
 
   async function save(event: FormEvent) {
@@ -75,18 +73,11 @@ function EditSiteForm({
       toast.error("Name is required");
       return;
     }
-    const progressNum = Number(progress);
-    if (!progress.trim() || !Number.isInteger(progressNum) || progressNum < 0 || progressNum > 100) {
-      toast.error("Progress must be a whole number from 0 to 100");
-      return;
-    }
     const payload: Record<string, unknown> = {
       name: name.trim(),
       status,
       supervisorId,
-      currentProgress: progressNum,
     };
-    if (phase.trim()) payload.currentPhase = phase.trim();
     const budgetNum = Number(budget);
     if (budget && Number.isFinite(budgetNum) && budgetNum > 0) payload.budget = budgetNum;
 
@@ -110,21 +101,6 @@ function EditSiteForm({
     <form id={id} onSubmit={save} noValidate className="grid gap-4">
       <Field id="edit-site-name" label="Name" required>
         <TextInput id="edit-site-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={255} />
-      </Field>
-      <Field id="edit-site-progress" label="Progress (%)" hint="How much of the work is done, from 0 to 100">
-        <TextInput
-          id="edit-site-progress"
-          type="number"
-          inputMode="numeric"
-          min="0"
-          max="100"
-          step="1"
-          value={progress}
-          onChange={(e) => setProgress(e.target.value)}
-        />
-      </Field>
-      <Field id="edit-site-phase" label="Phase">
-        <TextInput id="edit-site-phase" value={phase} onChange={(e) => setPhase(e.target.value)} maxLength={100} />
       </Field>
       <Field id="edit-site-budget" label="Budget (₹)">
         <TextInput

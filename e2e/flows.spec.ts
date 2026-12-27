@@ -95,11 +95,11 @@ test("an admin edits a site from its page", async ({ page, tools }) => {
   await tools.asAdmin();
   await page.goto(`/app/sites/${tools.source}`);
   await page.getByRole("button", { name: "Edit site" }).click();
-  await page.getByLabel("Phase").fill("Roof slab");
-  await page.getByLabel("Progress (%)").fill("37");
+  // Progress and phase come from the stages now, so nobody types them.
+  await expect(page.getByRole("dialog", { name: "Edit site" }).getByLabel(/Progress|Phase/)).toHaveCount(0);
+  await page.getByLabel("Budget (₹)").fill("250000");
   await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("Phase: Roof slab")).toBeVisible();
-  await expect(page.getByText("37%", { exact: true })).toBeVisible();
+  await expect(page.getByText("of ₹2,50,000")).toBeVisible();
 });
 
 test("a half-typed entry survives a stray tap on the menu, and can be started again", async ({ page, tools }) => {

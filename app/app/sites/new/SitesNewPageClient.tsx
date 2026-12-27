@@ -29,7 +29,6 @@ export function SitesNewPageClient({ role, supervisors }: Props) {
   const [name, setName] = useState("");
   const [location, setLocation] = useState("");
   const [budget, setBudget] = useState("");
-  const [currentPhase, setCurrentPhase] = useState("");
   const [supervisorId, setSupervisorId] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -50,7 +49,6 @@ export function SitesNewPageClient({ role, supervisors }: Props) {
       location: location.trim(),
       budget: budgetNum,
     };
-    if (currentPhase.trim()) payload.currentPhase = currentPhase.trim();
     if (can(role, "resource:manage_all") && supervisorId) payload.supervisorId = supervisorId;
 
     setSubmitting(true);
@@ -89,16 +87,6 @@ export function SitesNewPageClient({ role, supervisors }: Props) {
           value={budget}
           onChange={(e) => setBudget(e.target.value)}
           required
-          enterKeyHint="next"
-        />
-      </Field>
-      <Field id="phase" label="Phase">
-        <TextInput
-          id="phase"
-          value={currentPhase}
-          onChange={(e) => setCurrentPhase(e.target.value)}
-          placeholder="e.g. Foundation"
-          maxLength={100}
           enterKeyHint="done"
         />
       </Field>

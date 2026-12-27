@@ -27,14 +27,17 @@ import {
 } from "./entryFieldRegistry";
 import { clearsFieldError, validateEntryValues, type ValidationFailure } from "./EntryForm.validate";
 import { EntryFieldRow, isCounted, type FieldValue } from "./EntryFieldRow";
+import { finishedChange, finishedSwitch, type FinishedChoice } from "./stageFinished";
 import { EntryFormTotal } from "./EntryFormTotal";
 import { FormSession } from "./FormSession";
 import { LabourCostFields } from "./LabourCostFields";
-import type { SubcategoryOption } from "./SubcategoryCombobox";
+import type { SubcategoryOption } from "@/components/catalog/useCatalogCreate";
 import type { UnitOption } from "./UnitSelect";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Surface";
+import { offerSiteCompleted, saveStageFinished } from "@/lib/client/stages";
 import { isQueuedReply } from "@/lib/pwa/outbox";
+import type { StageEntry } from "@/lib/stages/progress";
 import type { Draft } from "@/lib/ui/draft";
 import { useLocalToday } from "@/lib/ui/useLocalToday";
 
@@ -47,9 +50,11 @@ type Props = {
   // Drives the legacy Work Stage exemption — entries predating the field
   // (2026-07-25) must stay editable without inventing a building phase.
   entryCreatedAt?: string | null;
+  /** The site's own stages: offered first, and each can be finished from here. */
+  siteStages?: StageEntry[];
 };
 
-type Typed = { values: Record<string, FieldValue>; otEnabled: boolean };
+type Typed = { values: Record<string, FieldValue>; otEnabled: boolean; finished?: FinishedChoice };
 
 // Which card a field sits in. Anything else is something to count or pay for.
 const BASICS = new Set(["date", "workType", "materialType", "equipmentType", "category", "incidentType", "severity", "workStage", "name"]);
@@ -93,6 +98,7 @@ function FilledForm({
   entryId,
   initialValues,
   entryCreatedAt,
+  siteStages = [],
   draft,
   onKept,
 }: Props & { draft: Draft<Typed>; onKept: () => void }) {
@@ -149,10 +155,11 @@ function FilledForm({
 
   const hadInitialOt = kind === "labour" && Boolean(initialValues?.otEnabled);
   const [otEnabled, setOtEnabled] = useState(draft.value?.otEnabled ?? hadInitialOt);
+  const [finished, setFinished] = useState<FinishedChoice>(draft.value?.finished ?? null);
   const [touched, setTouched] = useState(draft.value !== null);
   useEffect(() => {
-    if (touched) draft.save({ values, otEnabled });
-  }, [draft, touched, values, otEnabled]);
+    if (touched) draft.save({ values, otEnabled, finished });
+  }, [draft, touched, values, otEnabled, finished]);
 
   async function handleToggleOt(next: boolean) {
     // Switching OT off on a saved entry deletes its amount on save — confirm it.
@@ -178,6 +185,8 @@ function FilledForm({
 
   const selectedWorkType = selectedSubcategoryName(values.workType);
   const selectedMaterialType = selectedSubcategoryName(values.materialType);
+  const stage = selectedSubcategoryName(values.workStage);
+  const stageSwitch = finishedSwitch(siteStages, stage, finished, today);
   const splitLabour = kind === "labour" && isSplitLabourWorkType(selectedWorkType);
 
   // Allowed units per material type come from the server (material_type_units
@@ -276,6 +285,18 @@ function FilledForm({
     return payload;
   }
 
+  // After the entry, never with it: an entry must not be lost over this. Says so when only this fails.
+  async function saveFinished(): Promise<{ failed?: boolean; offerCompleted?: boolean }> {
+    const change = siteId ? finishedChange(siteStages, stage, finished, String(values.date)) : null;
+    if (!siteId || !change) return {};
+    const res = await saveStageFinished(siteId, change);
+    if (!res.ok) {
+      notifyError(res, `Entry saved, but ${stage} was not marked ${change.finishedOn ? "finished" : "open again"}`);
+      return { failed: true };
+    }
+    return res.data;
+  }
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     // Our own checks first, then the limits set on each input (lowest, highest, step).
@@ -311,18 +332,21 @@ function FilledForm({
       },
       body,
     });
-    setSubmitting(false);
-
     if (!res.ok) {
+      setSubmitting(false);
       notifyError(res);
       return;
     }
     draft.clear();
     if (isQueuedReply(res.data)) {
+      void saveFinished(); // Kept on the phone too. Not waited for: a weak signal can take long to give up.
       onKept();
       return;
     }
-    toast.success("Entry saved");
+    const { failed, offerCompleted } = await saveFinished();
+    setSubmitting(false);
+    if (!failed) toast.success("Entry saved");
+    if (offerCompleted && siteId) await offerSiteCompleted(siteId);
     const spend = kind === "material" || kind === "expense" || kind === "labour" || kind === "machinery";
     if (spend && res.data) {
       router.replace(entrySuccessDestination(res.data as Entry, kind, siteId ?? ""));
@@ -362,17 +386,14 @@ function FilledForm({
         onChange={(v) => update(f.name, v)}
         categoryId={catalogParentIdFor(f)}
         siteId={siteId}
+        first={f.name === "workStage" ? siteStages.map((item) => item.stage) : undefined}
         allowedUnitNames={kind === "material" ? (materialUnitRule?.allowedNames ?? undefined) : undefined}
         error={errorFor(f.name)}
       />
     </div>
   );
   /** Two to a line; a lone last one takes the whole line. */
-  const paired = (list: EntryField[]) => (
-    <Card className="grid grid-cols-2 gap-card">
-      {list.map((f, index) => row(f, isCounted(f) || (index === list.length - 1 && index % 2 === 0)))}
-    </Card>
-  );
+  const paired = (list: EntryField[]) => list.map((f, index) => row(f, isCounted(f) || (index === list.length - 1 && index % 2 === 0)));
 
   const basics = fields.filter((f) => BASICS.has(f.name));
   const notes = fields.filter((f) => NOTES.has(f.name));
@@ -384,7 +405,21 @@ function FilledForm({
   return (
     <form onSubmit={handleSubmit} noValidate className="cols">
       <div>
-        {paired(basics)}
+        <Card className="grid grid-cols-2 gap-card">
+          {paired(basics)}
+          {stageSwitch && (
+            <div className="col-span-2">
+              <Toggle
+                checked={stageSwitch.on}
+                label={stageSwitch.label}
+                onChange={(on) => {
+                  setTouched(true);
+                  setFinished({ stage, on });
+                }}
+              />
+            </div>
+          )}
+        </Card>
         {kind === "labour" ? (
           <LabourCostFields splitLabour={splitLabour} values={values} update={update} fieldError={fieldError} />
         ) : (

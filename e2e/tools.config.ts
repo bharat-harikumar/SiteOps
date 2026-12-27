@@ -17,7 +17,7 @@ if (!isDisposableTestDatabase(database))
 export default defineConfig({
   testDir: ".",
   testMatch: production
-    ? ["tools-inventory.spec.ts", "offline-saving.spec.ts", "tools-pwa.spec.ts", "pwa-resilience.spec.ts", "overlays.spec.ts", "screens.spec.ts", "clicks.spec.ts", "flows.spec.ts"]
+    ? ["tools-inventory.spec.ts", "offline-saving.spec.ts", "tools-pwa.spec.ts", "pwa-resilience.spec.ts", "overlays.spec.ts", "screens.spec.ts", "clicks.spec.ts", "flows.spec.ts", "stages.spec.ts"]
     : "tools-inventory.spec.ts",
   // Each test has its own people, sites and tools.
   fullyParallel: production,

@@ -11,12 +11,15 @@ import { can } from '@/lib/auth/capabilities';
 import type { SiteOperationSummary } from '@/lib/db/queries/entries';
 import { requestJson } from '@/lib/http/client';
 import { useNavRouter } from '@/lib/nav/useNavRouter';
+import type { SiteStages } from '@/lib/stages/progress';
 import { confirmDialog } from '@/lib/ui/confirm';
 import { notifyError } from '@/lib/ui/toast';
 
 import { EditSiteModal } from './EditSiteModal';
 import { SiteProgressCard } from './SiteProgressCard';
 import { TodayList } from './TodayList';
+import { ChooseStagesSheet } from './stages/ChooseStagesSheet';
+import { SetUpStagesCard } from './stages/SetUpStagesCard';
 
 export type Site = {
   id: number;
@@ -25,8 +28,7 @@ export type Site = {
   location: string;
   status: 'In Progress' | 'Blocked' | 'Completed';
   budget: string | null;
-  currentProgress: number | null;
-  currentPhase: string | null;
+  noStages: boolean;
   supervisorId: string;
 };
 
@@ -37,6 +39,7 @@ export default function SiteDetailPageClient({
   initialSite: site,
   initialSummary,
   trackedSpend,
+  stages,
   role,
   supervisors,
   stageCosts,
@@ -45,16 +48,21 @@ export default function SiteDetailPageClient({
   initialSite: Site;
   initialSummary: SiteOperationSummary;
   trackedSpend: string;
+  stages: SiteStages;
   role: 'Admin' | 'Supervisor';
   supervisors: Supervisor[];
-  /** Streamed in by the page, so it never holds the rest back. */
+  /** Drawn on the server. */
   stageCosts: ReactNode;
 }) {
   const router = useNavRouter();
   const [deletingSite, setDeletingSite] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
+  const [choosing, setChoosing] = useState(false);
+  const [later, setLater] = useState(false); // Until the site is next opened.
   const canDeleteSite = can(role, 'site:delete');
   const canEditSite = can(role, 'site:update');
+  const unsettled = stages.listed.length === 0 && !site.noStages && site.status !== 'Completed';
+  const askAdmin = unsettled && canEditSite && !later;
 
   async function handleDeleteSite() {
     if (!canDeleteSite) return;
@@ -80,11 +88,14 @@ export default function SiteDetailPageClient({
   return (
     <>
       <PageHeading title={site.name} subtitle={site.location} />
+      {askAdmin && <SetUpStagesCard siteId={siteId} onChoose={() => setChoosing(true)} onLater={() => setLater(true)} />}
       <div className="cols cols-even">
         <div>
           <SiteProgressCard
             site={site}
             trackedSpend={trackedSpend}
+            stages={stages}
+            onChooseStages={unsettled && !askAdmin ? () => setChoosing(true) : undefined}
             onEdit={canEditSite ? () => setEditOpen(true) : undefined}
           />
           <PeopleThisWeek siteId={siteId} siteName={site.name} className="max-lg:order-2" />
@@ -102,6 +113,7 @@ export default function SiteDetailPageClient({
           </div>
         </div>
       </div>
+      <ChooseStagesSheet open={choosing} onClose={() => setChoosing(false)} siteId={siteId} stages={stages} />
       {canEditSite && (
         <EditSiteModal open={editOpen} onClose={() => setEditOpen(false)} site={site} supervisors={supervisors} />
       )}

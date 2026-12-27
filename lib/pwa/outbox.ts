@@ -2,7 +2,7 @@
 // sent. Used by the service worker (app/sw.ts) and, for the types and message
 // names, by the page. No browser or framework imports, so it can be tested.
 
-import { classifyReplayStatus, describeRejectedWrite } from "./replayOutcome";
+import { classifyReplayStatus, describeRejectedWrite, isStageFinishedPath } from "./replayOutcome";
 
 /** The page itself gives up after 30 seconds (REQUEST_TIMEOUT_MS). */
 export const SAVE_DEADLINE_MS = 25_000;
@@ -35,9 +35,9 @@ export function isQueuedReply(data: unknown): boolean {
   return typeof data === "object" && data !== null && (data as { queued?: unknown }).queued === true;
 }
 
-/** New entries and transfers only. Edits and deletes are never kept: by the time they are sent, the entry may have changed. */
+/** New entries, transfers and finished stages only. Edits and deletes are never kept: by the time they are sent, the entry may have changed. */
 export function isKeepable(method: string, path: string): boolean {
-  return method === "POST" && (path.startsWith("/api/entries/") || path === "/api/transfers");
+  return method === "POST" && (path.startsWith("/api/entries/") || path === "/api/transfers" || isStageFinishedPath(path));
 }
 
 /** Whose turn it is: only what this person saved, oldest first. */

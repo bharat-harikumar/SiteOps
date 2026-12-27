@@ -51,11 +51,11 @@ describe("assertSiteWritable", () => {
     expect(result.session.user.id).toBe("u1");
   });
 
-  it("selects budget and name too, so callers never need a second site query", async () => {
+  it("selects budget, name and status too, so callers never need a second site query", async () => {
     await call();
     expect(mockFindSite).toHaveBeenCalledWith(
       expect.objectContaining({
-        columns: { supervisorId: true, archivedAt: true, isDeleted: true, budget: true, name: true },
+        columns: { supervisorId: true, archivedAt: true, isDeleted: true, budget: true, name: true, status: true },
       }),
     );
   });

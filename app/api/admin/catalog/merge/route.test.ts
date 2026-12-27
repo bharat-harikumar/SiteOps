@@ -166,7 +166,7 @@ describe("POST /api/admin/catalog/merge", () => {
 
     expect(res.status).toBe(200);
     expect(mockTransaction).toHaveBeenCalledTimes(1);
-    expect(mockExecute).toHaveBeenCalledTimes(4);
+    expect(mockExecute).toHaveBeenCalledTimes(4 + 3); // four entry tables, then the sites' stage lists
   });
 
   it("renders the SET column unqualified so Postgres accepts the UPDATE", async () => {

@@ -25,7 +25,7 @@ export function DashboardPageClient({ data, showToolTile = false }: { data: Dash
     name: s.name,
     location: s.location,
     status: s.status,
-    currentProgress: s.currentProgress,
+    progress: s.progress,
     updatedAt: s.updatedAt,
   }));
   const archivedSites = data.archivedSites.map((s) => ({ siteId: s.siteId, name: s.name, location: s.location }));

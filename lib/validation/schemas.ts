@@ -2,6 +2,7 @@ import { z } from "zod";
 
 // F18: numeric bounds live in one place, shared with the form field registry.
 import { ENTRY_FIELD_CONSTRAINTS } from "@/lib/entryTypes/constraints";
+import { isCatchAll } from "@/lib/stages/progress";
 
 export const uuidSchema = z.string().uuid();
 export const emailSchema = z.string().email().max(255);
@@ -200,6 +201,34 @@ export const labourTargetSchema = z.object({
   message: "Helper targets are only supported for Plastering and Brickwork",
   path: ["helperTarget"],
 });
+
+// Unlike entry dates, a day ahead of UTC passes: in India it is tomorrow in UTC terms until 5:30 am.
+const stageFinishedOnSchema = z.string().date().refine(
+  (day) => day <= new Date(Date.now() + 86_400_000).toISOString().slice(0, 10),
+  { message: "A stage cannot be finished in the future" },
+).nullable();
+
+/** One stage and the day it was finished, or null while it is open. */
+export const stageFinishedSchema = z.object({
+  stage: z.string().trim().min(1).max(100),
+  finishedOn: stageFinishedOnSchema,
+});
+
+export const stageListSchema = z.object({
+  stages: z.array(
+    stageFinishedSchema.refine(({ stage }) => !isCatchAll(stage), { message: '"Other" cannot be on the list' }),
+  ).max(200),
+  /** The job is settled as having no stages. */
+  noStages: z.boolean().default(false),
+})
+  .refine(({ stages }) => new Set(stages.map(({ stage }) => stage)).size === stages.length, {
+    message: "A stage is on the list twice",
+    path: ["stages"],
+  })
+  .refine(({ stages, noStages }) => !(noStages && stages.length > 0), {
+    message: "Choose stages or no stages, not both",
+    path: ["noStages"],
+  });
 
 export const updateLabourEntrySchema = z.object({
   date: entryDateSchema.optional(),

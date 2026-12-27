@@ -2,7 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 
 import { usageSourcesForCategory } from "@/lib/catalog/usageSources";
-import { labourTargets, subcategories } from "@/lib/db/schema";
+import { labourTargets, siteStages, subcategories } from "@/lib/db/schema";
 import { isSplitLabourWorkType } from "@/lib/validation/schemas";
 
 // Accepts the shared db or a transaction handle.
@@ -34,6 +34,7 @@ export async function rewriteEntryNames(
     rewritten += Number(rows[0]?.n ?? 0);
   }
   if (categoryName === "Labour" && from !== to) await moveLabourTargets(tx, from, to);
+  if (categoryName === "Work Stage" && from !== to) await moveSiteStages(tx, from, to);
   return rewritten;
 }
 
@@ -52,6 +53,22 @@ async function moveLabourTargets(tx: Executor, from: string, to: string) {
        and exists (select 1 from ${labourTargets} o where o.site_id = t.site_id and o.work_type = ${to})`);
   const dropHelpers = isSplitLabourWorkType(to) ? sql`` : sql`, helper_target = null`;
   await tx.execute(sql`update ${labourTargets} set work_type = ${to}${dropHelpers} where work_type = ${from}`);
+}
+
+// Site stage lists are keyed by (site, stage NAME) too. Where a list has both, they
+// become one, finished only if both were: open work must not be hidden by a merge.
+async function moveSiteStages(tx: Executor, from: string, to: string) {
+  await tx.execute(sql`
+    update ${siteStages} t
+       set finished_on = case when t.finished_on is not null and o.finished_on is not null
+                              then greatest(t.finished_on, o.finished_on) end
+      from ${siteStages} o
+     where t.stage = ${to} and o.stage = ${from} and o.site_id = t.site_id`);
+  await tx.execute(sql`
+    delete from ${siteStages} t
+     where t.stage = ${from}
+       and exists (select 1 from ${siteStages} o where o.site_id = t.site_id and o.stage = ${to})`);
+  await tx.execute(sql`update ${siteStages} set stage = ${to} where stage = ${from}`);
 }
 
 // Called when a work type is deleted, so its target cannot outlive it and attach

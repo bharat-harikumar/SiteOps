@@ -36,3 +36,6 @@ export function createIdempotencyKeys() {
 }
 
 export type IdempotencyKeys = ReturnType<typeof createIdempotencyKeys>;
+
+/** When a phone without signal kept this save, in ms. Only the service worker sends it, on a late one. */
+export const KEPT_AT_HEADER = "X-Kept-At";

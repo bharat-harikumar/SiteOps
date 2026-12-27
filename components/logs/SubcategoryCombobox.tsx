@@ -1,25 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
 import { notifyError } from "@/lib/ui/toast";
 
-import { CatalogAddModal, type CatalogCreateResult } from "@/components/catalog/CatalogAddModal";
+import { CatalogAddModal } from "@/components/catalog/CatalogAddModal";
+import { useCatalogCreate, type SubcategoryOption } from "@/components/catalog/useCatalogCreate";
 import { Field } from "@/components/ui/Field";
-import { requestJson } from "@/lib/http/client";
 import { useApiResult } from "@/lib/http/useApiQuery";
 import { Select } from "@/components/ui/Select";
-
-export type SubcategoryOption = {
-  subcategoryId: string;
-  name: string;
-  categoryId: string;
-};
-
-type SimilarityResponse = {
-  requiresReview: boolean;
-  candidates: Array<{ id: string; name: string; score: number; band: "high" | "medium" }>;
-};
 
 type SubcategoryListResponse = {
   subcategories: Array<{
@@ -27,10 +15,6 @@ type SubcategoryListResponse = {
     categoryId: string;
     name: string;
   }>;
-};
-
-type SubcategoryCreateResponse = SubcategoryOption & {
-  flaggedForReview?: boolean;
 };
 
 type Props = {
@@ -45,11 +29,13 @@ type Props = {
   // Defaults to the field label.
   noun?: string;
   error?: string | null;
+  /** Names to list before the others. */
+  first?: string[];
 };
 
 const ADD = "add"; // Not an id, so it can never be mistaken for a choice.
 
-export function SubcategoryCombobox({ id, label, parentCategoryId, value, onChange, required, siteId, noun, error }: Props) {
+export function SubcategoryCombobox({ id, label, parentCategoryId, value, onChange, required, siteId, noun, error, first = [] }: Props) {
   const [adding, setAdding] = useState(false);
   // Shared cache: a list seen once opens at once the next time.
   const { data: result, isLoading, mutate } = useApiResult<SubcategoryListResponse>(
@@ -66,63 +52,20 @@ export function SubcategoryCombobox({ id, label, parentCategoryId, value, onChan
   const selected = value
     ? (listed.find((item) => item.subcategoryId === value.subcategoryId || item.name === value.name) ?? value)
     : null;
-  const options = selected && !listed.includes(selected) ? [selected, ...listed] : listed;
+  const known = selected && !listed.includes(selected) ? [selected, ...listed] : listed;
+  const isFirst = ({ name }: SubcategoryOption) => first.includes(name);
+  const options = [...known.filter(isFirst), ...known.filter((item) => !isFirst(item))];
   // Contextual noun for user-facing copy ("Work type", "Material type", …).
   const itemNoun = noun ?? label;
 
-  async function checkSimilarity(name: string) {
-    if (!parentCategoryId) return null;
-    const res = await requestJson<SimilarityResponse>("/api/forms/subcategories/similar", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name, categoryId: parentCategoryId }),
-    });
-    return res.ok ? { requiresReview: res.data.requiresReview } : null;
-  }
-
-  async function createSubcategory({
-    name, remark, override,
-  }: { name: string; remark: string | null; override: boolean }): Promise<CatalogCreateResult> {
-    if (!parentCategoryId) return { status: "error" };
-    const res = await requestJson<SubcategoryCreateResponse>("/api/forms/subcategories", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        name,
-        categoryId: parentCategoryId,
-        overrideDuplicateWarning: override,
-        remarks: remark ?? undefined,
-        siteId,
-      }),
-    });
-
-    if (!res.ok) {
-      if (res.status === 409) {
-        const details = res.details as
-          | { candidates?: SimilarityResponse["candidates"]; requiresReview?: boolean }
-          | undefined;
-        if (details?.requiresReview && details.candidates?.length) {
-          return { status: "needs_override", candidates: details.candidates };
-        }
-      }
-      notifyError(res);
-      return { status: "error" };
-    }
-
-    const created = {
-      subcategoryId: res.data.subcategoryId,
-      name: res.data.name,
-      categoryId: parentCategoryId,
-    };
-    void mutate();
-    if (res.data.flaggedForReview) {
-      toast.success(`Created "${res.data.name}" and flagged for admin review`);
-    } else {
-      toast.success(`Created "${res.data.name}"`);
-    }
-    onChange(created);
-    return { status: "created" };
-  }
+  const create = useCatalogCreate({
+    parentCategoryId,
+    siteId,
+    onCreated: (item) => {
+      void mutate();
+      onChange(item);
+    },
+  });
 
   return (
     <Field id={id} label={label} required={required} error={error}>
@@ -147,8 +90,7 @@ export function SubcategoryCombobox({ id, label, parentCategoryId, value, onChan
         onClose={() => setAdding(false)}
         noun={itemNoun}
         withRemark
-        onCheckSimilarity={checkSimilarity}
-        onCreate={createSubcategory}
+        {...create}
       />
     </Field>
   );

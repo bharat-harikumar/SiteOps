@@ -115,6 +115,34 @@ test.describe("saving without signal", () => {
     await expect.poll(async () => (await ask(page, { type: "OUTBOX_SEND" })).notices).toEqual([]);
   });
 
+  test("keeps a finished stage too, and says when it was tapped", async ({ page, context }) => {
+    const server = await pretendServer(context);
+    const keptAt: number[] = [];
+    await context.route("**/api/sites/s1/stage-finished", (route) => {
+      if (!server.online) return route.abort("internetdisconnected");
+      keptAt.push(Number(route.request().headers()["x-kept-at"]));
+      return route.fulfill({ json: { success: true, data: { saved: true } } });
+    });
+    await startWorker(page);
+    await signedInAs(page, "anil");
+    const before = Date.now();
+    const status = await page.evaluate(async (key) => {
+      const response = await fetch("/api/sites/s1/stage-finished", {
+        method: "POST",
+        headers: { "content-type": "application/json", "Idempotency-Key": key },
+        body: JSON.stringify({ stage: "Plastering", finishedOn: "2026-12-03" }),
+      });
+      return response.status;
+    }, KEYS.first);
+    expect(status).toBe(202);
+    const after = Date.now();
+    server.online = true;
+    expect(await ask(page, { type: "OUTBOX_SEND" })).toMatchObject({ waiting: 0, sent: 1 });
+    expect(keptAt).toHaveLength(1);
+    expect(keptAt[0]).toBeGreaterThanOrEqual(before);
+    expect(keptAt[0]).toBeLessThanOrEqual(after);
+  });
+
   test("is not kept without a key, or when nobody is known to be signed in", async ({ page, context }) => {
     await pretendServer(context);
     await startWorker(page);

@@ -1,5 +1,6 @@
 import type { StageSummaryRow } from "@/lib/catalog/stageSummaryView";
 import type { StageCompositionRow, StageEntryType } from "@/lib/db/queries/stageSummary";
+import { isCatchAll, isQuiet, quietFor, type ListedStage, type SiteStages, type StageEntry } from "@/lib/stages/progress";
 import { parseDateValue } from "@/lib/ui/localDate";
 
 export const COST_TYPES: { key: StageEntryType; label: string }[] = [
@@ -37,4 +38,41 @@ export function workDone(row: StageCompositionRow): string {
 /** All stages together, by kind of cost. */
 export function costByType(rows: Pick<StageSummaryRow, "byType">[]) {
   return COST_TYPES.map(({ key, label }) => ({ key, label, value: rows.reduce((sum, row) => sum + row.byType[key], 0) }));
+}
+
+/** Joins a site's stage list with what its entries say, and what else it could choose. */
+export function buildSiteStages({
+  rows,
+  catalog,
+  list,
+}: {
+  rows: Pick<StageSummaryRow, "label" | "kind" | "lastDate">[];
+  catalog: string[];
+  list: StageEntry[];
+}): SiteStages {
+  const lastOf = new Map(rows.filter((row) => row.kind === "stage").map((row) => [row.label, row.lastDate]));
+  const offered = catalog.filter((stage) => !isCatchAll(stage));
+  const retired = list.map(({ stage }) => stage).filter((stage) => !offered.includes(stage));
+  return {
+    listed: list.map((item) => ({ ...item, lastDate: lastOf.get(item.stage) ?? null })),
+    choices: [...offered, ...retired].map((stage) => ({ stage, lastDate: lastOf.get(stage) ?? null })),
+    lastDate: rows.reduce<string | null>((last, row) => (row.lastDate && (!last || row.lastDate > last) ? row.lastDate : last), null),
+  };
+}
+
+export type StageStateKind = "finished" | "working" | "quiet" | "waiting";
+
+/** Where a listed stage stands, in words. `siteLast` is the site's latest entry. */
+export function stageState(item: ListedStage, siteLast: string | null, today: string | null): { text: string; kind: StageStateKind } {
+  if (item.finishedOn) return { kind: "finished", text: `Finished ${lastDay(item.finishedOn, today)}` };
+  if (!item.lastDate) return { kind: "waiting", text: "Not started" };
+  if (today && isQuiet(item.lastDate, siteLast, today)) {
+    return { kind: "quiet", text: `No entries for ${quietFor(item.lastDate, today)}. Finished?` };
+  }
+  return { kind: "working", text: `Working, last ${lastDay(item.lastDate, today)}` };
+}
+
+/** "today" or "11 Oct", inside a sentence. */
+export function lastDay(date: string, today: string | null): string {
+  return date === today ? "today" : stageSpan(date, date, today);
 }

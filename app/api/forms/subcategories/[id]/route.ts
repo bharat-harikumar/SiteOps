@@ -7,6 +7,7 @@ import { deleteLabourTargets, lockCategoryItems, rewriteEntryNames } from "@/lib
 import { invalidateCatalogOverviewCache, invalidateCategoryTreeCache } from "@/lib/cache/invalidate";
 import { db } from "@/lib/db/client";
 import { withWriteTimeouts } from "@/lib/db/guard";
+import { countStageLists } from "@/lib/db/queries/siteStages";
 import { categories, subcategories } from "@/lib/db/schema";
 import { ERROR_CODES } from "@/lib/errors/codes";
 import { handleDbError } from "@/lib/errors/db";
@@ -174,7 +175,9 @@ export const DELETE = withApiRoute<RouteCtx>(async ({ request, requestId }, cont
   // Live usage only: entries on soft-deleted sites are invisible in the app, so
   // they must not pin an item the admin can see is unused.
   const usage = catRows[0] ? await countCatalogUsage(db, catRows[0].name, row.name) : 0;
-  if (usage > 0) {
+  // A stage planned on a site is in use too, even before the first entry.
+  const planned = usage === 0 && catRows[0]?.name === "Work Stage" ? await countStageLists(db, row.name) : 0;
+  if (usage > 0 || planned > 0) {
     return errorResponse(
       ERROR_CODES.CONFLICT,
       "This item is still in use — deactivate it instead of deleting",

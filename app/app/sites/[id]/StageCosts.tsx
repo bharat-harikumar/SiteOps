@@ -11,8 +11,7 @@ const SHOWN = 4;
 
 /** The costliest work stages, on the site page. Opens the full split. */
 export async function StageCosts({ siteId }: { siteId: string }) {
-  // An extra on this page: if it fails, the link to the full page still shows.
-  const rows = await loadStages(siteId).catch(() => []);
+  const { rows } = await loadStages(siteId);
   const top = [...rows].sort((a, b) => b.total - a.total).slice(0, SHOWN).filter((row) => row.total > 0);
 
   return (

@@ -1,8 +1,6 @@
 import { headers } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
-import { Suspense } from 'react';
 
-import { Skeleton } from '@/components/ui/page-primitives';
 import { can } from '@/lib/auth/capabilities';
 import { checkOwnership } from '@/lib/auth/ownership';
 import { safeGetSessionFromHeaders } from '@/lib/auth/session';
@@ -13,6 +11,7 @@ import { serializeRow } from '@/lib/utils/serialize';
 
 import SiteDetailPageClient from './SiteDetailPageClient';
 import { StageCosts } from './StageCosts';
+import { loadStages } from './stages/loadStages';
 
 export default async function SiteDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const session = safeGetSessionFromHeaders(await headers());
@@ -30,9 +29,10 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
     notFound();
   }
 
-  const [initialSummary, trackedSpend, supervisors] = await Promise.all([
+  const [initialSummary, trackedSpend, { stages }, supervisors] = await Promise.all([
     getSiteOperationSummary(siteId),
     getSiteTrackedSpend(siteId),
+    loadStages(siteId),
     can(session.user.role, 'resource:manage_all')
       ? listSupervisors()
       : Promise.resolve([] as SupervisorOption[]),
@@ -40,15 +40,12 @@ export default async function SiteDetailPage({ params }: { params: Promise<{ id:
 
   return (
     <SiteDetailPageClient
-      stageCosts={
-        <Suspense fallback={<Skeleton className="h-68" />}>
-          <StageCosts siteId={siteId} />
-        </Suspense>
-      }
+      stageCosts={<StageCosts siteId={siteId} />}
       siteId={siteId}
       initialSite={serializeRow(site) as any}
       initialSummary={serializeRow(initialSummary) as any}
       trackedSpend={trackedSpend}
+      stages={stages}
       role={session.user.role as "Admin" | "Supervisor"}
       supervisors={supervisors}
     />

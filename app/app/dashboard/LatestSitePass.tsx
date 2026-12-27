@@ -4,6 +4,7 @@ import Link from 'next/link';
 
 import { useWeekCrew } from '@/components/operations/useWeekCrew';
 import { Amount } from '@/components/ui/Amount';
+import { siteStatusLabel } from '@/components/ui/SiteStatus';
 import { TapeScale } from '@/components/ui/marks/TapeScale';
 import { useSiteTools } from '@/lib/client/tools';
 import type { SiteOperationSummary } from '@/lib/db/queries/entries';
@@ -18,7 +19,7 @@ import type { SiteRowData } from './SiteRow';
 export function LatestSitePass({
   site,
 }: {
-  site: SiteRowData & { budget: string | null; currentPhase: string | null };
+  site: SiteRowData & { budget: string | null };
 }) {
   const today = useLocalToday();
   // Loaded after the page. A fact that fails, or cannot be right, is left out;
@@ -30,7 +31,6 @@ export function LatestSitePass({
   );
   const people = crew?.at(-1)?.people;
   const used = summary ? budgetUsed(summary, site.budget) : null;
-  const progress = Math.round(site.currentProgress ?? 0);
 
   return (
     <Link href={`/app/sites/${site.id}`} className="pass raised pressable rounded-card text-left">
@@ -41,9 +41,7 @@ export function LatestSitePass({
         <span className="mt-0.75 line-clamp-2 text-[1.4375rem] font-medium leading-tight tracking-tight [overflow-wrap:anywhere]">
           {site.name}
         </span>
-        <span className="block truncate text-sm text-ink-muted">
-          {[site.currentPhase, site.location].filter(Boolean).join(', ')}
-        </span>
+        <span className="block truncate text-sm text-ink-muted">{site.location}</span>
         <span className="mt-4.5 flex min-h-11 flex-wrap gap-x-3 gap-y-2 whitespace-nowrap text-[0.84375rem] text-ink-muted">
           {people !== undefined && <Fact value={people} emoji="👷" label="people" />}
           {tools?.ok && <Fact value={tools.data.itemCount} emoji="🧰" label="tools" />}
@@ -52,8 +50,14 @@ export function LatestSitePass({
       </span>
       <span className="pass-stub flex flex-col justify-between gap-2.5 p-card">
         <span className="text-sm">Progress</span>
-        <span className="num text-4xl font-medium leading-none tracking-tight">{progress}%</span>
-        <TapeScale percent={progress} label={`${progress}% built`} />
+        {site.progress === null ? (
+          <span className="text-xl font-medium leading-tight tracking-tight">{siteStatusLabel(site.status)}</span>
+        ) : (
+          <>
+            <span className="num text-4xl font-medium leading-none tracking-tight">{site.progress}%</span>
+            <TapeScale percent={site.progress} label={`${site.progress}% finished`} />
+          </>
+        )}
       </span>
     </Link>
   );

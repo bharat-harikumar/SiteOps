@@ -17,6 +17,7 @@ import { checkOwnership } from "@/lib/auth/ownership";
 import { safeGetSessionFromHeaders } from "@/lib/auth/session";
 import { db } from "@/lib/db/client";
 import { getEntryById } from "@/lib/db/queries/entries";
+import { getStageList } from "@/lib/db/queries/siteStages";
 import { getSiteById } from "@/lib/db/queries/sites";
 import { categories } from "@/lib/db/schema";
 
@@ -66,6 +67,8 @@ export default async function LogsEntryPage({
   const entrySiteId = (entry as any).siteId as string | undefined;
 
   const site = entrySiteId ? await getSiteById(entrySiteId) : null;
+  // An entry stays its author's after the site moves to someone else; the site's stages do not.
+  const siteStages = site && checkOwnership(session.user, site.supervisorId) ? await getStageList(site.siteId) : [];
 
   return (
     <>
@@ -76,6 +79,7 @@ export default async function LogsEntryPage({
         siteId={entrySiteId}
         entryId={entryId}
         initialValues={initialValues}
+        siteStages={siteStages}
         entryCreatedAt={
           (entry as any).createdAt ? String((entry as any).createdAt) : null
         }

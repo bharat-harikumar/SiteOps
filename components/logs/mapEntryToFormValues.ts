@@ -1,4 +1,4 @@
-import type { SubcategoryOption } from "./SubcategoryCombobox";
+import type { SubcategoryOption } from "@/components/catalog/useCatalogCreate";
 import type { EntryType } from "./entryTypes";
 import type { UnitOption } from "./UnitSelect";
 

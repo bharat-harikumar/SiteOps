@@ -6,6 +6,7 @@ import type { StageCompositionRow } from "@/lib/db/queries/stageSummary";
 import { useApiQuery } from "@/lib/http/useApiQuery";
 import { formatRupees, shortRupees } from "@/lib/ui/money";
 import { useLocalToday } from "@/lib/ui/useLocalToday";
+import type { ReactNode } from "react";
 
 import { COST_TYPES, stageSpan, workDone } from "./stageView";
 
@@ -16,12 +17,15 @@ export function StageCard({
   budget,
   open,
   onToggle,
+  status,
 }: {
   siteId: string;
   row: StageSummaryRow;
   budget: number | null;
   open: boolean;
   onToggle: () => void;
+  /** Where the stage stands, with its own button. */
+  status?: ReactNode;
 }) {
   const today = useLocalToday();
   const { data, error, mutate } = useApiQuery<{ rows?: StageCompositionRow[] }>(
@@ -62,6 +66,7 @@ export function StageCard({
           </span>
         )}
       </button>
+      {status}
 
       {open && (
         <div className="border-t border-line px-card pb-card pt-3.5">
