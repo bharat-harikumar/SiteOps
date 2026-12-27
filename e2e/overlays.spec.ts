@@ -92,7 +92,7 @@ test("editing a site shows the change at once, and reopening starts from the sav
   await sheet.getByRole("button", { name: "Save" }).click();
   await expect(sheet).toHaveCount(0);
   await expect(page.getByText("of ₹2,50,000")).toBeVisible();
-  await expect(page.getByText("Blocked")).toBeVisible();
+  await expect(page.getByRole("img", { name: "Progress: Blocked" })).toBeVisible();
 
   await page.getByRole("button", { name: "Edit site" }).click();
   await sheet.getByLabel("Budget (₹)").fill("99");

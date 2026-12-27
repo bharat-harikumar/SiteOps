@@ -96,7 +96,7 @@ test("an admin edits a site from its page", async ({ page, tools }) => {
   await page.goto(`/app/sites/${tools.source}`);
   await page.getByRole("button", { name: "Edit site" }).click();
   // Progress and phase come from the stages now, so nobody types them.
-  await expect(page.getByLabel(/Progress|Phase/)).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: "Edit site" }).getByLabel(/Progress|Phase/)).toHaveCount(0);
   await page.getByLabel("Budget (₹)").fill("250000");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("of ₹2,50,000")).toBeVisible();
