@@ -8,6 +8,7 @@ import { getEntriesBySite, type EntryType, type MaterialWorkStage } from "@/lib/
 import { getLabourProgress } from "@/lib/db/queries/labourTargets";
 import { getSiteById } from "@/lib/db/queries/sites";
 import { serializeRow } from "@/lib/utils/serialize";
+import { swapDateRangeIfInverted } from "@/components/operations/entryFormat";
 
 import { getOperationCategoryOptions } from "../categoryOptions";
 import CategoryDetailPageClient from "./CategoryDetailPageClient";
@@ -51,8 +52,7 @@ export default async function CategoryDetailPage({
     return Array.isArray(value) ? value[0] : value;
   };
 
-  const from = getValue("from") ?? "";
-  const to = getValue("to") ?? "";
+  const { from, to } = swapDateRangeIfInverted(getValue("from") ?? "", getValue("to") ?? "");
   const workStage = getValue("workStage") ?? "";
   const sort = (getValue("sort") ?? "newest") as "newest" | "oldest" | "highest_spend" | "lowest_spend";
   const highlight = getValue("highlight") ?? null;

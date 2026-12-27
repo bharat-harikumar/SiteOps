@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { MapPin, Plus } from "lucide-react";
 
 import { CategoryPicker, type CategoryOption } from "@/components/logs/CategoryPicker";
-import { ReportingFromCard } from "@/components/logs/ReportingFromCard";
+import { SiteBar } from "@/components/logs/SiteBar";
 import { Button } from "@/components/ui/Button";
 import { ButtonLink } from "@/components/ui/ButtonLink";
 import { ListRow } from "@/components/ui/ListRow";
@@ -74,16 +74,16 @@ export function LogsNewPageClient({ initialCategories, initialSites, siteId, rol
   return (
     <>
       <PageHeading title="New log" subtitle="What are you logging?" />
+      <SiteBar
+        site={selectedSite}
+        action={
+          <Button variant="raised" size="sm" aria-label="Change site" onClick={() => setSelectedSiteId(null)}>
+            Change
+          </Button>
+        }
+      />
       <div className="cols">
         <div>
-          <ReportingFromCard
-            site={selectedSite}
-            action={
-              <Button variant="link" aria-label="Change site" onClick={() => setSelectedSiteId(null)}>
-                Change
-              </Button>
-            }
-          />
           <CategoryPicker
             initialCategories={initialCategories}
             role={role}

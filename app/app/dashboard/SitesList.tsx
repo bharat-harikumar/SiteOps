@@ -12,10 +12,10 @@ import { EmptyState } from '@/components/ui/page-primitives';
 import { SiteRow, type SiteRowData } from './SiteRow';
 
 const FILTERS = [
-  { value: 'All', label: 'All sites' },
-  { value: 'In Progress', label: 'Active' },
+  { value: 'All', label: 'All' },
+  { value: 'In Progress', label: 'In progress' },
   { value: 'Blocked', label: 'Blocked' },
-  { value: 'Completed', label: 'Done' },
+  { value: 'Completed', label: 'Completed' },
 ] as const;
 type Filter = (typeof FILTERS)[number]['value'];
 
@@ -35,7 +35,8 @@ export function SitesList({ sites, canCreate }: { sites: SiteRowData[]; canCreat
     });
   }, [sites, filter, query]);
 
-  const visible = expanded ? filtered : filtered.slice(0, COLLAPSED_COUNT);
+  // A search looks through every site, not only the few on show.
+  const visible = expanded || query.trim() ? filtered : filtered.slice(0, COLLAPSED_COUNT);
 
   return (
     <section className="grid gap-card" aria-label="All sites">
@@ -43,12 +44,10 @@ export function SitesList({ sites, canCreate }: { sites: SiteRowData[]; canCreat
         label="Show sites"
         value={filter}
         options={FILTERS}
-        onChange={(next) => {
-          setFilter(next);
-        }}
+        onChange={setFilter}
       />
 
-      {expanded && (
+      {sites.length > 0 && (
         <TextInput
           type="search"
           enterKeyHint="search"
@@ -85,14 +84,11 @@ export function SitesList({ sites, canCreate }: { sites: SiteRowData[]; canCreat
         </ul>
       )}
 
-      {(expanded || filtered.length > COLLAPSED_COUNT) && (
+      {!query.trim() && filtered.length > COLLAPSED_COUNT && (
         <Button
           variant="link"
           aria-expanded={expanded}
-          onClick={() => {
-            setExpanded(!expanded);
-            setQuery('');
-          }}
+          onClick={() => setExpanded(!expanded)}
         >
           {expanded ? 'Show less' : `Show all ${filtered.length} sites`}
         </Button>

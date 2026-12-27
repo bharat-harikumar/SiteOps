@@ -12,9 +12,22 @@ import { buildCategorySummaries } from "./categoryView";
 import type { Entry, EntryType } from "./entryFormat";
 
 /** Entries added up per work, material or machine; each opens its own list. */
-export default function CategoryGrid({ entries, type, siteId }: { entries: Entry[]; type: EntryType; siteId: string }) {
+export default function CategoryGrid({
+  entries,
+  type,
+  siteId,
+  sort,
+  query,
+}: {
+  entries: Entry[];
+  type: EntryType;
+  siteId: string;
+  sort: string;
+  /** The filters in force, passed on to the list that opens. */
+  query: string;
+}) {
   const today = useLocalToday();
-  const summaries = buildCategorySummaries(entries, type);
+  const summaries = buildCategorySummaries(entries, type, sort);
   if (summaries.length === 0) return <EmptyState title="Nothing here" hint="No entries match. Try other dates, or clear the filters" />;
 
   return (
@@ -22,7 +35,7 @@ export default function CategoryGrid({ entries, type, siteId }: { entries: Entry
       {summaries.map((summary) => (
         <li key={summary.key}>
           <ListRow
-            href={`/app/sites/${siteId}/operations/${type}/${encodeURIComponent(summary.key)}`}
+            href={`/app/sites/${siteId}/operations/${type}/${encodeURIComponent(summary.key)}${query && `?${query}`}`}
             leading={<TypeIcon type={type} />}
             title={summary.key}
             subtitle={[

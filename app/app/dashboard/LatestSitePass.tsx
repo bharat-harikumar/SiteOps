@@ -44,14 +44,14 @@ export function LatestSitePass({
         <span className="block truncate text-sm text-ink-muted">
           {[site.currentPhase, site.location].filter(Boolean).join(', ')}
         </span>
-        <span className="mt-4.5 flex min-h-11 gap-3.5 whitespace-nowrap text-[0.84375rem] text-ink-muted">
+        <span className="mt-4.5 flex min-h-11 flex-wrap gap-x-3 gap-y-2 whitespace-nowrap text-[0.84375rem] text-ink-muted">
           {people !== undefined && <Fact value={people} emoji="👷" label="people" />}
           {tools?.ok && <Fact value={tools.data.itemCount} emoji="🧰" label="tools" />}
           {used !== null && <Fact value={<Amount mask="**%">{`${used}%`}</Amount>} emoji="💰" label="budget" />}
         </span>
       </span>
       <span className="pass-stub flex flex-col justify-between gap-2.5 p-card">
-        <span className="text-sm">Built</span>
+        <span className="text-sm">Progress</span>
         <span className="num text-4xl font-medium leading-none tracking-tight">{progress}%</span>
         <TapeScale percent={progress} label={`${progress}% built`} />
       </span>

@@ -94,7 +94,7 @@ export function LabourCostFields({
               error={errorFor(role.countName)}
               slider
             />
-            <Field id={wageId} label={`Pay per ${role.one} (₹)`} error={errorFor(role.wageName)}>
+            <Field id={wageId} label={`Pay per ${role.one} (₹)`} required={role.wageRules.required} error={errorFor(role.wageName)}>
               <TextInput
                 id={wageId}
                 type="number"

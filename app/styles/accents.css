@@ -1,0 +1,232 @@
+/* The app colour a person picks in Profile, per theme: lib/ui/accent.ts has the
+   names. Blue is the default. A picker circle carries data-accent itself, so it
+   shows its own colour. Contrast is checked by tests/ui/tokens.test.ts. */
+:root,
+[data-accent="blue"] {
+  --accent: #2a6cf0;
+  --accent-edge: #1a5cdf;
+  --on-accent: #ffffff;
+  --accent-text: #86b1ff;
+  --accent-soft: #243554;
+  --viz: #5d95fd;
+  --tile-viz: #689cfd;
+}
+[data-accent="sky"] {
+  --accent: #2ac0fd;
+  --accent-edge: #06ace7;
+  --on-accent: #051b26;
+  --accent-text: #70bce2;
+  --accent-soft: #193a4a;
+  --viz: #2ac0fd;
+  --tile-viz: #06ace7;
+}
+[data-accent="teal"] {
+  --accent: #1dcbbc;
+  --accent-edge: #0cb6a8;
+  --on-accent: #021d1a;
+  --accent-text: #72c2b8;
+  --accent-soft: #193c38;
+  --viz: #1dcbbc;
+  --tile-viz: #0cb6a8;
+}
+[data-accent="green"] {
+  --accent: #4fce74;
+  --accent-edge: #37bb62;
+  --on-accent: #0c1d10;
+  --accent-text: #7fc48d;
+  --accent-soft: #1f3d26;
+  --viz: #4fce74;
+  --tile-viz: #37bb62;
+}
+[data-accent="yellow"] {
+  --accent: #eac503;
+  --accent-edge: #d4b201;
+  --on-accent: #1d1804;
+  --accent-text: #c6b05f;
+  --accent-soft: #3e3511;
+  --viz: #eac503;
+  --tile-viz: #eac503;
+}
+[data-accent="honey"] {
+  --accent: #f0b56b;
+  --accent-edge: #dfa052;
+  --on-accent: #291a05;
+  --accent-text: #f3c284;
+  --accent-soft: #41372a;
+  --viz: #f0b56b;
+  --tile-viz: #f0a64f;
+}
+[data-accent="orange"] {
+  --accent: #fe904d;
+  --accent-edge: #f37513;
+  --on-accent: #251309;
+  --accent-text: #ea9c6f;
+  --accent-soft: #4d2c19;
+  --viz: #fe904d;
+  --tile-viz: #f37513;
+}
+[data-accent="red"] {
+  --accent: #d93539;
+  --accent-edge: #c71f2a;
+  --on-accent: #ffffff;
+  --accent-text: #f69089;
+  --accent-soft: #502825;
+  --viz: #fc5855;
+  --tile-viz: #fe6560;
+}
+[data-accent="pink"] {
+  --accent: #cd3688;
+  --accent-edge: #bb2279;
+  --on-accent: #ffffff;
+  --accent-text: #ed8fb9;
+  --accent-soft: #4d2839;
+  --viz: #ef58a5;
+  --tile-viz: #f65eab;
+}
+[data-accent="purple"] {
+  --accent: #9a4fdd;
+  --accent-edge: #8b3ecc;
+  --on-accent: #ffffff;
+  --accent-text: #c49bf3;
+  --accent-soft: #3d2d4e;
+  --viz: #b76efe;
+  --tile-viz: #bb79fd;
+}
+[data-accent="indigo"] {
+  --accent: #6d61eb;
+  --accent-edge: #6051d9;
+  --on-accent: #ffffff;
+  --accent-text: #a5a7fe;
+  --accent-soft: #313153;
+  --viz: #8a87fe;
+  --tile-viz: #908ffe;
+}
+[data-accent="grey"] {
+  --accent: #aab3b7;
+  --accent-edge: #97a0a4;
+  --on-accent: #14191c;
+  --accent-text: #acb2b5;
+  --accent-soft: #333637;
+  --viz: #aab3b7;
+  --tile-viz: #97a0a4;
+}
+[data-theme="light"],
+[data-theme="light"] [data-accent="blue"] {
+  --accent: #2a6cf0;
+  --accent-edge: #1a5cdf;
+  --on-accent: #ffffff;
+  --accent-text: #1154d6;
+  --accent-soft: #cbdcf9;
+  --viz: #4584fe;
+  --tile-viz: #689cfd;
+}
+[data-theme="light"][data-accent="sky"],
+[data-theme="light"] [data-accent="sky"] {
+  --accent: #0e7da8;
+  --accent-edge: #046e95;
+  --on-accent: #ffffff;
+  --accent-text: #00668b;
+  --accent-soft: #c3e0f0;
+  --viz: #0392c4;
+  --tile-viz: #06ace7;
+}
+[data-theme="light"][data-accent="teal"],
+[data-theme="light"] [data-accent="teal"] {
+  --accent: #0f8379;
+  --accent-edge: #09736a;
+  --on-accent: #ffffff;
+  --accent-text: #076b62;
+  --accent-soft: #c4e2dd;
+  --viz: #0f998d;
+  --tile-viz: #0cb6a8;
+}
+[data-theme="light"][data-accent="green"],
+[data-theme="light"] [data-accent="green"] {
+  --accent: #00873c;
+  --accent-edge: #067635;
+  --on-accent: #ffffff;
+  --accent-text: #026f31;
+  --accent-soft: #c8e3cc;
+  --viz: #089d49;
+  --tile-viz: #37bb62;
+}
+[data-theme="light"][data-accent="yellow"],
+[data-theme="light"] [data-accent="yellow"] {
+  --accent: #eac503;
+  --accent-edge: #d4b201;
+  --on-accent: #251f07;
+  --accent-text: #6f5c01;
+  --accent-soft: #e3dbbc;
+  --viz: #a0860a;
+  --tile-viz: #eac503;
+}
+[data-theme="light"][data-accent="honey"],
+[data-theme="light"] [data-accent="honey"] {
+  --accent: #23292d;
+  --accent-edge: #171b1e;
+  --on-accent: #ffffff;
+  --accent-text: #824506;
+  --accent-soft: #ecdcc4;
+  --viz: #c97420;
+  --tile-viz: #f0a64f;
+}
+[data-theme="light"][data-accent="orange"],
+[data-theme="light"] [data-accent="orange"] {
+  --accent: #bd5700;
+  --accent-edge: #a64d07;
+  --on-accent: #ffffff;
+  --accent-text: #974603;
+  --accent-soft: #f4d3c1;
+  --viz: #d96604;
+  --tile-viz: #f37513;
+}
+[data-theme="light"][data-accent="red"],
+[data-theme="light"] [data-accent="red"] {
+  --accent: #d93539;
+  --accent-edge: #c71f2a;
+  --on-accent: #ffffff;
+  --accent-text: #bc0b20;
+  --accent-soft: #f7d0cc;
+  --viz: #f14d4c;
+  --tile-viz: #fe6560;
+}
+[data-theme="light"][data-accent="pink"],
+[data-theme="light"] [data-accent="pink"] {
+  --accent: #cd3688;
+  --accent-edge: #bb2279;
+  --on-accent: #ffffff;
+  --accent-text: #b11270;
+  --accent-soft: #f4cfde;
+  --viz: #e64f9d;
+  --tile-viz: #f65eab;
+}
+[data-theme="light"][data-accent="purple"],
+[data-theme="light"] [data-accent="purple"] {
+  --accent: #9a4fdd;
+  --accent-edge: #8b3ecc;
+  --on-accent: #ffffff;
+  --accent-text: #8233c2;
+  --accent-soft: #e1d4f3;
+  --viz: #ae64f3;
+  --tile-viz: #bb79fd;
+}
+[data-theme="light"][data-accent="indigo"],
+[data-theme="light"] [data-accent="indigo"] {
+  --accent: #6d61eb;
+  --accent-edge: #6051d9;
+  --on-accent: #ffffff;
+  --accent-text: #5847cf;
+  --accent-soft: #d5d8f9;
+  --viz: #7e75fe;
+  --tile-viz: #908ffe;
+}
+[data-theme="light"][data-accent="grey"],
+[data-theme="light"] [data-accent="grey"] {
+  --accent: #23292d;
+  --accent-edge: #171b1e;
+  --on-accent: #ffffff;
+  --accent-text: #586065;
+  --accent-soft: #d9dbdc;
+  --viz: #81898e;
+  --tile-viz: #97a0a4;
+}

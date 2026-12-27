@@ -88,15 +88,15 @@ test("editing a site shows the change at once, and reopening starts from the sav
   await page.getByRole("option", { name: "Blocked" }).click();
   await page.waitForTimeout(300);
   await expect(sheet.getByRole("combobox", { name: "Status" })).toContainText("Blocked");
-  await sheet.getByLabel("Current work stage").fill("Roof slab");
+  await sheet.getByLabel("Phase").fill("Roof slab");
   await sheet.getByRole("button", { name: "Save" }).click();
   await expect(sheet).toHaveCount(0);
   await expect(page.getByRole("img", { name: /now at Roof slab/ })).toBeVisible();
   await expect(page.getByText("Blocked")).toBeVisible();
 
   await page.getByRole("button", { name: "Edit site" }).click();
-  await sheet.getByLabel("Current work stage").fill("Not saved");
+  await sheet.getByLabel("Phase").fill("Not saved");
   await sheet.getByRole("button", { name: "Cancel" }).click();
   await page.getByRole("button", { name: "Edit site" }).click();
-  await expect(sheet.getByLabel("Current work stage")).toHaveValue("Roof slab");
+  await expect(sheet.getByLabel("Phase")).toHaveValue("Roof slab");
 });

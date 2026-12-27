@@ -66,40 +66,12 @@ export function deriveOperationsView(
   };
 }
 
-// E5: chips may all be deselected, but Apply is gated on at least one being
-// enabled — the user is told to select one rather than silently applying an
-// empty filter that yields nothing.
-export function canApplyFilters(enabledTypes: Set<SpendType>): boolean {
-  return enabledTypes.size > 0;
-}
-
 export function parseTypesParam(value: string | undefined): SpendType[] {
   if (!value) return [];
   return value
     .split(",")
     .map((item) => item.trim())
     .filter((item): item is SpendType => (SPEND_TYPES as readonly string[]).includes(item));
-}
-
-// Chip persistence (audit fix): Apply triggers router.push -> server re-render
-// -> client remount, so a purely-local enabledTypes would silently reset to
-// all-on. Encode chips in the URL as types=a,b and omit the param when all 4
-// are enabled (the default), so the common case keeps a clean URL.
-export function buildApplyFiltersUrl(
-  siteId: string,
-  filters: { from: string; to: string; sort: string },
-  enabledTypes: Set<SpendType>,
-): string {
-  const params = new URLSearchParams();
-  if (filters.from) params.set("from", filters.from);
-  if (filters.to) params.set("to", filters.to);
-  if (filters.sort) params.set("sort", filters.sort);
-  if (enabledTypes.size < SPEND_TYPES.length) {
-    params.set("types", SPEND_TYPES.filter((type) => enabledTypes.has(type)).join(","));
-  }
-  const qs = params.toString();
-  const base = `/app/sites/${siteId}/operations/all`;
-  return qs ? `${base}?${qs}` : base;
 }
 
 // --- Load more past the per-type cap (F15) ----------------------------------

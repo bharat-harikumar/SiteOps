@@ -70,8 +70,7 @@ test("home finds a site by tab and by name", async ({ page, tools }) => {
   const list = page.getByRole("region", { name: "All sites" });
   await list.getByRole("button", { name: "Blocked" }).click();
   await expect(list.getByText("No sites here")).toBeVisible();
-  await list.getByRole("button", { name: "All sites" }).click();
-  await list.getByRole("button", { name: /^Show all/ }).click();
+  await list.getByRole("button", { name: "All", exact: true }).click();
   await list.getByRole("searchbox", { name: "Search sites" }).fill(`kochi ${tools.toolId.slice(0, 8)}`);
   await expect(list.getByRole("link")).toHaveCount(1);
   await list.getByRole("link").click();
@@ -96,9 +95,11 @@ test("an admin edits a site from its page", async ({ page, tools }) => {
   await tools.asAdmin();
   await page.goto(`/app/sites/${tools.source}`);
   await page.getByRole("button", { name: "Edit site" }).click();
-  await page.getByLabel("Current work stage").fill("Roof slab");
+  await page.getByLabel("Phase").fill("Roof slab");
+  await page.getByLabel("Progress (%)").fill("37");
   await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("Roof slab")).toBeVisible();
+  await expect(page.getByText("Phase: Roof slab")).toBeVisible();
+  await expect(page.getByText("37%", { exact: true })).toBeVisible();
 });
 
 test("a half-typed entry survives a stray tap on the menu, and can be started again", async ({ page, tools }) => {
@@ -125,7 +126,7 @@ test("an entry is edited from its sheet, and Back returns to the list", async ({
   await page.getByRole("dialog", { name: "Brickwork" }).getByRole("link", { name: "Edit" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Edit labour" })).toBeVisible();
   await page.goBack();
-  await expect(page.getByRole("heading", { level: 1, name: "All entries" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "All operations" })).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
@@ -135,4 +136,43 @@ test("a wrong link leads home, not to a blank page", async ({ page, tools }) => 
   await expect(page.getByRole("heading", { level: 1, name: "Page not found" })).toBeVisible();
   await page.getByRole("link", { name: "Go to Home" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Sites" })).toBeVisible();
+});
+
+test("filters are named, follow into a type, and come off one at a time", async ({ page, tools }) => {
+  await tools.seedLabour(tools.source, 3);
+  await page.goto(`/app/sites/${tools.source}/operations/labour`);
+  await page.getByRole("button", { name: /^Filters/ }).click();
+  const sheet = page.getByRole("dialog", { name: "Filter entries" });
+  await sheet.getByRole("button", { name: "This month" }).click();
+  await sheet.getByRole("button", { name: "Lowest spend" }).click();
+  await sheet.getByRole("button", { name: "Show entries" }).click();
+  await expect(page).toHaveURL(/from=.*sort=lowest_spend/);
+  await expect(page.getByRole("button", { name: /^Filters/ })).toContainText("2 on");
+  await page.getByRole("button", { name: "Remove filter: Lowest spend" }).click();
+  await expect(page).not.toHaveURL(/sort=/);
+
+  await page.getByRole("link", { name: /^Brickwork/ }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Brickwork" })).toBeVisible();
+  await expect(page).toHaveURL(/from=/);
+  await expect(page.getByText("Total spent, filtered")).toBeVisible();
+
+  await page.getByRole("button", { name: /^Filters/ }).click();
+  await sheet.getByRole("button", { name: "Clear all" }).click();
+  await expect(page).not.toHaveURL(/from=/);
+  await expect(page.getByText("Total spent", { exact: true })).toBeVisible();
+
+  await page.goto(`/app/sites/${tools.source}/operations/all`);
+  await page.getByRole("button", { name: /^Filters/ }).click();
+  await sheet.getByRole("button", { name: "Material" }).click();
+  await sheet.getByRole("button", { name: "Show entries" }).click();
+  await expect(page).toHaveURL(/types=material/);
+  await expect(page.getByText("Nothing here")).toBeVisible();
+});
+
+test("the site stays in sight while an entry is filled in", async ({ page, tools }) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.goto(`/app/logs/new/${tools.categories.labour}?siteId=${tools.source}`);
+  await page.getByRole("button", { name: "Save entry" }).scrollIntoViewIfNeeded();
+  await page.mouse.wheel(0, 2000);
+  await expect(page.getByText("Reporting from")).toBeInViewport();
 });

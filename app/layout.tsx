@@ -3,6 +3,7 @@ import type { Viewport } from "next";
 import type { ReactNode } from "react";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 
+import { ACCENT_BOOT_SCRIPT } from "@/lib/ui/accent";
 import { HIDE_VALUES_BOOT_SCRIPT } from "@/lib/ui/privacy";
 import { STATUS_BAR_COLOR, THEME_BOOT_SCRIPT } from "@/lib/ui/theme";
 
@@ -50,11 +51,11 @@ export default function RootLayout({
   children: ReactNode;
 }) {
   return (
-    // suppressHydrationWarning: the boot script adds data-theme and data-privacy to
+    // suppressHydrationWarning: the boot script adds data-theme, data-accent and data-privacy to
     // <html> before React hydrates. Applies to this element only, not its children.
     <html lang="en" className={fontVariables} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT + HIDE_VALUES_BOOT_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT + ACCENT_BOOT_SCRIPT + HIDE_VALUES_BOOT_SCRIPT }} />
       </head>
       <body className="antialiased">
         <Providers>{children}</Providers>

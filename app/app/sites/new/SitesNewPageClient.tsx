@@ -92,7 +92,7 @@ export function SitesNewPageClient({ role, supervisors }: Props) {
           enterKeyHint="next"
         />
       </Field>
-      <Field id="phase" label="Current work stage">
+      <Field id="phase" label="Phase">
         <TextInput
           id="phase"
           value={currentPhase}

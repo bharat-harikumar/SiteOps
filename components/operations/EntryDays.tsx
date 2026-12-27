@@ -24,7 +24,7 @@ const editHref = (row: DayRow) => `/app/logs/${row.id}?type=${row.type}`;
 
 export type Day = { date: string; total: number; rows: DayRow[] };
 
-/** Entries by day. A tap on one shows all of it, with Edit and Delete; they sit beside it too where there is room. */
+/** Entries by day. A tap on one shows all of it, with Edit and Delete; they sit beside it too. */
 export function EntryDays({
   days,
   showType = false,
@@ -52,7 +52,7 @@ export function EntryDays({
               aside={
                 rows[0]?.type !== "incident" && (
                   <span className="num text-lg font-medium tracking-tight">
-                    <span className="sr-only">Day total </span>
+                    <span className="mr-1.5 text-sm font-normal tracking-normal text-ink-muted">Day total </span>
                     <Amount>{formatRupees(total)}</Amount>
                   </span>
                 )
@@ -71,11 +71,11 @@ export function EntryDays({
                     onClick={() => setOpenRow({ row, date })}
                     leading={showType && <TypeIcon type={row.type} />}
                     title={<span className="line-clamp-2">{title}</span>}
-                    subtitle={<span className="line-clamp-2">{subtitle}</span>}
+                    subtitle={<span className="line-clamp-2">{subtitle.replace(/(\d) /g, "$1\u00a0")}</span>}
                     value={row.type !== "incident" && <Amount>{formatRupees(row.spend)}</Amount>}
                     highlighted={target && highlighting}
                     actions={
-                      <div className={`-ml-2 flex ${showType ? "max-lg:hidden" : ""}`}>
+                      <div className="-ml-2 flex">
                         <IconLink label={`Edit ${title}`} icon={Pencil} href={editHref(row)} />
                         <IconButton
                           bare

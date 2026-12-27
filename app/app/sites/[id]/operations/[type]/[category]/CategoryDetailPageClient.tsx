@@ -3,18 +3,18 @@
 import { useDeferredValue, useMemo, useState } from "react";
 
 import EntryLogList from "@/components/operations/EntryLogList";
-import { FilterBar } from "@/components/operations/FilterBar";
-import { SortField, StageField } from "@/components/operations/FilterFields";
 import { ListSummary } from "@/components/operations/ListSummary";
 import ManpowerProgress from "@/components/operations/ManpowerProgress";
 import { buildGroupedRows, buildMaterialQuantityTotals, entryMatchesSearch } from "@/components/operations/categoryView";
+import { DATES, sortField, stageField } from "@/components/operations/entryFilters";
 import { type Entry, formatQuantityTotals } from "@/components/operations/entryFormat";
-import { countActiveFilters } from "@/components/operations/filterCount";
+import { FilterBar } from "@/components/ui/FilterBar";
 import { SearchInput } from "@/components/ui/SearchInput";
 import { PageHeading } from "@/components/ui/page-primitives";
 import type { EntryType } from "@/lib/db/queries/entries";
 import type { LabourProgress } from "@/lib/db/queries/labourTargets";
 import { useNavRouter } from "@/lib/nav/useNavRouter";
+import { activeFilters, filterQuery } from "@/lib/ui/filters";
 
 type Filters = {
   from: string;
@@ -23,8 +23,6 @@ type Filters = {
   sort: string;
 };
 
-const NO_FILTERS: Filters = { from: "", to: "", workStage: "", sort: "newest" };
-
 /** Every entry of one work type, material, machine or expense category. */
 export default function CategoryDetailPageClient({
   site,
@@ -32,7 +30,7 @@ export default function CategoryDetailPageClient({
   type,
   category,
   initialEntries,
-  initialFilters,
+  initialFilters: filters,
   highlightId = null,
   manpower = null,
   workStages,
@@ -50,7 +48,6 @@ export default function CategoryDetailPageClient({
   workStages: string[];
 }) {
   const router = useNavRouter();
-  const [filters, setFilters] = useState(initialFilters);
   const [search, setSearch] = useState("");
   const query = useDeferredValue(search); // Typing stays quick on a long list.
 
@@ -58,48 +55,33 @@ export default function CategoryDetailPageClient({
     () => initialEntries.filter((entry) => entryMatchesSearch(entry, type, query)),
     [initialEntries, type, query],
   );
-  const { totalSpend } = useMemo(() => buildGroupedRows(shown, type, initialFilters.sort), [shown, type, initialFilters.sort]);
+  const { totalSpend } = useMemo(() => buildGroupedRows(shown, type, filters.sort), [shown, type, filters.sort]);
   const quantity = useMemo(
     () => (type === "material" ? formatQuantityTotals(buildMaterialQuantityTotals(shown)) : null),
     [shown, type],
   );
 
-  function open(next: Filters) {
-    const params = new URLSearchParams();
-    if (next.from) params.set("from", next.from);
-    if (next.to) params.set("to", next.to);
-    if (next.workStage) params.set("workStage", next.workStage);
-    if (next.sort !== "newest") params.set("sort", next.sort);
-    const base = `/app/sites/${siteId}/operations/${type}/${encodeURIComponent(category)}`;
-    router.replace(params.size ? `${base}?${params}` : base);
-  }
-  const set = (patch: Partial<Filters>) => setFilters((current) => ({ ...current, ...patch }));
+  const fields = [DATES, stageField(workStages), sortField("newest")];
+  const base = `/app/sites/${siteId}/operations/${type}/${encodeURIComponent(category)}`;
 
   const list = (
     <>
       <FilterBar
-        applied={initialFilters}
-        range={filters}
-        onRange={set}
-        activeCount={countActiveFilters({ ...initialFilters, from: "", to: "" })}
-        onApply={() => open(filters)}
-        onClear={() => {
-          setFilters(NO_FILTERS);
-          open(NO_FILTERS);
+        fields={fields}
+        values={filters}
+        onApply={(next) => {
+          const params = filterQuery(fields, next);
+          router.replace(params ? `${base}?${params}` : base);
         }}
-        onDismiss={() => setFilters(initialFilters)}
-      >
-        <StageField value={filters.workStage} onChange={(workStage) => set({ workStage })} stages={workStages} />
-        <SortField value={filters.sort} onChange={(sort) => set({ sort })} withSpend />
-      </FilterBar>
+      />
       {initialEntries.length > 5 && (
         <SearchInput label="Search remarks and amounts" placeholder="Search remarks or amount" value={search} onChange={setSearch} />
       )}
-      <ListSummary count={shown.length} spend={totalSpend} extra={quantity} limited />
+      <ListSummary count={shown.length} spend={totalSpend} extra={quantity} limited filtered={Boolean(query.trim()) || activeFilters(fields.slice(0, -1), filters, null).length > 0} />
       <EntryLogList
         type={type}
         entries={shown}
-        sort={initialFilters.sort}
+        sort={filters.sort}
         highlightId={highlightId}
         onDeleted={() => router.refresh()}
       />

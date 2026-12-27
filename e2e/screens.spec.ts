@@ -114,7 +114,9 @@ for (const role of ["Supervisor", "Admin"] as const) {
           await page.setViewportSize({ width, height: 900 });
           await checkScreen(page, path, screen.heading);
         }
-        expect(errors).toEqual([]);
+        // Admin lists show the sites of tests running beside this one, which may be gone by now.
+        const goneSite = (text: string) => /404 .*\/api\/sites\//.test(text) && !text.includes(tools.source);
+        expect(errors.filter((text) => !goneSite(text))).toEqual([]);
       });
 
       test(`${screen.name}: tap targets`, async ({ page, tools }) => {

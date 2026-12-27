@@ -9,11 +9,6 @@ import { UnitSelect, type UnitOption } from "./UnitSelect";
 
 export type FieldValue = string | number | SubcategoryOption | UnitOption | null;
 
-const HINTS: Record<string, string> = {
-  remarks: "Anything the office should know",
-  description: "What happened, or what it was for",
-};
-
 export const isCounted = (field: EntryField) => field.name === "count";
 
 /** One field of an entry form, drawn as its kind asks. */
@@ -76,7 +71,7 @@ export function EntryFieldRow({
 
   const money = field.kind === "number" && /cost|amount/i.test(field.name);
   return (
-    <Field id={id} label={money ? `${field.label} (₹)` : field.label} hint={hint} error={error}>
+    <Field id={id} label={money ? `${field.label} (₹)` : field.label} required={field.required} hint={hint} error={error}>
       {field.kind === "select" ? (
         <Select
           id={id}
@@ -92,7 +87,7 @@ export function EntryFieldRow({
           value={text}
           onChange={(e) => onChange(e.target.value)}
           required={field.required}
-          placeholder={HINTS[field.name]}
+          placeholder={field.placeholder}
         />
       ) : field.kind === "date" ? (
         <DatePicker id={id} value={text} onChange={onChange} clearable={!field.required} />

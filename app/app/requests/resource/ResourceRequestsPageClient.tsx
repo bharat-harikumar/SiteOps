@@ -5,6 +5,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { RequestStatusTag } from '@/components/requests/ReviewCard';
 import type { RequestStatus } from '@/components/requests/useReviewQueue';
 import { Button } from '@/components/ui/Button';
+import { FilterBar } from '@/components/ui/FilterBar';
 import { Field, TextArea } from '@/components/ui/Field';
 import { ListRow } from '@/components/ui/ListRow';
 import { EmptyState, ErrorNotice, PageHeading, SectionHeading } from '@/components/ui/page-primitives';
@@ -18,6 +19,7 @@ import { IDEMPOTENCY_HEADER } from '@/lib/http/idempotencyKey';
 import { useApiQuery } from '@/lib/http/useApiQuery';
 import { ago } from '@/lib/ui/ago';
 import { useDraft } from '@/lib/ui/draft';
+import { startValues, type FilterField } from '@/lib/ui/filters';
 import { toastClientError, toastSuccess } from '@/lib/ui/toast';
 
 type RequestType = 'Labour' | 'Materials' | 'Money' | 'Machinery';
@@ -41,6 +43,15 @@ const TYPES = [
 ] as const;
 
 const ICONS = { Labour: 'labour', Materials: 'material', Money: 'expense', Machinery: 'machinery' };
+const FILTERS: FilterField[] = [
+  {
+    kind: 'one',
+    key: 'status',
+    label: 'Answer',
+    start: '',
+    options: [{ value: '', label: 'All' }, ...['Pending', 'Approved', 'Declined'].map((value) => ({ value, label: value }))],
+  },
+];
 const FIRST = 5; // So the form below stays within reach.
 const MIN_TEXT = 10; // The server refuses anything shorter.
 
@@ -55,6 +66,8 @@ export function ResourceRequestsPageClient({
   const { data = initialRequests, error, mutate } = useApiQuery<ResourceRequest[]>('/api/requests/resource', {
     fallbackData: initialRequests,
   });
+  const [filters, setFilters] = useState(() => startValues(FILTERS));
+  const shown = data.filter((request) => !filters.status || request.status === filters.status);
   const [showAll, setShowAll] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const open = data.find((request) => request.requestId === openId);
@@ -66,11 +79,14 @@ export function ResourceRequestsPageClient({
       <div className="cols">
         <div>
           {error && <ErrorNotice message="This list may be out of date." onRetry={() => void mutate()} />}
+          {data.length > 0 && <FilterBar fields={FILTERS} values={filters} onApply={setFilters} noun="requests" />}
           {data.length === 0 ? (
             <EmptyState title="No requests yet" hint="Ask for people, materials, money or a machine, and follow the answer here" />
+          ) : shown.length === 0 ? (
+            <EmptyState title={`No ${filters.status.toLowerCase()} requests`} hint="Remove the filter to see the rest" />
           ) : (
             <ul className="grid gap-row">
-              {(showAll ? data : data.slice(0, FIRST)).map((request) => (
+              {(showAll ? shown : shown.slice(0, FIRST)).map((request) => (
                 <li key={request.requestId}>
                   <ListRow
                     onClick={() => setOpenId(request.requestId)}
@@ -83,9 +99,9 @@ export function ResourceRequestsPageClient({
               ))}
             </ul>
           )}
-          {data.length > FIRST && (
+          {shown.length > FIRST && (
             <Button variant="link" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>
-              {showAll ? 'Show less' : `Show all ${data.length}`}
+              {showAll ? 'Show less' : `Show all ${shown.length}`}
             </Button>
           )}
         </div>

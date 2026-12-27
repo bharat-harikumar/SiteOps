@@ -11,7 +11,7 @@ export type CategorySummary = {
   lastActivity: string;
 };
 
-export function buildCategorySummaries(entries: Entry[], type: EntryType): CategorySummary[] {
+export function buildCategorySummaries(entries: Entry[], type: EntryType, sort = "highest_spend"): CategorySummary[] {
   const map = new Map<string, CategorySummary>();
   for (const entry of entries) {
     const key = gridCategoryKey(entry, type);
@@ -22,7 +22,12 @@ export function buildCategorySummaries(entries: Entry[], type: EntryType): Categ
     if (date > prev.lastActivity) prev.lastActivity = date;
     map.set(key, prev);
   }
-  return [...map.values()].sort((a, b) => b.totalSpend - a.totalSpend || a.key.localeCompare(b.key));
+  const flip = sort === "oldest" || sort === "lowest_spend" ? -1 : 1;
+  const bySpend = sort === "highest_spend" || sort === "lowest_spend";
+  return [...map.values()].sort(
+    (a, b) =>
+      flip * (bySpend ? b.totalSpend - a.totalSpend : b.lastActivity.localeCompare(a.lastActivity)) || a.key.localeCompare(b.key),
+  );
 }
 
 export function entryMatchesSearch(entry: Entry, type: EntryType, query: string): boolean {

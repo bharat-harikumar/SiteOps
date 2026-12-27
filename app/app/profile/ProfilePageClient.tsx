@@ -20,6 +20,7 @@ import { toastClientError, toastSuccess } from '@/lib/ui/toast';
 import { usePrivacyMode } from '@/lib/ui/usePrivacyMode';
 import { useTheme } from '@/lib/ui/useTheme';
 
+import { AccentPicker } from './AccentPicker';
 import { DangerZone } from './DangerZone';
 import { ProfileDetailsForm } from './ProfileDetailsForm';
 
@@ -118,6 +119,7 @@ export function ProfilePageClient({
           <Card className="grid gap-card">
             <SectionHeading>Appearance</SectionHeading>
             <Segmented<ThemePreference> label="Appearance" value={preference} onChange={setPreference} options={THEMES} />
+            <AccentPicker />
           </Card>
 
           {isAdmin ? (

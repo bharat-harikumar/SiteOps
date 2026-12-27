@@ -48,7 +48,7 @@ export function Button({
   );
 }
 
-/** A round button that is only an icon. `badge` puts a dot on it; say what it means in `label`.
+/** A round button that is only an icon. `badge` puts a dot or a count on it; say what it means in `label`.
  *  `bare` drops the surface, for buttons inside a row that is already raised. */
 export function IconButton({
   label,
@@ -63,7 +63,7 @@ export function IconButton({
   label: string;
   icon: LucideIcon;
   tone?: "default" | "danger";
-  badge?: boolean;
+  badge?: boolean | number;
   bare?: boolean;
 }) {
   return (
@@ -74,7 +74,15 @@ export function IconButton({
       {...props}
     >
       <Icon className="size-5" strokeWidth={1.7} aria-hidden />
-      {badge && <span className="absolute right-2.75 top-2.5 size-2 rounded-full bg-danger" aria-hidden />}
+      {badge === true && <span className="absolute right-2.75 top-2.5 size-2 rounded-full bg-danger" aria-hidden />}
+      {typeof badge === "number" && badge > 0 && (
+        <span
+          className="num absolute -right-1 -top-1 grid h-5.5 min-w-5.5 place-items-center rounded-full bg-accent px-1.5 text-xs font-semibold leading-none text-on-accent"
+          aria-hidden
+        >
+          {badge > 99 ? "99+" : badge}
+        </span>
+      )}
     </button>
   );
 }

@@ -91,7 +91,7 @@ export function AppHeader({ initialUnread = 0 }: Props) {
         <IconButton
           label={unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'}
           icon={Bell}
-          badge={unread > 0}
+          badge={unread}
           onClick={() => router.push('/app/notifications')}
         />
         <IconButton
