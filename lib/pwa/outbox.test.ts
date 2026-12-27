@@ -112,6 +112,10 @@ it.each([
   ["DELETE", "/api/entries/1", false],
   ["POST", "/api/sites/1/tools", false],
   ["POST", "/api/transfers/1", false],
+  ["POST", "/api/sites/s1/stage-finished", true],
+  ["PUT", "/api/sites/s1/stage-list", false],
+  ["POST", "/api/sites/s1/restore", false],
+  ["POST", "/api/sites/s1/x/stage-finished", false],
 ])("%s %s is kept: %s", (method, path, kept) => {
   expect(isKeepable(method, path)).toBe(kept);
 });

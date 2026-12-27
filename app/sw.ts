@@ -26,7 +26,7 @@ import {
   type OutboxState,
 } from "../lib/pwa/outbox";
 import { outboxStore } from "../lib/pwa/outboxStore";
-import { IDEMPOTENCY_HEADER } from "../lib/http/idempotencyKey";
+import { IDEMPOTENCY_HEADER, KEPT_AT_HEADER } from "../lib/http/idempotencyKey";
 import { isLiveToolPath } from "../lib/pwa/toolRequests";
 import {
   ANONYMOUS_USER,
@@ -110,7 +110,7 @@ async function applyUserSwitch(nextUserId: string) {
   await cache.put(USER_META_KEY, new Response(nextUserId));
 }
 
-// Entries and transfers saved without signal. The rules are in lib/pwa/outbox.ts.
+// Entries, transfers and finished stages saved without signal. The rules are in lib/pwa/outbox.ts.
 const SYNC_TAG = "siteops-outbox";
 
 async function outboxState(sent = 0): Promise<OutboxState> {
@@ -146,7 +146,7 @@ async function whoIsSignedIn(): Promise<string | null> {
 async function postKept(write: KeptWrite) {
   const response = await fetch(write.path, {
     method: "POST",
-    headers: { "content-type": "application/json", [IDEMPOTENCY_HEADER]: write.id },
+    headers: { "content-type": "application/json", [IDEMPOTENCY_HEADER]: write.id, [KEPT_AT_HEADER]: String(write.savedAt) },
     body: write.body,
     signal: AbortSignal.timeout(SAVE_DEADLINE_MS),
   });

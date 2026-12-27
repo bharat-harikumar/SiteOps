@@ -5,7 +5,7 @@ import { DELETE, PATCH } from "./route";
 
 const {
   mockRequireCapability, mockSelect, mockDelete, mockInvalidateOverview, mockRunNonCritical, mockCountUsage,
-  mockTransaction, mockUpdate, mockLock, mockRewrite, mockDeleteTargets,
+  mockTransaction, mockUpdate, mockLock, mockRewrite, mockDeleteTargets, mockCountLists,
 } = vi.hoisted(() => ({
   mockCountUsage: vi.fn(),
   mockTransaction: vi.fn(),
@@ -13,6 +13,7 @@ const {
   mockLock: vi.fn(),
   mockRewrite: vi.fn(),
   mockDeleteTargets: vi.fn(),
+  mockCountLists: vi.fn(),
   mockInvalidateOverview: vi.fn().mockResolvedValue(undefined),
   mockRunNonCritical: vi.fn(),
   mockRequireCapability: vi.fn(),
@@ -39,6 +40,8 @@ vi.mock("@/lib/catalog/rewriteEntryNames", () => ({
   rewriteEntryNames: mockRewrite,
   deleteLabourTargets: mockDeleteTargets,
 }));
+
+vi.mock("@/lib/db/queries/siteStages", () => ({ countStageLists: mockCountLists }));
 
 vi.mock("@/lib/cache/invalidate", () => ({
   invalidateCategoryTreeCache: vi.fn().mockResolvedValue(undefined),
@@ -100,6 +103,17 @@ describe("DELETE subcategory usage guard", () => {
     expect(res.status).toBe(409);
     expect(body.error.message).toMatch(/deactivate/i);
     expect(mockDelete).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["Work Stage", 2, 409],
+    ["Work Stage", 0, 200],
+    ["Materials", 2, 200],
+  ])("a %s item on %i site stage lists answers %i", async (categoryName, lists, status) => {
+    mockReads([{ categoryId: "c1", name: "Plastering" }], [{ name: categoryName }], 0);
+    mockCountLists.mockResolvedValue(lists);
+    expect((await DELETE(deleteReq(), ctx)).status).toBe(status);
+    expect(mockDelete).toHaveBeenCalledTimes(status === 200 ? 1 : 0);
   });
 
   it("deletes when usage count is zero", async () => {

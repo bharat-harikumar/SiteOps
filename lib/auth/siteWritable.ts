@@ -33,8 +33,9 @@ export async function assertSiteWritable(input: {
     where: (t, { eq }) => eq(t.siteId, siteId),
     // budget/name are a superset of what the four entry routes need: expenses
     // reads budget for its threshold notification. Selecting them here keeps
-    // every caller at exactly one site lookup instead of two.
-    columns: { supervisorId: true, archivedAt: true, isDeleted: true, budget: true, name: true },
+    // every caller at exactly one site lookup instead of two. status: finishing
+    // the last stage offers to complete a site that is not completed yet.
+    columns: { supervisorId: true, archivedAt: true, isDeleted: true, budget: true, name: true, status: true },
   });
 
   // Archived folds into 404 exactly as the routes have always done — an

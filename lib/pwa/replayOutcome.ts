@@ -26,6 +26,8 @@ const WRITE_LABELS: Record<string, string> = {
   "/api/transfers": "Transfer",
 };
 
+export const isStageFinishedPath = (path: string) => /^\/api\/sites\/[^/]+\/stage-finished$/.test(path);
+
 // One line for the user about an offline write the server refused, naming what
 // it was so they can enter it again.
 export function describeRejectedWrite(input: {
@@ -33,6 +35,12 @@ export function describeRejectedWrite(input: {
   body: unknown;
   serverMessage: string | null;
 }): string {
+  if (isStageFinishedPath(input.pathname)) {
+    const change = input.body as { stage?: unknown; finishedOn?: unknown } | null;
+    const what =
+      typeof change?.stage === "string" ? `"${change.stage} is ${change.finishedOn ? "finished" : "open again"}"` : "Stage change";
+    return `Offline ${what} was not saved: ${input.serverMessage ?? "the server rejected it"}. Please check it on the Work stages page.`;
+  }
   const label = WRITE_LABELS[input.pathname] ?? "entry";
   const date = (input.body as { date?: unknown } | null)?.date;
   const when = typeof date === "string" && date ? ` for ${date}` : "";
