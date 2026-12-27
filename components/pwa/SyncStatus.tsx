@@ -1,6 +1,7 @@
 "use client";
 
 import { CloudOff } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useSWRConfig } from "swr";
@@ -20,6 +21,7 @@ const changes = (count: number) => `${count} ${count === 1 ? "change" : "changes
 export function SyncStatus() {
   const [waiting, setWaiting] = useState(0);
   const { mutate } = useSWRConfig();
+  const router = useRouter();
 
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
@@ -30,7 +32,9 @@ export function SyncStatus() {
       setWaiting(state.waiting);
       if (state.sent > 0) {
         toastSuccess(`${changes(state.sent)} sent`);
-        void mutate(() => true); // Totals and lists on screen now include them.
+        // Totals and lists on screen now include them, those drawn on the server too.
+        void mutate(() => true);
+        router.refresh();
       }
       for (const notice of state.notices) {
         // Stays until dismissed: one that fades would let the loss go unnoticed.
@@ -55,7 +59,7 @@ export function SyncStatus() {
       window.removeEventListener("online", send);
       document.removeEventListener("visibilitychange", send);
     };
-  }, [mutate]);
+  }, [mutate, router]);
 
   if (waiting === 0) return null;
   return (

@@ -63,36 +63,38 @@ export default function StageSummaryClient({
     <>
       <PageHeading title="Work stages" subtitle={siteName} />
       <div className="cols">
-        <div className="grid! gap-card max-lg:order-2">
+        <div>
           <StageProgress stages={stages} siteStatus={siteStatus} onChoose={() => setChoosing(true)} />
-          {listed.length > 0 && (
-            <ul className="grid gap-card" aria-label="Stages of this job">
-              {listed.map((item) => {
-                const row = rowOf.get(item.stage);
-                const status = <StageStatus siteId={siteId} item={item} siteLast={stages.lastDate} />;
-                return row ? (
-                  card(row, status)
-                ) : (
-                  <li key={item.stage} className="raised rounded-card">
-                    <p className="px-card pt-card text-lg font-medium leading-tight tracking-tight [overflow-wrap:anywhere]">{item.stage}</p>
-                    {status}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-          {listed.length > 0 && extra.length > 0 && <SectionHeading>Also logged, not on the list</SectionHeading>}
-          {rows.length === 0 && listed.length === 0 && (
-            <EmptyState title="Nothing logged yet" hint="Costs show here once entries are logged for this site" />
-          )}
-          {extra.length + untagged.length > 0 && (
-            <ul className="grid gap-card" aria-label={listed.length > 0 ? "Other costs" : "Costs by stage"}>
-              {extra.map((row) =>
-                card(row, listed.length > 0 && canList.has(row.label) && <AddToList siteId={siteId} stage={row.label} listed={listed} />),
-              )}
-              {untagged.map((row) => card(row))}
-            </ul>
-          )}
+          <div className="grid gap-card max-lg:order-2">
+            {listed.length > 0 && (
+              <ul className="grid gap-card" aria-label="Stages of this job">
+                {listed.map((item) => {
+                  const row = rowOf.get(item.stage);
+                  const status = <StageStatus siteId={siteId} item={item} siteLast={stages.lastDate} />;
+                  return row ? (
+                    card(row, status)
+                  ) : (
+                    <li key={item.stage} className="raised rounded-card">
+                      <p className="px-card pt-card text-lg font-medium leading-tight tracking-tight [overflow-wrap:anywhere]">{item.stage}</p>
+                      {status}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            {listed.length > 0 && extra.length > 0 && <SectionHeading>Also logged, not on the list</SectionHeading>}
+            {rows.length === 0 && listed.length === 0 && (
+              <EmptyState title="Nothing logged yet" hint="Costs show here once entries are logged for this site" />
+            )}
+            {extra.length + untagged.length > 0 && (
+              <ul className="grid gap-card" aria-label={listed.length > 0 ? "Other costs" : "Costs by stage"}>
+                {extra.map((row) =>
+                  card(row, listed.length > 0 && canList.has(row.label) && <AddToList siteId={siteId} stage={row.label} listed={listed} />),
+                )}
+                {untagged.map((row) => card(row))}
+              </ul>
+            )}
+          </div>
         </div>
         <div>
           <Tile>
@@ -127,7 +129,8 @@ function StageProgress({ stages, siteStatus, onChoose }: { stages: SiteStages; s
   const count = countStages(stages.listed);
   const percent = progressOf(siteStatus, count);
   return (
-    <Card className="grid gap-3.25">
+    // First on a phone too, above what it all cost.
+    <Card className="grid gap-3.25 max-lg:-order-1">
       <SectionHeading
         aside={
           <Button variant="link" onClick={onChoose}>
