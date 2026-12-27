@@ -16,7 +16,7 @@ async function fillLabour(page: Page, stage: string) {
   await page.getByRole("option", { name: "Shuttering" }).first().click();
   await page.getByRole("combobox", { name: "Work stage" }).click();
   await page.getByRole("option", { name: stage }).click();
-  await page.getByLabel("People", { exact: true }).fill("3");
+  await page.getByRole("spinbutton", { name: /^People/ }).fill("3");
   await page.getByLabel("Pay per person (₹)").fill("900");
 }
 
