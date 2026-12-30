@@ -63,6 +63,17 @@ test.each(LOOKS)("%s %s defines every token", (theme, accent) => {
   expect(Object.keys(tokensOf(theme, accent)).sort()).toEqual(Object.keys(tokensOf("dark", "blue")).sort());
 });
 
+// Cards must stand out from the page in sunlight, not only by their shadow.
+test("light cards are clearly lighter than the page", () => {
+  const { page, card } = tokensOf("light", "blue");
+  expect((luminance(card) + 0.05) / (luminance(page) + 0.05)).toBeGreaterThanOrEqual(1.2);
+});
+
+test("fields always show their outline", () => {
+  const surfaces = readFileSync("app/styles/surfaces.css", "utf8");
+  expect(surfaces).toMatch(/\.field-box \{\s*border: 1px solid var\(--field-line\);/);
+});
+
 test("the status bar has one colour in CSS, the page head and the install manifest", () => {
   const manifest = JSON.parse(readFileSync("public/manifest.json", "utf8"));
   expect(css).toContain(`--status-bar: ${STATUS_BAR_COLOR};`);

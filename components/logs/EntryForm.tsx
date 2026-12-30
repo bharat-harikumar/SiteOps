@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { confirmDialog } from "@/lib/ui/confirm";
 import { notifyError, notifyGenericError } from "@/lib/ui/toast";
 
+import { refreshHome } from "@/lib/client/home";
 import { requestJson } from "@/lib/http/client";
 import { IDEMPOTENCY_HEADER } from "@/lib/http/idempotencyKey";
 import { useApiResult } from "@/lib/http/useApiQuery";
@@ -323,6 +324,7 @@ function FilledForm({
       return;
     }
     toast.success("Entry saved");
+    void refreshHome();
     const spend = kind === "material" || kind === "expense" || kind === "labour" || kind === "machinery";
     if (spend && res.data) {
       router.replace(entrySuccessDestination(res.data as Entry, kind, siteId ?? ""));
@@ -350,6 +352,7 @@ function FilledForm({
       return;
     }
     toast.success("Entry deleted");
+    void refreshHome();
     router.replace(successDestination());
   }
 

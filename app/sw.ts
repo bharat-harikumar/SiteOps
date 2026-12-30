@@ -6,7 +6,6 @@ import {
   NetworkFirst,
   NetworkOnly,
   Serwist,
-  StaleWhileRevalidate,
   type NetworkFirstOptions,
   type PrecacheEntry,
   type StrategyHandler,
@@ -214,14 +213,18 @@ const serwist = new Serwist({
     {
       // Cache GET /api/* responses, excluding admin and live data — those must
       // always reflect current server state for security and freshness.
+      // Network first: the page already shows its last figures from memory, so a
+      // kept answer here would only make its refresh bring back old ones. The
+      // copy is for no signal, or a server slower than 3 seconds.
       matcher: ({ request, sameOrigin, url }) =>
         sameOrigin &&
         request.method === "GET" &&
         url.pathname.startsWith("/api/") &&
         !url.pathname.startsWith("/api/admin") &&
         !url.pathname.startsWith("/api/admin/live-feed"),
-      handler: new StaleWhileRevalidate({
+      handler: new NetworkFirst({
         cacheName: API_CACHE,
+        networkTimeoutSeconds: 3,
         plugins: [
           userScopedCachePlugin,
           new ExpirationPlugin({

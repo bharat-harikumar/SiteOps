@@ -9,6 +9,7 @@ import { ToolSummaryTile } from '@/components/tools/ToolSummaryTile';
 import { ButtonLink } from '@/components/ui/ButtonLink';
 import { PageHeading } from '@/components/ui/page-primitives';
 import { can } from '@/lib/auth/capabilities';
+import { useApiQuery } from '@/lib/http/useApiQuery';
 import { parseDateValue } from '@/lib/ui/localDate';
 import { useLocalToday } from '@/lib/ui/useLocalToday';
 
@@ -18,8 +19,10 @@ import { LatestSitePass } from './LatestSitePass';
 import { SitesList } from './SitesList';
 import type { SiteRowData } from './SiteRow';
 
-export function DashboardPageClient({ data, showToolTile = false }: { data: DashboardData; showToolTile?: boolean }) {
+export function DashboardPageClient({ data: initial, showToolTile = false }: { data: DashboardData; showToolTile?: boolean }) {
   const today = useLocalToday();
+  // The page may be a copy from the last visit; this brings it up to date.
+  const { data = initial } = useApiQuery<DashboardData>('/api/dashboard', { fallbackData: initial });
   const sites: SiteRowData[] = data.sites.map((s) => ({
     id: s.siteId,
     name: s.name,
@@ -49,7 +52,7 @@ export function DashboardPageClient({ data, showToolTile = false }: { data: Dash
         <div>
           {latest && <DailySpendTile />}
           {latest && <LatestSitePass site={{ ...latest, id: latest.siteId }} />}
-          <SitesList sites={sites} canCreate={canCreate} />
+          <SitesList sites={sites} latestId={latest?.siteId} canCreate={canCreate} />
         </div>
         <div>
           {showToolTile && <ToolSummaryTile />}

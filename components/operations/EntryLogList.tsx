@@ -5,6 +5,7 @@ import { toast } from "sonner";
 
 import { EmptyState } from "@/components/ui/page-primitives";
 import type { EntryType } from "@/lib/db/queries/entries";
+import { refreshHome } from "@/lib/client/home";
 import { requestJson } from "@/lib/http/client";
 import { notifyError } from "@/lib/ui/toast";
 
@@ -61,6 +62,7 @@ export default function EntryLogList({
       return;
     }
     toast.success("Entry deleted");
+    void refreshHome();
     onDeleted?.();
   }
 

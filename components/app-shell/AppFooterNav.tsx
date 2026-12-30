@@ -3,6 +3,7 @@
 import { ArrowRightLeft, BarChart3, FileText, Home, Plus, User } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import type { CSSProperties } from 'react';
 
 import { can } from '@/lib/auth/capabilities';
 import type { Role } from '@/lib/auth/roles';
@@ -26,6 +27,9 @@ export function AppFooterNav({ role }: { role: Role }) {
       : [{ label: 'Profile', icon: User, href: '/app/profile', active: pathname === '/app/profile' }]),
   ];
 
+  const tabs = navItems.filter((item) => !item.primary);
+  const activeTab = tabs.findIndex((item) => item.active);
+
   // Links, not router.push buttons: they prefetch the tab (faster switches) and
   // keep long-press / open-in-new-tab working.
   // One nav for both layouts, moved by CSS: a dock on phones, a rail from 1024px.
@@ -37,6 +41,13 @@ export function AppFooterNav({ role }: { role: Role }) {
       <p className="hidden lg:-order-2 pb-2 pt-1 text-[1.0625rem] font-medium lg:block" aria-hidden>
         SiteOps
       </p>
+      <span
+        aria-hidden
+        className="dock-marker"
+        data-on={activeTab >= 0 ? '' : undefined}
+        // The big button sits after the second tab.
+        style={{ '--tab': Math.max(activeTab, 0), '--past-button': activeTab > 1 ? 1 : 0 } as CSSProperties}
+      />
       {navItems.map((item) =>
         item.primary ? (
           <Link
@@ -53,7 +64,7 @@ export function AppFooterNav({ role }: { role: Role }) {
             key={item.href}
             href={item.href}
             aria-current={item.active ? 'page' : undefined}
-            className={`pressable grid min-h-14 min-w-0 flex-1 content-center justify-items-center gap-1.5 rounded-control text-xs leading-none lg:w-full lg:flex-none lg:py-2.5 ${
+            className={`pressable relative grid min-h-14 min-w-0 flex-1 content-center justify-items-center gap-1.5 rounded-control text-xs leading-none lg:h-16 lg:w-full lg:flex-none ${
               item.active ? 'font-semibold text-accent-text' : 'text-ink-muted hover:text-ink'
             }`}
           >

@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
 import { Select } from "@/components/ui/Select";
-import { useApiQuery } from "@/lib/http/useApiQuery";
+import { useApiResult } from "@/lib/http/useApiQuery";
 
 import { ReviewCard } from "./ReviewCard";
 import type { Decision, RequestStatus } from "./useReviewQueue";
@@ -45,10 +45,13 @@ export function FieldReviewCard({
   const asksForSub = prefix === SUBCATEGORY_REVIEW;
   const choosing = Boolean(prefix) && request.status === "Pending";
 
-  const { data: categories } = useApiQuery<{ categoryId: string; name: string }[]>(choosing ? "/api/forms/categories" : null);
-  const { data: tree } = useApiQuery<{ subcategories: { subcategoryId: string; name: string }[] }>(
+  // useApiResult, like the entry forms: they share these keys, so the shape must match.
+  const { data: categoriesRes } = useApiResult<{ categoryId: string; name: string }[]>(choosing ? "/api/forms/categories" : null);
+  const { data: treeRes } = useApiResult<{ subcategories: { subcategoryId: string; name: string }[] }>(
     asksForSub && categoryId ? `/api/forms/categories/${categoryId}` : null,
   );
+  const categories = categoriesRes?.ok ? categoriesRes.data : undefined;
+  const tree = treeRes?.ok ? treeRes.data : undefined;
   const id = `merge-${request.fieldRequestId}`;
 
   return (

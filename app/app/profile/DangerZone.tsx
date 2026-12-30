@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/Button";
 import { Field, TextInput } from "@/components/ui/Field";
 import { Sheet } from "@/components/ui/Sheet";
+import { refreshHome } from "@/lib/client/home";
 import { requestJson } from "@/lib/http/client";
 import { notifyError } from "@/lib/ui/toast";
 
@@ -40,6 +41,7 @@ export function DangerZone() {
     toast.success("All data deleted");
     setOpen(false);
     setText("");
+    void refreshHome();
     router.refresh();
   }
 

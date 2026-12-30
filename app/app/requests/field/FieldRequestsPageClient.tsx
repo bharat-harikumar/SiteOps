@@ -13,7 +13,7 @@ import { Select } from '@/components/ui/Select';
 import { Card } from '@/components/ui/Surface';
 import { requestJson } from '@/lib/http/client';
 import { createIdempotencyKeys, IDEMPOTENCY_HEADER } from '@/lib/http/idempotencyKey';
-import { useApiQuery } from '@/lib/http/useApiQuery';
+import { useApiResult } from '@/lib/http/useApiQuery';
 import { toastClientError, toastSuccess } from '@/lib/ui/toast';
 
 type SiteOption = { siteId: string; name: string };
@@ -82,9 +82,10 @@ function ProposeField({ sites, categories, onSent }: { sites: SiteOption[]; cate
   const [fieldType, setFieldType] = useState<FieldRequest['fieldType']>('Text');
   const [tried, setTried] = useState(false);
   const [sending, setSending] = useState(false);
-  const { data: tree } = useApiQuery<{ subcategories: { subcategoryId: string; name: string }[] }>(
+  const { data: treeRes } = useApiResult<{ subcategories: { subcategoryId: string; name: string }[] }>(
     categoryId ? `/api/forms/categories/${categoryId}` : null,
   );
+  const tree = treeRes?.ok ? treeRes.data : undefined;
 
   const errors = {
     site: siteId ? null : 'Choose a site',

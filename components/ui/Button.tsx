@@ -48,6 +48,20 @@ export function Button({
   );
 }
 
+/** The look of a round icon control, for a button or a link. */
+export const iconLook = (bare: boolean, tone: "default" | "danger" = "default", className = "") =>
+  `pressable relative grid shrink-0 place-items-center rounded-full disabled:opacity-55 ${bare ? "size-11" : "raised-sm size-11.5"} ${tone === "danger" ? "text-danger" : "text-ink"} ${className}`;
+
+export const CountBadge = ({ count }: { count: number }) =>
+  count > 0 && (
+    <span
+      className="num absolute -right-1 -top-1 grid h-5.5 min-w-5.5 place-items-center rounded-full bg-accent px-1.5 text-xs font-semibold leading-none text-on-accent"
+      aria-hidden
+    >
+      {count > 99 ? "99+" : count}
+    </span>
+  );
+
 /** A round button that is only an icon. `badge` puts a dot or a count on it; say what it means in `label`.
  *  `bare` drops the surface, for buttons inside a row that is already raised. */
 export function IconButton({
@@ -70,19 +84,12 @@ export function IconButton({
     <button
       type={type}
       aria-label={label}
-      className={`pressable relative grid shrink-0 place-items-center rounded-full disabled:opacity-55 ${bare ? "size-11" : "raised-sm size-11.5"} ${tone === "danger" ? "text-danger" : "text-ink"} ${className}`}
+      className={iconLook(bare, tone, className)}
       {...props}
     >
       <Icon className="size-5" strokeWidth={1.7} aria-hidden />
       {badge === true && <span className="absolute right-2.75 top-2.5 size-2 rounded-full bg-danger" aria-hidden />}
-      {typeof badge === "number" && badge > 0 && (
-        <span
-          className="num absolute -right-1 -top-1 grid h-5.5 min-w-5.5 place-items-center rounded-full bg-accent px-1.5 text-xs font-semibold leading-none text-on-accent"
-          aria-hidden
-        >
-          {badge > 99 ? "99+" : badge}
-        </span>
-      )}
+      {typeof badge === "number" && <CountBadge count={badge} />}
     </button>
   );
 }

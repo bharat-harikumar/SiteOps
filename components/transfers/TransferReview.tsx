@@ -2,6 +2,7 @@
 
 import { ReviewCard } from "@/components/requests/ReviewCard";
 import { ReviewQueue } from "@/components/requests/ReviewQueue";
+import { useNewNames } from "@/components/requests/useNewNames";
 import { useReviewQueue, type RequestStatus } from "@/components/requests/useReviewQueue";
 import { PageHeading } from "@/components/ui/page-primitives";
 
@@ -35,6 +36,10 @@ export function TransferReview({
   /** Of sites and units. */
   names: Names;
 }) {
+  useNewNames(
+    names,
+    [...queue.pending, ...queue.decided].flatMap((t) => [t.fromSiteId, t.toSiteId, t.unitMasterId ?? t.unitCustomId]),
+  );
   return (
     <ReviewQueue queue={queue} idOf={idOf} emptyHint="New transfer requests show here">
       {(transfer) => {

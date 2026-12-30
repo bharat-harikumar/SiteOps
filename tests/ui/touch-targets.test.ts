@@ -11,8 +11,9 @@ describe("header touch targets", () => {
   );
 
   // IconButton is 44px by construction (components/ui/primitives.test.ts).
-  test("back, search, alerts and profile are all IconButtons", () => {
-    expect(source.match(/<IconButton\b/g)).toHaveLength(4);
+  test("back and search are IconButtons, alerts and profile IconLinks", () => {
+    expect(source.match(/<IconButton\b/g)).toHaveLength(2);
+    expect(source.match(/<IconLink\b/g)).toHaveLength(2);
     expect(source).not.toMatch(/<button\b/);
   });
 });

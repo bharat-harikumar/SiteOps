@@ -76,7 +76,7 @@ export function EntryDays({
                     highlighted={target && highlighting}
                     actions={
                       <div className="-ml-2 flex">
-                        <IconLink label={`Edit ${title}`} icon={Pencil} href={editHref(row)} />
+                        <IconLink bare label={`Edit ${title}`} icon={Pencil} href={editHref(row)} />
                         <IconButton
                           bare
                           tone="danger"

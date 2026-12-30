@@ -13,6 +13,8 @@ import { allowedSiteId } from "@/lib/nav/siteFromPath";
 import { LogsNewPageClient } from "./LogsNewPageClient";
 
 export const dynamic = "force-dynamic";
+// Going back to this tab shows the last copy at once; its data then refreshes itself. 12 hours.
+export const unstable_dynamicStaleTime = 43200;
 
 export default async function LogsNewPage({
   searchParams,

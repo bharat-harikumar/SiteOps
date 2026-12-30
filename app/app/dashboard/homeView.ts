@@ -16,6 +16,11 @@ export function spendColumns(days: DailySpend["days"], todayLocal: string): Omit
   });
 }
 
+/** The rows under the pass. The site on the pass is left out, unless someone filters or searches for it. */
+export function listedSites<T extends { id: string }>(sites: T[], latestId: string | undefined, narrowed: boolean): T[] {
+  return narrowed ? sites : sites.filter((site) => site.id !== latestId);
+}
+
 /** How much of the budget is spent, in percent. Null when no budget is set. */
 export function budgetUsed(summary: SiteOperationSummary, budget: string | null): number | null {
   const limit = Number(budget);

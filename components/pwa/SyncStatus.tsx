@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { useSWRConfig } from "swr";
 
 import { Button } from "@/components/ui/Button";
+import { refreshHome } from "@/lib/client/home";
 import { OUTBOX_STATE, type OutboxState } from "@/lib/pwa/outbox";
 import { dismissNotice, sendWaiting } from "@/lib/pwa/outboxClient";
 import { toastSuccess } from "@/lib/ui/toast";
@@ -31,6 +32,7 @@ export function SyncStatus() {
       if (state.sent > 0) {
         toastSuccess(`${entries(state.sent)} sent`);
         void mutate(() => true); // Totals and lists on screen now include them.
+        void refreshHome();
       }
       for (const notice of state.notices) {
         // Stays until dismissed: one that fades would let the loss go unnoticed.

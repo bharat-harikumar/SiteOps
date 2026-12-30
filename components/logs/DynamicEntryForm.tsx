@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useNavRouter } from '@/lib/nav/useNavRouter';
 import { toast } from "sonner";
 
+import { refreshHome } from "@/lib/client/home";
 import { requestJson } from "@/lib/http/client";
 import { IDEMPOTENCY_HEADER } from "@/lib/http/idempotencyKey";
 import { useApiResult } from "@/lib/http/useApiQuery";
@@ -152,6 +153,7 @@ function FilledForm({ categoryId, categoryName, siteId, draft, onKept }: Props &
     }
     setSubmitting(false);
     draft.clear();
+    void refreshHome();
     if (kept) {
       onKept();
       return;

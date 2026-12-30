@@ -2,7 +2,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 import { startAuthCacheBridge } from "./authCacheBridge";
 
-const effects = { postUser: vi.fn(), clearCaches: vi.fn(), resetTools: vi.fn() };
+const effects = { postUser: vi.fn(), clearCaches: vi.fn(), resetTools: vi.fn(), forgetPages: vi.fn() };
 const unsubscribe = vi.fn();
 let fire: (event: string, userId: string | null) => void;
 
@@ -47,4 +47,20 @@ it("a refreshed sign-in reloads tool stock only", () => {
   fire("TOKEN_REFRESHED", "anil");
   expect(effects.resetTools).toHaveBeenCalledTimes(1);
   expect(effects.clearCaches).not.toHaveBeenCalled();
+});
+
+it("drops the pages in memory when the person changes or leaves, and only then", () => {
+  fire("INITIAL_SESSION", "anil");
+  fire("TOKEN_REFRESHED", "anil");
+  expect(effects.forgetPages).not.toHaveBeenCalled();
+  fire("SIGNED_IN", "ravi");
+  expect(effects.forgetPages).toHaveBeenCalledTimes(1);
+  fire("SIGNED_OUT", null);
+  expect(effects.forgetPages).toHaveBeenCalledTimes(2);
+});
+
+it("a page that opens signed out has nothing in memory to drop", () => {
+  fire("INITIAL_SESSION", null);
+  fire("SIGNED_IN", "anil");
+  expect(effects.forgetPages).not.toHaveBeenCalled();
 });

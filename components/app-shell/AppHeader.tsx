@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { useApiQuery } from '@/lib/http/useApiQuery';
 import { UNREAD_BADGE_KEY } from '@/lib/http/notificationsKeys';
 import { IconButton } from '@/components/ui/Button';
+import { IconLink } from '@/components/ui/ButtonLink';
 import { GlobalSearchOverlay } from '@/components/search/GlobalSearchOverlay';
 import { logicalParent } from '@/lib/nav/logicalParent';
 import { parentIsBehind, readStack } from '@/lib/nav/navStack';
@@ -88,19 +89,19 @@ export function AppHeader({ initialUnread = 0 }: Props) {
         {!TOP_LEVEL.includes(pathname) && <IconButton label="Go back" icon={ChevronLeft} onClick={goUp} data-up="" />}
         <span className="flex-1" />
         <IconButton label="Search remarks" icon={Search} onClick={() => setSearchOpen(true)} />
-        <IconButton
+        <IconLink
           label={unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'}
           icon={Bell}
           badge={unread}
-          onClick={() => router.push('/app/notifications')}
+          href="/app/notifications"
         />
-        <IconButton
+        <IconLink
           label="Profile"
           icon={User}
           aria-current={onProfile ? 'page' : undefined}
           // On phones Home carries it, and a supervisor's menu does too.
           className={isDashboard ? '' : 'max-lg:hidden'}
-          onClick={() => router.push('/app/profile')}
+          href="/app/profile"
         />
       </div>
 

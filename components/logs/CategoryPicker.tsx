@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { confirmDialog } from "@/lib/ui/confirm";
@@ -13,6 +14,7 @@ import { Sheet } from "@/components/ui/Sheet";
 import { TypeIcon } from "@/components/ui/TypeIcon";
 import { entryTypeFromName } from "./entryTypes";
 import { requestJson } from "@/lib/http/client";
+import { useApiResult } from "@/lib/http/useApiQuery";
 import { useDebouncedValue } from "@/lib/hooks/useDebouncedValue";
 import { Select } from "@/components/ui/Select";
 
@@ -48,7 +50,8 @@ type CustomFieldDraft = {
 
 type Props = {
   initialCategories?: CategoryOption[];
-  onSelect: (category: CategoryOption) => void;
+  /** The page a type opens. Links, so it loads ahead of the tap. */
+  hrefFor: (category: CategoryOption) => string;
   role: "Admin" | "Supervisor";
   siteId?: string;
 };
@@ -62,8 +65,14 @@ const HINTS: Record<string, string> = {
 };
 const ORDER = Object.keys(HINTS);
 
-export function CategoryPicker({ initialCategories = [], onSelect, role, siteId }: Props) {
+export function CategoryPicker({ initialCategories = [], hrefFor, role, siteId }: Props) {
   const [catalog, setCatalog] = useState<CategoryOption[]>(initialCategories);
+  // The page may be a copy from the last visit; this brings its types up to date.
+  const { data: latest, mutate } = useApiResult<(CategoryOption & { purpose: string })[]>("/api/forms/categories");
+  useEffect(() => {
+    if (latest?.ok) setCatalog(latest.data.filter(({ purpose }) => purpose === "operation"));
+  }, [latest]);
+  const router = useRouter();
   const [openModal, setOpenModal] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [name, setName] = useState("");
@@ -166,7 +175,8 @@ export function CategoryPicker({ initialCategories = [], onSelect, role, siteId 
 
     resetModal();
     setOpenModal(false);
-    onSelect(created);
+    void mutate();
+    router.push(hrefFor(created));
   }
 
   async function handleDelete(category: CategoryOption) {
@@ -194,6 +204,7 @@ export function CategoryPicker({ initialCategories = [], onSelect, role, siteId 
       return;
     }
     toast.success(`Deleted "${category.name}"`);
+    void mutate();
   }
 
   const closeModal = () => {
@@ -230,7 +241,7 @@ export function CategoryPicker({ initialCategories = [], onSelect, role, siteId 
                 />
               ) : (
                 <ListRow
-                  onClick={() => onSelect(c)}
+                  href={hrefFor(c)}
                   leading={<TypeIcon type={type} />}
                   title={title}
                   subtitle={type ? HINTS[type] : "Added by your team"}

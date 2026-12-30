@@ -5,6 +5,7 @@ import { useState } from "react";
 import { FieldReviewCard, type FieldRequest } from "@/components/requests/FieldReviewCard";
 import { ReviewCard } from "@/components/requests/ReviewCard";
 import { ReviewQueue } from "@/components/requests/ReviewQueue";
+import { useNewNames } from "@/components/requests/useNewNames";
 import { useReviewQueue, type RequestStatus } from "@/components/requests/useReviewQueue";
 import { TransferReview, useTransferQueue, type Names, type Transfer } from "@/components/transfers/TransferReview";
 import { Segmented } from "@/components/ui/Segmented";
@@ -41,6 +42,8 @@ export function ApprovalsClient({
   const field = useReviewQueue("/api/requests/field", fieldRequests, fieldId);
   const resource = useReviewQueue("/api/requests/resource", resourceRequests, resourceId);
   const transfer = useTransferQueue(transfers);
+
+  useNewNames(names, [...field.pending, ...field.decided, ...resource.pending, ...resource.decided].map(({ siteId }) => siteId));
 
   // Opens on the first list with something in it.
   const [tab, setTab] = useState<Tab>(() =>

@@ -9,6 +9,7 @@ import { TextInput } from '@/components/ui/Field';
 import { Segmented } from '@/components/ui/Segmented';
 import { EmptyState } from '@/components/ui/page-primitives';
 
+import { listedSites } from './homeView';
 import { SiteRow, type SiteRowData } from './SiteRow';
 
 const FILTERS = [
@@ -21,7 +22,16 @@ type Filter = (typeof FILTERS)[number]['value'];
 
 const COLLAPSED_COUNT = 5;
 
-export function SitesList({ sites, canCreate }: { sites: SiteRowData[]; canCreate: boolean }) {
+export function SitesList({
+  sites,
+  latestId,
+  canCreate,
+}: {
+  sites: SiteRowData[];
+  /** The site on the pass above, not repeated in the full list. */
+  latestId?: string;
+  canCreate: boolean;
+}) {
   const [filter, setFilter] = useState<Filter>('All');
   const [query, setQuery] = useState('');
   const [expanded, setExpanded] = useState(false);
@@ -36,7 +46,8 @@ export function SitesList({ sites, canCreate }: { sites: SiteRowData[]; canCreat
   }, [sites, filter, query]);
 
   // A search looks through every site, not only the few on show.
-  const visible = expanded || query.trim() ? filtered : filtered.slice(0, COLLAPSED_COUNT);
+  const rows = listedSites(filtered, latestId, filter !== 'All' || Boolean(query.trim()));
+  const visible = expanded || query.trim() ? rows : rows.slice(0, COLLAPSED_COUNT);
 
   return (
     <section className="grid gap-card" aria-label="All sites">
@@ -58,7 +69,7 @@ export function SitesList({ sites, canCreate }: { sites: SiteRowData[]; canCreat
         />
       )}
 
-      {visible.length === 0 ? (
+      {filtered.length === 0 ? (
         sites.length === 0 ? (
           <EmptyState
             title="No active sites yet"
@@ -84,7 +95,7 @@ export function SitesList({ sites, canCreate }: { sites: SiteRowData[]; canCreat
         </ul>
       )}
 
-      {!query.trim() && filtered.length > COLLAPSED_COUNT && (
+      {!query.trim() && rows.length > COLLAPSED_COUNT && (
         <Button
           variant="link"
           aria-expanded={expanded}

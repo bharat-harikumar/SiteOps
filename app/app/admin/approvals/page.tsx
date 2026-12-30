@@ -11,6 +11,8 @@ import { listTransfersFor } from '@/lib/db/queries/transfersList';
 import { ApprovalsClient } from './ApprovalsClient';
 
 export const dynamic = 'force-dynamic';
+// Going back to this tab shows the last copy at once; its data then refreshes itself. 12 hours.
+export const unstable_dynamicStaleTime = 43200;
 
 // Server-rendered initial data (audit F16); the lists refresh themselves after.
 //
