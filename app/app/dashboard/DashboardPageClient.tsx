@@ -7,8 +7,9 @@ import type { DashboardData } from '@/lib/services/dashboard';
 import { PeopleThisWeek } from '@/components/operations/PeopleThisWeek';
 import { ToolSummaryTile } from '@/components/tools/ToolSummaryTile';
 import { ButtonLink } from '@/components/ui/ButtonLink';
-import { PageHeading } from '@/components/ui/page-primitives';
+import { ErrorNotice, PageHeading } from '@/components/ui/page-primitives';
 import { can } from '@/lib/auth/capabilities';
+import { useLeaveWhenSignedOut } from '@/lib/client/signedOut';
 import { useApiQuery } from '@/lib/http/useApiQuery';
 import { parseDateValue } from '@/lib/ui/localDate';
 import { useLocalToday } from '@/lib/ui/useLocalToday';
@@ -22,7 +23,8 @@ import type { SiteRowData } from './SiteRow';
 export function DashboardPageClient({ data: initial, showToolTile = false }: { data: DashboardData; showToolTile?: boolean }) {
   const today = useLocalToday();
   // The page may be a copy from the last visit; this brings it up to date.
-  const { data = initial } = useApiQuery<DashboardData>('/api/dashboard', { fallbackData: initial });
+  const { data = initial, error, mutate } = useApiQuery<DashboardData>('/api/dashboard', { fallbackData: initial });
+  useLeaveWhenSignedOut(error);
   const sites: SiteRowData[] = data.sites.map((s) => ({
     id: s.siteId,
     name: s.name,
@@ -50,9 +52,11 @@ export function DashboardPageClient({ data: initial, showToolTile = false }: { d
       />
       <div className="cols">
         <div>
+          {error && <ErrorNotice message="This page may be out of date." onRetry={() => void mutate()} />}
           {latest && <DailySpendTile />}
           {latest && <LatestSitePass site={{ ...latest, id: latest.siteId }} />}
-          <SitesList sites={sites} latestId={latest?.siteId} canCreate={canCreate} />
+          {/* A single site is on the pass already: nothing to list or search. */}
+          {sites.length !== 1 && <SitesList sites={sites} latestId={latest?.siteId} canCreate={canCreate} />}
         </div>
         <div>
           {showToolTile && <ToolSummaryTile />}

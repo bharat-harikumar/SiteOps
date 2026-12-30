@@ -33,4 +33,14 @@ export async function clearUserData(): Promise<void> {
   await Promise.all(names.filter(isUserDataCache).map((name) => caches.delete(name)));
 }
 
+/**
+ * After a save, the answers kept for a weak signal are from before it. The next
+ * read then waits for the server instead of bringing the old figures back.
+ */
+export async function dropKeptAnswers(): Promise<void> {
+  // Absent on http and in some private windows, where nothing is kept either.
+  if (typeof caches === "undefined") return;
+  await caches.delete(API_CACHE).catch(() => {});
+}
+
 export const ANONYMOUS_USER = "anon";

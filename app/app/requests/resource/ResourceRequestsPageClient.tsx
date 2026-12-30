@@ -63,7 +63,7 @@ export function ResourceRequestsPageClient({
   initialRequests: ResourceRequest[];
   sites: SiteOption[];
 }) {
-  const sites = useSites(initialSites);
+  const { sites } = useSites(initialSites);
   // Seeded from the server render; SWR refreshes it once on mount (audit F16).
   const { data = initialRequests, error, mutate } = useApiQuery<ResourceRequest[]>('/api/requests/resource', {
     fallbackData: initialRequests,

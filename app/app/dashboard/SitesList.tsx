@@ -101,7 +101,7 @@ export function SitesList({
           aria-expanded={expanded}
           onClick={() => setExpanded(!expanded)}
         >
-          {expanded ? 'Show less' : `Show all ${filtered.length} sites`}
+          {expanded ? 'Show less' : `Show all ${rows.length} sites`}
         </Button>
       )}
     </section>

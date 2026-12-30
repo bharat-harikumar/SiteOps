@@ -33,6 +33,7 @@ import {
   PAGE_CACHE,
   RETIRED_PAGE_CACHE,
   clearUserData,
+  dropKeptAnswers,
 } from "../lib/pwa/userCaches";
 
 declare global {
@@ -159,7 +160,10 @@ async function postKept(write: KeptWrite) {
 let sending: Promise<void> | null = null;
 function sendKept(): Promise<void> {
   sending ??= sendOutbox({ store: outboxStore, whoIsSignedIn, send: postKept })
-    .then(tellPages)
+    .then(async (sent) => {
+      if (sent > 0) await dropKeptAnswers();
+      await tellPages(sent);
+    })
     .finally(() => {
       sending = null;
     });
