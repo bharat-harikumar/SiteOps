@@ -1,3 +1,6 @@
+import { isQueuedReply } from '@/lib/pwa/outbox';
+import { dropKeptAnswers } from '@/lib/pwa/userCaches';
+
 export type ClientResult<T> =
   | { ok: true; data: T }
   | {
@@ -197,6 +200,10 @@ export async function requestJson<T>(
       details: extractApiDetails(payload),
     };
   }
+
+  // A finished save, not one the worker kept for later or a check for similar names.
+  const saved = method !== 'GET' && !endpoint.endsWith('/similar');
+  if (saved && !isQueuedReply((payload as { data?: unknown } | null)?.data)) await dropKeptAnswers();
 
   if (
     payload &&

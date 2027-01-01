@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { notifyError } from "@/lib/ui/toast";
 
 import { can } from "@/lib/auth/capabilities";
+import { refreshHome } from "@/lib/client/home";
 import { requestJson } from "@/lib/http/client";
 import { createIdempotencyKeys, IDEMPOTENCY_HEADER } from "@/lib/http/idempotencyKey";
 import { Button } from "@/components/ui/Button";
@@ -67,6 +68,7 @@ export function SitesNewPageClient({ role, supervisors }: Props) {
       return;
     }
     idemKeys.clear();
+    void refreshHome();
     toast.success("Site created");
     router.replace(`/app/sites/${res.data.siteId}`);
   }

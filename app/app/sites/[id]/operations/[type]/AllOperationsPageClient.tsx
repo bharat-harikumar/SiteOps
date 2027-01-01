@@ -26,6 +26,7 @@ import { WhereItWent } from "@/components/operations/WhereItWent";
 import { Button } from "@/components/ui/Button";
 import { FilterBar } from "@/components/ui/FilterBar";
 import { EmptyState, PageHeading } from "@/components/ui/page-primitives";
+import { refreshHome } from "@/lib/client/home";
 import { requestJson } from "@/lib/http/client";
 import { useNavRouter } from "@/lib/nav/useNavRouter";
 import { activeFilters, filterQuery } from "@/lib/ui/filters";
@@ -110,6 +111,7 @@ export default function AllOperationsPageClient({
     }
 
     toast.success("Entry deleted");
+    void refreshHome();
     // No router.refresh(): grandTotal / visibleLogCount / groupedRows are all
     // derived client-side from `rows`, which the optimistic update above has
     // already corrected. Refreshing re-ran the full five-table SSR fetch for

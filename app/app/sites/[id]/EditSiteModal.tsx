@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { Field, TextInput } from "@/components/ui/Field";
 import { Select } from "@/components/ui/Select";
 import { Sheet } from "@/components/ui/Sheet";
+import { refreshHome } from "@/lib/client/home";
 import { requestJson } from "@/lib/http/client";
 import { notifyError } from "@/lib/ui/toast";
 
@@ -103,6 +104,7 @@ function EditSiteForm({
     }
     toast.success("Site updated");
     onSaved();
+    void refreshHome();
     router.refresh();
   }
 

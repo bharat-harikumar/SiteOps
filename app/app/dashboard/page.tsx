@@ -8,6 +8,8 @@ import { getDashboardData } from '@/lib/services/dashboard';
 import { DashboardPageClient } from './DashboardPageClient';
 
 export const dynamic = 'force-dynamic';
+// Going back to this tab shows the last copy at once; its data then refreshes itself. 12 hours.
+export const unstable_dynamicStaleTime = 43200;
 
 export default async function DashboardPage() {
   const session = await safeGetSessionFromHeaders(await headers());

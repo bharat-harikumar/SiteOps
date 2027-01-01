@@ -9,6 +9,8 @@ import { getAllSites, getSitesBySupervisor } from '@/lib/db/queries/sites';
 import { ResourceRequestsPageClient } from './ResourceRequestsPageClient';
 
 export const dynamic = 'force-dynamic';
+// Going back to this tab shows the last copy at once; its data then refreshes itself. 12 hours.
+export const unstable_dynamicStaleTime = 43200;
 
 // Server-rendered with initial data (audit F16). Authorization lives here now:
 // the page is reachable by any signed-in user, and getResourceRequestsFor scopes
@@ -26,7 +28,7 @@ export default async function ResourceRequestsPage() {
   return (
     <ResourceRequestsPageClient
       initialRequests={initialRequests}
-      sites={sites.map(({ siteId, name }) => ({ siteId, name }))}
+      sites={sites.map(({ siteId, name, location }) => ({ siteId, name, location }))}
     />
   );
 }

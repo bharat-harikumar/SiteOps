@@ -8,6 +8,8 @@ import { generateRequestId } from '@/lib/utils/requestId';
 import { ProfilePageClient } from './ProfilePageClient';
 
 export const dynamic = 'force-dynamic';
+// Going back to this tab shows the last copy at once; its data then refreshes itself. 12 hours.
+export const unstable_dynamicStaleTime = 43200;
 
 // Server-rendered with the caller's own profile (audit F16). No capability gate
 // is needed — like GET /api/users/me this returns only the signed-in user's own

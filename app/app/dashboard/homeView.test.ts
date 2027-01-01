@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { SiteOperationSummary } from "@/lib/db/queries/entries";
 
-import { budgetUsed, spendColumns } from "./homeView";
+import { budgetUsed, spendColumns, listedSites } from "./homeView";
 
 const days = (spends: number[]) => spends.map((spend, index) => ({ date: `2026-12-${18 + index}`, spend }));
 
@@ -32,4 +32,13 @@ describe("budgetUsed", () => {
   it.each([null, "0", "0.00", "", "abc"])("is unknown for budget %j", (budget) => {
     expect(budgetUsed(summary, budget)).toBeNull();
   });
+});
+
+describe("listedSites", () => {
+  const sites = [{ id: "a" }, { id: "b" }, { id: "c" }];
+  const ids = (narrowed: boolean, list = sites) => listedSites(list, "a", narrowed).map(({ id }) => id);
+
+  it("leaves out the site already shown on the pass above", () => expect(ids(false)).toEqual(["b", "c"]));
+  it("shows every match once someone filters or searches", () => expect(ids(true)).toEqual(["a", "b", "c"]));
+  it("has no rows when the only site is on the pass", () => expect(ids(false, [{ id: "a" }])).toEqual([]));
 });

@@ -7,6 +7,7 @@ import { Archive, ArchiveRestore, ChevronDown, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/Button";
 import { IconTile } from "@/components/ui/Surface";
+import { refreshHome } from "@/lib/client/home";
 import { requestJson } from "@/lib/http/client";
 import { confirmDialog } from "@/lib/ui/confirm";
 import { notifyError } from "@/lib/ui/toast";
@@ -23,6 +24,7 @@ export function ArchivedSites({ sites }: { sites: ArchivedSite[] }) {
   async function restore(siteId: string) {
     setBusyId(siteId);
     const res = await requestJson(`/api/sites/${siteId}/restore`, { method: "POST" });
+    if (res.ok) await refreshHome();
     setBusyId(null);
     if (!res.ok) {
       notifyError(res);
@@ -43,6 +45,7 @@ export function ArchivedSites({ sites }: { sites: ArchivedSite[] }) {
     if (!ok) return;
     setBusyId(site.siteId);
     const res = await requestJson(`/api/sites/${site.siteId}?permanent=true`, { method: "DELETE" });
+    if (res.ok) await refreshHome();
     setBusyId(null);
     if (!res.ok) {
       notifyError(res);

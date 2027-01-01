@@ -125,10 +125,9 @@
     animation: fade-in 120ms var(--ease-out);
   }
 
-  /* A field is pressed into the card. The outline shows only for an error, or
-     for someone whose device asks for more contrast. */
+  /* A field is pressed into the card. The outline keeps it visible in sunlight. */
   .field-box {
-    border: 1px solid transparent;
+    border: 1px solid var(--field-line);
     border-radius: var(--radius-field);
     background-color: var(--well);
     box-shadow:
@@ -166,10 +165,6 @@
     box-shadow: none;
     outline: 1px solid var(--field-line);
     outline-offset: -1px;
-  }
-
-  .field-box {
-    border-color: var(--field-line);
   }
 
   :focus-visible {

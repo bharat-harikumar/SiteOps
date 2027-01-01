@@ -14,6 +14,7 @@ import { Select } from '@/components/ui/Select';
 import { Sheet } from '@/components/ui/Sheet';
 import { Card } from '@/components/ui/Surface';
 import { TypeIcon } from '@/components/ui/TypeIcon';
+import { useSites, type SiteOption } from '@/lib/client/sites';
 import { requestJson } from '@/lib/http/client';
 import { IDEMPOTENCY_HEADER } from '@/lib/http/idempotencyKey';
 import { useApiQuery } from '@/lib/http/useApiQuery';
@@ -57,11 +58,12 @@ const MIN_TEXT = 10; // The server refuses anything shorter.
 
 export function ResourceRequestsPageClient({
   initialRequests,
-  sites,
+  sites: initialSites,
 }: {
   initialRequests: ResourceRequest[];
-  sites: { siteId: string; name: string }[];
+  sites: SiteOption[];
 }) {
+  const { sites } = useSites(initialSites);
   // Seeded from the server render; SWR refreshes it once on mount (audit F16).
   const { data = initialRequests, error, mutate } = useApiQuery<ResourceRequest[]>('/api/requests/resource', {
     fallbackData: initialRequests,

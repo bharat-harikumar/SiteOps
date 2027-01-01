@@ -1,6 +1,8 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { REQUEST_TIMEOUT_MS, requestJson } from '@/lib/http/client';
+import { QUEUED_REPLY } from '@/lib/pwa/outbox';
+import { API_CACHE } from '@/lib/pwa/userCaches';
 
 describe('requestJson', () => {
   it('marks a 404 endpoint as unavailable', async () => {
@@ -155,5 +157,40 @@ describe('requestJson', () => {
         expect(await requestJson('/api/entries/labour', { method: 'POST' }, cutOff)).toEqual({ ok: true, data: null });
       });
     });
+  });
+});
+
+describe("answers kept for a weak signal", () => {
+  // The offline worker falls back to a kept answer on a weak signal. After a save
+  // those answers are from before it, so they must be gone when the page reads on.
+  const drop = vi.fn(async () => true);
+  beforeEach(() => vi.stubGlobal("caches", { delete: drop }));
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    drop.mockReset().mockResolvedValue(true);
+  });
+
+  const answer = (status: number, body: unknown = { success: status < 400, data: {} }) => async () => Response.json(body, { status });
+
+  it.each(["POST", "PATCH", "PUT", "DELETE"])("a finished %s drops the kept answers", async (method) => {
+    await requestJson("/api/entries/labour", { method }, answer(200));
+    expect(drop).toHaveBeenCalledWith(API_CACHE);
+  });
+
+  it("reading, a refused save and a similar-name check drop nothing", async () => {
+    await requestJson("/api/dashboard", {}, answer(200));
+    await requestJson("/api/entries/labour", { method: "POST" }, answer(400));
+    await requestJson("/api/forms/categories/similar", { method: "POST" }, answer(200));
+    expect(drop).not.toHaveBeenCalled();
+  });
+
+  it("a save kept on the phone drops nothing: without signal those answers are all there is", async () => {
+    await requestJson("/api/entries/labour", { method: "POST" }, answer(202, QUEUED_REPLY));
+    expect(drop).not.toHaveBeenCalled();
+  });
+
+  it("a browser that refuses to open its cache does not turn a save into an error", async () => {
+    drop.mockRejectedValue(new Error("SecurityError"));
+    expect((await requestJson("/api/entries/labour", { method: "POST" }, answer(200))).ok).toBe(true);
   });
 });

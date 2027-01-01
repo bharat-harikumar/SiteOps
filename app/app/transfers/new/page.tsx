@@ -11,6 +11,8 @@ import { listTransfersFor } from '@/lib/db/queries/transfersList';
 import { sites } from '@/lib/db/schema';
 
 export const dynamic = 'force-dynamic';
+// Kept for 5 minutes only: no endpoint refreshes the list of every site this form offers.
+export const unstable_dynamicStaleTime = 300;
 
 export default async function TransfersNewPage({
   searchParams,

@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { useSWRConfig } from "swr";
 
@@ -14,6 +15,7 @@ import { clearDrafts } from "@/lib/ui/draft";
  */
 export function AuthCacheBridge() {
   const { mutate } = useSWRConfig();
+  const router = useRouter();
 
   useEffect(() => {
     let stopped = false;
@@ -29,6 +31,10 @@ export function AuthCacheBridge() {
         stop = startAuthCacheBridge(getSupabaseBrowserClient().auth, {
           postUser: (userId) => navigator.serviceWorker?.controller?.postMessage({ type: "AUTH_CHANGED", userId }),
           clearCaches,
+          forgetPages: () => {
+            void mutate(() => true, undefined, { revalidate: false });
+            router.refresh(); // Also empties the router's kept pages.
+          },
           resetTools: () =>
             // Mutation timestamps also discard in-flight reads from the old account.
             void mutate((key) => isToolDataKey(key) || key === "/api/sites", undefined, { revalidate: true }),
@@ -42,7 +48,7 @@ export function AuthCacheBridge() {
       stopped = true;
       stop?.();
     };
-  }, [mutate]);
+  }, [mutate, router]);
 
   return null;
 }

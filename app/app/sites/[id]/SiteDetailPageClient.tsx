@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/Button';
 import { PageHeading } from '@/components/ui/page-primitives';
 import { can } from '@/lib/auth/capabilities';
 import type { SiteOperationSummary } from '@/lib/db/queries/entries';
+import { refreshHome } from '@/lib/client/home';
 import { requestJson } from '@/lib/http/client';
 import { useNavRouter } from '@/lib/nav/useNavRouter';
 import { confirmDialog } from '@/lib/ui/confirm';
@@ -68,6 +69,7 @@ export default function SiteDetailPageClient({
     if (!confirmed) return;
     setDeletingSite(true);
     const res = await requestJson<null>(`/api/sites/${siteId}`, { method: 'DELETE' });
+    if (res.ok) await refreshHome(); // Home opens next, without this site.
     setDeletingSite(false);
     if (!res.ok) {
       notifyError(res);
